@@ -2,6 +2,6 @@
 builder = "railpack"
 
 [deploy]
-startCommand = "npx prisma migrate deploy; npm run start"
+startCommand = "npx prisma migrate deploy && next start -H 0.0.0.0 -p $PORT"
 restartPolicyType = "on_failure"
 restartPolicyMaxRetries = 3
