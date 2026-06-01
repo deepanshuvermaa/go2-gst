@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { uploadFile } from "@/lib/storage";
 import { runExtractionPipeline } from "@/lib/extraction-pipeline";
 import { applyRules } from "@/lib/correction-rules";
+import { analyzeTransaction } from "@/lib/tax-intelligence";
 
 export async function POST(req: NextRequest) {
   const user = await getCurrentUser();
@@ -160,6 +161,31 @@ export async function POST(req: NextRequest) {
     });
   }
 
+  // 7. Generate tax intelligence insights
+  const insights = analyzeTransaction({
+    sellerGstin: tx.sellerGstin,
+    sellerName: tx.sellerName,
+    buyerGstin: tx.buyerGstin,
+    category: tx.category,
+    itcEligible: tx.itcEligible,
+    itcBlockedReason: tx.itcBlockedReason,
+    grandTotal: Number(tx.grandTotal || 0),
+    totalTax: Number(tx.totalTax || 0),
+    subtotal: Number(tx.subtotal || 0),
+    supplyType: tx.supplyType,
+    invoiceDate: tx.invoiceDate?.toISOString() || null,
+    documentType: tx.documentType,
+    lineItems: tx.lineItems.map((li: any) => ({
+      hsnCode: li.hsnCode,
+      description: li.description,
+      gstRatePercent: li.gstRatePercent ? Number(li.gstRatePercent) : null,
+      taxableValue: li.taxableValue ? Number(li.taxableValue) : null,
+      cgstAmount: li.cgstAmount ? Number(li.cgstAmount) : null,
+      sgstAmount: li.sgstAmount ? Number(li.sgstAmount) : null,
+      igstAmount: li.igstAmount ? Number(li.igstAmount) : null,
+    })),
+  });
+
   return NextResponse.json({
     transaction: tx,
     pipeline: {
@@ -168,6 +194,7 @@ export async function POST(req: NextRequest) {
       decision,
       appliedRules: appliedRuleIds,
     },
+    insights,
   });
 }
 

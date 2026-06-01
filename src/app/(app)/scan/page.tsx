@@ -169,6 +169,34 @@ export default function ScanPage() {
             </div>
           </div>
 
+          {/* Tax Intelligence Insights */}
+          {result.insights?.length > 0 && (
+            <div className="space-y-2">
+              <h3 className="text-[13px] font-semibold text-[#1a1a2e] flex items-center gap-1.5">
+                <span>💡</span> Tax-Saving Insights
+              </h3>
+              {result.insights.map((insight: any, i: number) => (
+                <div key={i} className={`rounded-[10px] p-3 border ${
+                  insight.severity === "high" ? "bg-[#fde8e8]/50 border-[#ef4444]/20" :
+                  insight.severity === "medium" ? "bg-[#fef9c3]/50 border-[#f59e0b]/20" :
+                  "bg-[#eef2fb] border-[#e2e8f0]"
+                }`}>
+                  <div className="flex items-start justify-between gap-2">
+                    <p className={`text-[13px] font-semibold ${
+                      insight.severity === "high" ? "text-[#ef4444]" :
+                      insight.severity === "medium" ? "text-[#a16207]" : "text-[#3b5bdb]"
+                    }`}>{insight.title}</p>
+                    {insight.savingsAmount > 0 && (
+                      <span className="text-[11px] font-bold text-[#22c55e] whitespace-nowrap bg-[#22c55e]/10 px-1.5 py-0.5 rounded">save ₹{Math.round(insight.savingsAmount).toLocaleString("en-IN")}</span>
+                    )}
+                  </div>
+                  <p className="text-[12px] text-[#4a5568] mt-1">{insight.explanation}</p>
+                  <p className="text-[11px] text-[#3b5bdb] font-medium mt-1.5">→ {insight.action}</p>
+                </div>
+              ))}
+            </div>
+          )}
+
           <div className="flex gap-2">
             <Link href="/bills" className="flex-1 h-[36px] bg-[#eef2fb] text-[#3b5bdb] text-[13px] font-medium rounded-[8px] inline-flex items-center justify-center">
               View in Bills

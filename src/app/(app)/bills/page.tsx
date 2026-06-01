@@ -79,6 +79,7 @@ export default function BillsPage() {
                   <div className="flex items-center gap-2">
                     <p className="text-[13px] font-medium text-[#1a1a2e] truncate">{bill.sellerName || "Unknown"}</p>
                     {bill.itcEligible && <Badge variant="success">ITC</Badge>}
+                    {!bill.sellerGstin && <Badge variant="danger">No GSTIN</Badge>}
                   </div>
                   <div className="flex items-center gap-2 mt-0.5">
                     <span className="text-[11px] text-[#94a3b8]">{bill.invoiceNumber || "—"}</span>
