@@ -16,7 +16,7 @@ export async function POST(req: NextRequest) {
     include: { lineItems: true },
   });
 
-  const mapped = transactions.map((t) => ({
+  const mapped = transactions.map((t: any) => ({
     id: t.id,
     sellerGstin: t.sellerGstin,
     buyerGstin: t.buyerGstin,
@@ -34,7 +34,7 @@ export async function POST(req: NextRequest) {
     totalIgst: Number(t.totalIgst || 0),
     totalCess: Number(t.totalCess || 0),
     documentType: t.documentType,
-    lineItems: t.lineItems.map((li) => ({
+    lineItems: t.lineItems.map((li: any) => ({
       hsnCode: li.hsnCode,
       sacCode: li.sacCode,
       taxableValue: Number(li.taxableValue || 0),

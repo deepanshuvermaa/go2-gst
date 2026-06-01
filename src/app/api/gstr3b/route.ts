@@ -15,7 +15,7 @@ export async function POST(req: NextRequest) {
     where: { userId, invoiceDate: { gte: startDate, lte: endDate } },
   });
 
-  const mapped = transactions.map((t) => ({
+  const mapped = transactions.map((t: any) => ({
     documentType: t.documentType,
     supplyType: t.supplyType,
     reverseCharge: t.reverseCharge,

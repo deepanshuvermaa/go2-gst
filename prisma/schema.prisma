@@ -41,7 +41,16 @@ model Organization {
   address      String?
   city         String?
   state        String?
+  stateCode    String?
   pincode      String?
+  phone        String?
+  email        String?
+  bankName     String?
+  bankAccount  String?
+  bankIfsc     String?
+  bankBranch   String?
+  upiId        String?
+  logoUrl      String?
   inviteCode   String        @unique @default(cuid())
   users        User[]
   transactions Transaction[]
@@ -343,4 +352,49 @@ enum JobStatus {
   PROCESSING
   DONE
   FAILED
+}
+
+
+
+// ─── Eval & Learning Framework ───────────────────────────────────────────────
+
+model CorrectionRule {
+  id          String   @id @default(cuid())
+  orgId       String
+  name        String
+  description String?
+  conditions  Json     // [{field, op, value}]
+  actions     Json     // [{set, value}]
+  priority    Int      @default(50)
+  scope       String?  // e.g. "vendor_override", "supply_type_fix"
+  active      Boolean  @default(true)
+  appliedCount Int     @default(0)
+  createdBy   String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([orgId, active])
+}
+
+model GroundTruth {
+  id            String   @id @default(cuid())
+  transactionId String   @unique
+  orgId         String
+  correctedData Json     // full corrected extraction JSON
+  correctedBy   String
+  notes         String?
+  createdAt     DateTime @default(now())
+
+  @@index([orgId])
+}
+
+model EvalRun {
+  id            String   @id @default(cuid())
+  orgId         String
+  totalCases    Int
+  avgScore      Decimal  @db.Decimal(5, 4)
+  fieldScores   Json     // {field: accuracy}
+  ranAt         DateTime @default(now())
+
+  @@index([orgId])
 }

@@ -1,65 +1,71 @@
-'use client';
+"use client";
 
-import { useEffect, useState } from 'react';
-import { Badge } from '@/components/ui';
+import { useState, useEffect } from "react";
+import { Badge } from "@/components/ui";
 
 interface Vendor {
+  id: string;
   name: string;
   gstin: string;
-  totalSpend: number;
+  tradeName: string | null;
+  state: string | null;
+  totalSpend: string | null;
   transactionCount: number;
-  lastActivity: string;
-  recurring: boolean;
+  status: string | null;
+  isRecurring: boolean;
+  categories: string[];
 }
-
-const mockVendors: Vendor[] = [
-  { name: 'ABC Supplies', gstin: '27AABCU9603R1ZM', totalSpend: 245000, transactionCount: 12, lastActivity: '2026-05-20', recurring: true },
-  { name: 'XYZ Traders', gstin: '29AAGCX4572R1Z6', totalSpend: 89000, transactionCount: 5, lastActivity: '2026-05-15', recurring: false },
-  { name: 'PQR Industries', gstin: '07AAACR5055K1Z0', totalSpend: 530000, transactionCount: 24, lastActivity: '2026-05-22', recurring: true },
-];
 
 export default function VendorsPage() {
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [loading, setLoading] = useState(true);
-  const [search, setSearch] = useState('');
 
   useEffect(() => {
-    fetch('/api/vendors?userId=demo')
-      .then(res => { if (!res.ok) throw new Error(); return res.json(); })
-      .then(data => setVendors(data))
-      .catch(() => setVendors(mockVendors))
+    fetch("/api/vendors")
+      .then((r) => r.json())
+      .then((d) => setVendors(d.vendors || []))
+      .catch(() => {})
       .finally(() => setLoading(false));
   }, []);
 
-  const filtered = vendors.filter(v =>
-    v.name.toLowerCase().includes(search.toLowerCase()) ||
-    v.gstin.toLowerCase().includes(search.toLowerCase())
-  );
+  const fmt = (n: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(n);
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <h1 className="text-[22px] font-semibold text-[#1a1a2e]">Vendors</h1>
+        <div className="space-y-3">{[1, 2, 3].map((i) => <div key={i} className="h-[60px] rounded-[10px] bg-[#eef2fb] animate-pulse" />)}</div>
+      </div>
+    );
+  }
 
   return (
-    <div style={{ background: '#fcfcfc', minHeight: '100vh', padding: '2rem' }}>
-      <h1 style={{ fontFamily: 'Poppins, sans-serif', color: '#1a1a2e', marginBottom: '1.5rem' }}>Vendors</h1>
-      <input
-        type="text"
-        placeholder="Search by name or GSTIN..."
-        value={search}
-        onChange={e => setSearch(e.target.value)}
-        style={{ width: '100%', maxWidth: 400, padding: '0.6rem 1rem', borderRadius: 14, border: '1px solid #ddd', marginBottom: '1.5rem', fontSize: 14 }}
-      />
-      {loading ? (
-        <p style={{ color: '#1a1a2e' }}>Loading vendors...</p>
+    <div className="space-y-6">
+      <h1 className="text-[22px] font-semibold text-[#1a1a2e]">Vendors</h1>
+
+      {vendors.length === 0 ? (
+        <div className="bg-[#eef2fb] rounded-[12px] p-8 text-center">
+          <p className="text-[14px] text-[#4a5568]">No vendors yet. Vendors are auto-created when you scan bills.</p>
+        </div>
       ) : (
-        <div style={{ display: 'grid', gap: '1rem', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))' }}>
-          {filtered.map(v => (
-            <div key={v.gstin} style={{ background: '#eef2fb', borderRadius: 14, padding: '1.25rem', color: '#1a1a2e' }}>
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
-                <h3 style={{ fontFamily: 'Poppins, sans-serif', margin: 0, fontSize: 16 }}>{v.name}</h3>
-                {v.recurring && <Badge style={{ background: '#3b5bdb', color: '#fff' }}>Recurring</Badge>}
+        <div className="space-y-2">
+          {vendors.map((v) => (
+            <div key={v.id} className="bg-[#fcfcfc] border border-[#e2e8f0] rounded-[10px] p-3 flex items-center justify-between">
+              <div>
+                <div className="flex items-center gap-2">
+                  <p className="text-[13px] font-medium text-[#1a1a2e]">{v.name}</p>
+                  {v.isRecurring && <Badge variant="info">Recurring</Badge>}
+                  {v.status === "Cancelled" && <Badge variant="danger">Cancelled</Badge>}
+                </div>
+                <div className="flex items-center gap-2 mt-0.5">
+                  <span className="text-[11px] text-[#94a3b8] font-mono">{v.gstin}</span>
+                  {v.state && <span className="text-[11px] text-[#94a3b8]">• {v.state}</span>}
+                </div>
               </div>
-              <p style={{ margin: '0.25rem 0', fontSize: 13, opacity: 0.7 }}>GSTIN: {v.gstin}</p>
-              <p style={{ margin: '0.25rem 0', fontSize: 13 }}>Total Spend: ₹{v.totalSpend.toLocaleString()}</p>
-              <p style={{ margin: '0.25rem 0', fontSize: 13 }}>Transactions: {v.transactionCount}</p>
-              <p style={{ margin: '0.25rem 0', fontSize: 13, opacity: 0.7 }}>Last Activity: {v.lastActivity}</p>
+              <div className="text-right">
+                <p className="text-[13px] font-semibold text-[#1a1a2e] tabular-nums">{v.totalSpend ? fmt(Number(v.totalSpend)) : "—"}</p>
+                <p className="text-[11px] text-[#94a3b8]">{v.transactionCount} bills</p>
+              </div>
             </div>
           ))}
         </div>

@@ -1,102 +1,188 @@
 import { NextRequest, NextResponse } from "next/server";
-
-const GROQ_API_URL = "https://api.groq.com/openai/v1/chat/completions";
-const MODEL = "meta-llama/llama-4-scout-17b-16e-instruct";
-
-const SYSTEM_PROMPT = `You are an expert Indian accounting AI. Extract every financially and legally relevant field from the provided Indian business document image.
-
-OUTPUT RULES:
-1. Respond ONLY with valid JSON. No markdown, no commentary.
-2. If a field is not present, output null.
-3. Monetary amounts must be numbers (float), no ₹ symbol or commas.
-4. Dates in ISO 8601: "YYYY-MM-DD".
-5. GSTIN is exactly 15 characters. Validate format before outputting.
-6. HSN codes are 4/6/8 digits. SAC codes are 6 digits starting with 99.
-7. For intra-state: CGST + SGST. For inter-state: IGST only. Never both.
-8. Recalculate totals from line items. Set amounts_match_check true if within ±1 INR.
-9. If document is in any Indian language, extract fields in English.
-10. confidence: 0.0–1.0. Deduct 0.1 per missing critical field.
-
-OUTPUT JSON SCHEMA:
-{
-  "document_type": "tax_invoice"|"bill_of_supply"|"credit_note"|"debit_note"|"receipt"|"upi_screenshot"|"unknown",
-  "confidence": float,
-  "amounts_match_check": boolean,
-  "extraction_warnings": string[],
-  "seller": { "name": string|null, "gstin": string|null, "gstin_valid": boolean|null, "pan": string|null, "address": string|null, "city": string|null, "state": string|null, "state_code": string|null, "phone": string|null },
-  "buyer": { "name": string|null, "gstin": string|null, "gstin_valid": boolean|null, "state": string|null, "state_code": string|null },
-  "invoice_number": string|null,
-  "invoice_date": string|null,
-  "financial_year": string|null,
-  "place_of_supply": string|null,
-  "place_of_supply_code": string|null,
-  "supply_type": "intra_state"|"inter_state"|"export"|null,
-  "reverse_charge": boolean,
-  "irn": string|null,
-  "ewb_number": string|null,
-  "line_items": [{ "sl_no": number|null, "description": string|null, "hsn_code": string|null, "sac_code": string|null, "product_type": "goods"|"services"|null, "quantity": float|null, "unit": string|null, "unit_price": float|null, "discount_amount": float|null, "taxable_value": float|null, "gst_rate_percent": float|null, "cgst_amount": float|null, "sgst_amount": float|null, "igst_amount": float|null, "cess_amount": float|null, "line_total": float|null }],
-  "totals": { "subtotal": float|null, "total_discount": float|null, "total_cgst": float|null, "total_sgst": float|null, "total_igst": float|null, "total_cess": float|null, "total_tax": float|null, "round_off": float|null, "grand_total": float|null },
-  "payment": { "bank_name": string|null, "ifsc": string|null, "upi_id": string|null, "payment_mode": string|null },
-  "tds": { "applicable": boolean, "section": string|null, "amount": float|null },
-  "itc": { "eligible": boolean|null, "blocked_reason": string|null, "type": string|null },
-  "suggested_category": string|null,
-  "transaction_direction": "income"|"expense"
-}`;
+import { getCurrentUser } from "@/lib/auth";
+import { db } from "@/lib/db";
+import { uploadFile } from "@/lib/storage";
+import { runExtractionPipeline } from "@/lib/extraction-pipeline";
+import { applyRules } from "@/lib/correction-rules";
 
 export async function POST(req: NextRequest) {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const formData = await req.formData();
+  const file = formData.get("file") as File | null;
+  if (!file) return NextResponse.json({ error: "No file provided" }, { status: 400 });
+
+  // 1. Upload file to storage
+  const buffer = Buffer.from(await file.arrayBuffer());
+  let imageUrl: string;
   try {
-    const { image } = await req.json();
-
-    if (!image) {
-      return NextResponse.json({ error: "No image provided" }, { status: 400 });
-    }
-
-    const apiKey = process.env.GROQ_API_KEY;
-    if (!apiKey) {
-      return NextResponse.json({ error: "GROQ_API_KEY not configured" }, { status: 500 });
-    }
-
-    const response = await fetch(GROQ_API_URL, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${apiKey}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        model: MODEL,
-        messages: [
-          { role: "system", content: SYSTEM_PROMPT },
-          {
-            role: "user",
-            content: [
-              { type: "text", text: "Extract all GST-relevant data from this document." },
-              { type: "image_url", image_url: { url: `data:image/jpeg;base64,${image}` } },
-            ],
-          },
-        ],
-        temperature: 0.1,
-        max_tokens: 4096,
-      }),
-    });
-
-    if (!response.ok) {
-      const err = await response.text();
-      return NextResponse.json({ error: "AI extraction failed", details: err }, { status: 502 });
-    }
-
-    const data = await response.json();
-    const content = data.choices?.[0]?.message?.content;
-
-    if (!content) {
-      return NextResponse.json({ error: "Empty AI response" }, { status: 502 });
-    }
-
-    // Parse the JSON from AI response
-    const extracted = JSON.parse(content);
-
-    return NextResponse.json({ success: true, data: extracted });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json({ error: "Extraction failed", details: message }, { status: 500 });
+    imageUrl = await uploadFile(buffer, file.name, file.type);
+  } catch {
+    // If Firebase Storage not configured, continue without URL
+    imageUrl = "";
   }
+
+  // 2. Prepare content for LLM (base64 image)
+  const base64 = buffer.toString("base64");
+  const content = [
+    { type: "image_url", image_url: { url: `data:${file.type};base64,${base64}` } },
+  ];
+
+  // 3. Run multi-stage extraction pipeline
+  const pipeline = await runExtractionPipeline(content);
+  const { classification, extraction, validation, decision } = pipeline;
+
+  // 4. Apply correction rules
+  const orgId = user.organizationId || "";
+  let finalExtraction = extraction;
+  let appliedRuleIds: string[] = [];
+  if (orgId) {
+    const ruleResult = await applyRules(extraction, orgId);
+    finalExtraction = ruleResult.data;
+    appliedRuleIds = ruleResult.appliedRules;
+  }
+
+  // 5. Save transaction to DB
+  const tx = await db.transaction.create({
+    data: {
+      userId: user.id,
+      organizationId: user.organizationId,
+      documentType: mapDocType(classification.document_type),
+      documentLanguage: classification.language,
+      imageUrl: imageUrl || null,
+      invoiceNumber: finalExtraction.invoice_number,
+      invoiceDate: finalExtraction.invoice_date ? new Date(finalExtraction.invoice_date) : null,
+      dueDate: finalExtraction.due_date ? new Date(finalExtraction.due_date) : null,
+      financialYear: finalExtraction.financial_year,
+      sellerName: finalExtraction.seller?.name,
+      sellerGstin: finalExtraction.seller?.gstin,
+      sellerGstinValid: finalExtraction.seller?.gstin ? /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(finalExtraction.seller.gstin) : null,
+      sellerPan: finalExtraction.seller?.pan,
+      sellerAddress: finalExtraction.seller?.address,
+      sellerCity: finalExtraction.seller?.city,
+      sellerState: finalExtraction.seller?.state,
+      sellerStateCode: finalExtraction.seller?.state_code,
+      sellerPhone: finalExtraction.seller?.phone,
+      buyerName: finalExtraction.buyer?.name,
+      buyerGstin: finalExtraction.buyer?.gstin,
+      buyerGstinValid: finalExtraction.buyer?.gstin ? /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/.test(finalExtraction.buyer.gstin) : null,
+      buyerPan: finalExtraction.buyer?.pan,
+      buyerState: finalExtraction.buyer?.state,
+      buyerStateCode: finalExtraction.buyer?.state_code,
+      placeOfSupply: finalExtraction.place_of_supply,
+      placeOfSupplyCode: finalExtraction.place_of_supply_code,
+      supplyType: decision.supply_type as any,
+      reverseCharge: finalExtraction.reverse_charge || false,
+      irn: finalExtraction.irn,
+      ackNumber: finalExtraction.ack_number,
+      ackDate: finalExtraction.ack_date ? new Date(finalExtraction.ack_date) : null,
+      ewbNumber: finalExtraction.ewb_number,
+      subtotal: finalExtraction.totals?.subtotal,
+      totalDiscount: finalExtraction.totals?.total_discount,
+      totalCgst: finalExtraction.totals?.total_cgst,
+      totalSgst: finalExtraction.totals?.total_sgst,
+      totalIgst: finalExtraction.totals?.total_igst,
+      totalCess: finalExtraction.totals?.total_cess,
+      totalTax: finalExtraction.totals?.total_tax,
+      roundOff: finalExtraction.totals?.round_off,
+      grandTotal: finalExtraction.totals?.grand_total,
+      tdsApplicable: finalExtraction.tds?.applicable || false,
+      tdsSection: finalExtraction.tds?.section,
+      tdsAmount: finalExtraction.tds?.amount,
+      tcsApplicable: finalExtraction.tcs?.applicable || false,
+      tcsSection: finalExtraction.tcs?.section,
+      tcsAmount: finalExtraction.tcs?.amount,
+      itcEligible: decision.itc_eligible,
+      itcType: decision.itc_type,
+      itcBlockedReason: decision.itc_blocked_reason,
+      extractionConfidence: decision.confidence,
+      amountsMatchCheck: decision.amounts_match,
+      extractionWarnings: validation.warnings,
+      category: finalExtraction.suggested_category,
+      transactionDirection: "EXPENSE",
+      paymentMode: finalExtraction.payment?.mode,
+      bankName: finalExtraction.payment?.bank_name,
+      ifsc: finalExtraction.payment?.ifsc,
+      lineItems: {
+        create: (finalExtraction.line_items || []).map((li: any, idx: number) => ({
+          slNo: li.sl_no || idx + 1,
+          description: li.description,
+          hsnCode: li.hsn_code,
+          sacCode: li.sac_code,
+          productType: li.product_type === "services" ? "SERVICES" : "GOODS",
+          quantity: li.quantity,
+          unit: li.unit,
+          unitPrice: li.unit_price,
+          discountPercent: li.discount_percent,
+          discountAmount: li.discount_amount,
+          taxableValue: li.taxable_value,
+          gstRatePercent: li.gst_rate_percent,
+          cgstRate: li.cgst_rate,
+          cgstAmount: li.cgst_amount,
+          sgstRate: li.sgst_rate,
+          sgstAmount: li.sgst_amount,
+          igstRate: li.igst_rate,
+          igstAmount: li.igst_amount,
+          cessRate: li.cess_rate,
+          cessAmount: li.cess_amount,
+          lineTotal: li.line_total,
+        })),
+      },
+    },
+    include: { lineItems: true },
+  });
+
+  // 6. Upsert vendor
+  if (finalExtraction.seller?.gstin) {
+    await db.vendor.upsert({
+      where: { userId_gstin: { userId: user.id, gstin: finalExtraction.seller.gstin } },
+      create: {
+        userId: user.id,
+        gstin: finalExtraction.seller.gstin,
+        name: finalExtraction.seller.name || "Unknown",
+        tradeName: finalExtraction.seller.name,
+        state: finalExtraction.seller.state,
+        stateCode: finalExtraction.seller.state_code,
+        address: finalExtraction.seller.address,
+        phone: finalExtraction.seller.phone,
+        totalSpend: finalExtraction.totals?.grand_total || 0,
+        transactionCount: 1,
+        lastTransactionAt: new Date(),
+        categories: finalExtraction.suggested_category ? [finalExtraction.suggested_category] : [],
+      },
+      update: {
+        name: finalExtraction.seller.name || undefined,
+        totalSpend: { increment: finalExtraction.totals?.grand_total || 0 },
+        transactionCount: { increment: 1 },
+        lastTransactionAt: new Date(),
+      },
+    });
+  }
+
+  return NextResponse.json({
+    transaction: tx,
+    pipeline: {
+      classification,
+      validation: { warnings: validation.warnings, valid: validation.valid },
+      decision,
+      appliedRules: appliedRuleIds,
+    },
+  });
+}
+
+function mapDocType(dt: string): any {
+  const map: Record<string, string> = {
+    tax_invoice: "TAX_INVOICE",
+    bill_of_supply: "BILL_OF_SUPPLY",
+    credit_note: "CREDIT_NOTE",
+    debit_note: "DEBIT_NOTE",
+    receipt: "RECEIPT",
+    upi_screenshot: "UPI_SCREENSHOT",
+    bank_statement: "BANK_STATEMENT",
+    salary_slip: "SALARY_SLIP",
+    proforma: "PROFORMA",
+    delivery_challan: "DELIVERY_CHALLAN",
+  };
+  return map[dt] || "UNKNOWN";
 }

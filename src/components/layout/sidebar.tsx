@@ -10,6 +10,7 @@ const navItems = [
   { href: "/invoices/create", label: "Create Invoice", icon: "M4 2h10l3 3v12a1 1 0 01-1 1H4a1 1 0 01-1-1V3a1 1 0 011-1zM6 9h6M6 12h4" },
   { href: "/vendors", label: "Vendors", icon: "M9 1a4 4 0 014 4 4 4 0 01-4 4 4 4 0 01-4-4 4 4 0 014-4zM2 17c0-3 3-5 7-5s7 2 7 5" },
   { href: "/bank-statements", label: "Bank Statements", icon: "M2 4h14a1 1 0 011 1v10a1 1 0 01-1 1H2a1 1 0 01-1-1V5a1 1 0 011-1zM1 7h16" },
+  { href: "/reconciliation", label: "Reconciliation", icon: "M1 9h16M5 5l4 4-4 4M13 5l-4 4 4 4" },
   { href: "/reports", label: "Reports", icon: "M3 14V8M7 14V4M11 14V9M15 14V6" },
   { href: "/itr", label: "ITR Calculator", icon: "M9 1v16M1 9h16M4 4l10 10M14 4L4 14" },
   { href: "/ca", label: "CA Portal", icon: "M5 5a3 3 0 016 0 3 3 0 01-6 0zM12 5a3 3 0 016 0 3 3 0 01-6 0zM2 17c0-2 2-4 5-4s5 2 5 4M9 17c0-2 2-4 5-4s5 2 5 4" },

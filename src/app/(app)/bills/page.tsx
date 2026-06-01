@@ -1,85 +1,126 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import Link from "next/link";
-import { Card, Badge, Button } from "@/components/ui";
+import { Badge, Button } from "@/components/ui";
 
-const bills = [
-  { id: "1", seller: "Amazon India", gstin: "27AABCU9603R1ZX", amount: "₹4,999", gst: "₹763", rate: "18%", date: "14 Nov 2024", category: "Office Supplies", itc: true, confidence: 0.96 },
-  { id: "2", seller: "Airtel Broadband", gstin: "06AARCA1234B1Z5", amount: "₹1,180", gst: "₹180", rate: "18%", date: "10 Nov 2024", category: "Utilities", itc: true, confidence: 0.94 },
-  { id: "3", seller: "Swiggy Business", gstin: "29AABCS1234C1Z8", amount: "₹890", gst: "₹42", rate: "5%", date: "8 Nov 2024", category: "Food & Beverage", itc: false, confidence: 0.91 },
-  { id: "4", seller: "Uber India", gstin: "27AABCU1234D1Z2", amount: "₹340", gst: "₹16", rate: "5%", date: "7 Nov 2024", category: "Travel", itc: true, confidence: 0.88 },
-  { id: "5", seller: "Ramesh Stationery", gstin: null, amount: "₹1,240", gst: "₹189", rate: "18%", date: "5 Nov 2024", category: "Office Supplies", itc: false, confidence: 0.72 },
-];
+interface LineItem {
+  id: string;
+  description: string | null;
+  hsnCode: string | null;
+  quantity: string | null;
+  unitPrice: string | null;
+  taxableValue: string | null;
+  gstRatePercent: string | null;
+  cgstAmount: string | null;
+  sgstAmount: string | null;
+  igstAmount: string | null;
+}
+
+interface Bill {
+  id: string;
+  sellerName: string | null;
+  sellerGstin: string | null;
+  grandTotal: string | null;
+  totalCgst: string | null;
+  totalSgst: string | null;
+  totalIgst: string | null;
+  invoiceNumber: string | null;
+  invoiceDate: string | null;
+  category: string | null;
+  itcEligible: boolean | null;
+  supplyType: string | null;
+  documentType: string;
+  lineItems: LineItem[];
+}
 
 export default function BillsPage() {
+  const [bills, setBills] = useState<Bill[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [expanded, setExpanded] = useState<string | null>(null);
+
+  useEffect(() => {
+    fetch("/api/transactions?limit=50")
+      .then((r) => r.json())
+      .then((d) => setBills(d.transactions || []))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
+
+  const fmt = (n: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(n);
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <h1 className="text-[22px] font-semibold text-[#1a1a2e]">Bills</h1>
+        <div className="space-y-3">{[1, 2, 3, 4].map((i) => <div key={i} className="h-[60px] rounded-[10px] bg-[#eef2fb] animate-pulse" />)}</div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-end justify-between">
-        <div>
-          <h1 className="font-[var(--font-display)] text-[28px] leading-[1.13] tracking-[-0.84px] text-deep-midnight">
-            Bills
-          </h1>
-          <p className="text-[14px] text-muted-stone mt-1 tracking-[-0.02em]">
-            All extracted transactions
-          </p>
+        <h1 className="text-[22px] font-semibold text-[#1a1a2e]">Bills</h1>
+        <Link href="/scan" className="h-[34px] px-4 bg-[#3b5bdb] text-white text-[13px] font-medium rounded-[8px] inline-flex items-center hover:bg-[#4c6ef5] transition-colors">+ Scan</Link>
+      </div>
+
+      {bills.length === 0 ? (
+        <div className="bg-[#eef2fb] rounded-[12px] p-8 text-center">
+          <p className="text-[14px] text-[#4a5568]">No bills scanned yet.</p>
+          <Link href="/scan" className="mt-3 inline-block text-[13px] font-medium text-[#3b5bdb]">Scan your first bill →</Link>
         </div>
-        <Link href="/scan">
-          <Button variant="primary" size="sm">+ Scan New</Button>
-        </Link>
-      </div>
+      ) : (
+        <div className="space-y-2">
+          {bills.map((bill) => (
+            <div key={bill.id} className="bg-[#fcfcfc] border border-[#e2e8f0] rounded-[10px] overflow-hidden">
+              <button onClick={() => setExpanded(expanded === bill.id ? null : bill.id)} className="w-full p-3 flex items-center justify-between text-left">
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-2">
+                    <p className="text-[13px] font-medium text-[#1a1a2e] truncate">{bill.sellerName || "Unknown"}</p>
+                    {bill.itcEligible && <Badge variant="success">ITC</Badge>}
+                  </div>
+                  <div className="flex items-center gap-2 mt-0.5">
+                    <span className="text-[11px] text-[#94a3b8]">{bill.invoiceNumber || "—"}</span>
+                    <span className="text-[11px] text-[#94a3b8]">{bill.invoiceDate ? new Date(bill.invoiceDate).toLocaleDateString("en-IN") : ""}</span>
+                    {bill.category && <Badge variant="muted">{bill.category}</Badge>}
+                  </div>
+                </div>
+                <div className="text-right">
+                  <p className="text-[13px] font-semibold text-[#1a1a2e] tabular-nums">{bill.grandTotal ? fmt(Number(bill.grandTotal)) : "—"}</p>
+                  <p className="text-[11px] text-[#94a3b8]">GST: {fmt(Number(bill.totalCgst || 0) + Number(bill.totalSgst || 0) + Number(bill.totalIgst || 0))}</p>
+                </div>
+              </button>
 
-      {/* Filters */}
-      <div className="flex items-center gap-2 overflow-x-auto pb-2">
-        {["All", "Tax Invoice", "Receipt", "Credit Note", "UPI"].map((filter, i) => (
-          <button
-            key={filter}
-            className={`
-              px-3 py-1.5 rounded-[100px] text-[13px] tracking-[-0.02em] whitespace-nowrap transition-colors
-              ${i === 0
-                ? "bg-deep-midnight text-canvas-white"
-                : "bg-ink-black/[0.04] text-muted-stone hover:text-ink-black"
-              }
-            `}
-          >
-            {filter}
-          </button>
-        ))}
-      </div>
-
-      {/* Bills List */}
-      <div className="space-y-2">
-        {bills.map((bill) => (
-          <Card key={bill.id} interactive className="flex items-center justify-between gap-4">
-            <div className="flex items-center gap-4 min-w-0">
-              <div className="w-10 h-10 rounded-[8px] bg-ink-black/[0.04] flex items-center justify-center shrink-0">
-                <span className="text-[16px]">📄</span>
-              </div>
-              <div className="min-w-0">
-                <p className="text-[14px] font-medium text-ink-black tracking-[-0.02em] truncate">
-                  {bill.seller}
-                </p>
-                <p className="text-[12px] text-muted-stone tracking-[-0.02em] truncate">
-                  {bill.gstin ? (
-                    <span className="font-[var(--font-mono)] text-[11px]">{bill.gstin}</span>
-                  ) : (
-                    <span className="text-warning">No GSTIN</span>
+              {expanded === bill.id && (
+                <div className="border-t border-[#e2e8f0] p-3 bg-[#eef2fb]/30">
+                  <div className="grid grid-cols-2 gap-2 text-[12px] mb-3">
+                    <div><span className="text-[#94a3b8]">GSTIN:</span> <span className="text-[#1a1a2e] font-mono">{bill.sellerGstin || "—"}</span></div>
+                    <div><span className="text-[#94a3b8]">Supply:</span> <span className="text-[#1a1a2e]">{bill.supplyType?.replace("_", "-") || "—"}</span></div>
+                  </div>
+                  {bill.lineItems.length > 0 && (
+                    <table className="w-full text-[11px]">
+                      <thead><tr className="text-[#94a3b8] border-b border-[#e2e8f0]">
+                        <th className="text-left py-1">Item</th><th className="text-right">HSN</th><th className="text-right">Taxable</th><th className="text-right">GST</th>
+                      </tr></thead>
+                      <tbody>
+                        {bill.lineItems.map((li) => (
+                          <tr key={li.id} className="border-b border-[#e2e8f0]/50">
+                            <td className="py-1 text-[#1a1a2e] max-w-[150px] truncate">{li.description || "—"}</td>
+                            <td className="text-right text-[#4a5568] font-mono">{li.hsnCode || "—"}</td>
+                            <td className="text-right text-[#1a1a2e] tabular-nums">{li.taxableValue ? fmt(Number(li.taxableValue)) : "—"}</td>
+                            <td className="text-right text-[#1a1a2e] tabular-nums">{fmt(Number(li.cgstAmount || 0) + Number(li.sgstAmount || 0) + Number(li.igstAmount || 0))}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
                   )}
-                  {" · "}{bill.date}
-                </p>
-              </div>
+                </div>
+              )}
             </div>
-            <div className="flex items-center gap-3 shrink-0">
-              <div className="text-right">
-                <p className="text-[14px] font-medium text-ink-black tracking-[-0.02em]">{bill.amount}</p>
-                <p className="text-[11px] text-muted-stone">GST {bill.gst} @ {bill.rate}</p>
-              </div>
-              <Badge variant={bill.itc ? "success" : "error"}>
-                {bill.itc ? "ITC" : "Blocked"}
-              </Badge>
-            </div>
-          </Card>
-        ))}
-      </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

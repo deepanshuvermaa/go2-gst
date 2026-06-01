@@ -1,119 +1,134 @@
-'use client'
+"use client";
 
-import { useState } from 'react'
-import { Input } from '@/components/ui'
-import { Button } from '@/components/ui'
+import { useState, useEffect } from "react";
+import { Input, Button, Badge } from "@/components/ui";
 
-interface LineItem {
-  description: string
-  hsn: string
-  qty: number
-  rate: number
-  gst: number
-}
+interface LineItem { description: string; hsnCode: string; quantity: string; rate: string; gstRate: string }
+interface CompanyProfile { name: string; gstin: string; address: string; city: string; state: string; stateCode: string; phone: string; email: string; bankName: string; bankAccount: string; bankIfsc: string; upiId: string }
 
-const emptyItem = (): LineItem => ({ description: '', hsn: '', qty: 1, rate: 0, gst: 18 })
+const emptyItem = (): LineItem => ({ description: "", hsnCode: "", quantity: "1", rate: "", gstRate: "18" });
 
 export default function CreateInvoicePage() {
-  const [buyer, setBuyer] = useState({ name: '', gstin: '', address: '' })
-  const [items, setItems] = useState<LineItem[]>([emptyItem()])
-  const [loading, setLoading] = useState(false)
+  const [company, setCompany] = useState<CompanyProfile | null>(null);
+  const [buyer, setBuyer] = useState({ name: "", gstin: "", address: "", state: "", stateCode: "" });
+  const [items, setItems] = useState<LineItem[]>([emptyItem()]);
+  const [invoiceNo, setInvoiceNo] = useState(`INV/${new Date().getFullYear()}-${(new Date().getFullYear() + 1).toString().slice(2)}/${String(Math.floor(Math.random() * 900) + 100)}`);
+  const [invoiceDate, setInvoiceDate] = useState(new Date().toISOString().split("T")[0]);
+  const [generating, setGenerating] = useState(false);
 
-  const seller = { name: 'Your Company Name', gstin: '29ABCDE1234F1Z5', address: '123 Business St, City, State - 560001' }
+  useEffect(() => {
+    const saved = localStorage.getItem("go2gst_company");
+    if (saved) setCompany(JSON.parse(saved));
+  }, []);
 
-  const updateItem = (i: number, field: keyof LineItem, value: string | number) => {
-    const updated = [...items]
-    updated[i] = { ...updated[i], [field]: value }
-    setItems(updated)
-  }
+  const updateItem = (idx: number, key: keyof LineItem, val: string) => {
+    const updated = [...items];
+    updated[idx] = { ...updated[idx], [key]: val };
+    setItems(updated);
+  };
 
-  const removeItem = (i: number) => setItems(items.filter((_, idx) => idx !== i))
-  const addItem = () => setItems([...items, emptyItem()])
+  const addItem = () => setItems([...items, emptyItem()]);
+  const removeItem = (idx: number) => items.length > 1 && setItems(items.filter((_, i) => i !== idx));
 
-  const calcTaxable = (item: LineItem) => item.qty * item.rate
-  const calcGst = (item: LineItem) => calcTaxable(item) * item.gst / 100
-  const totalTaxable = items.reduce((s, it) => s + calcTaxable(it), 0)
-  const totalGst = items.reduce((s, it) => s + calcGst(it), 0)
-  const grandTotal = totalTaxable + totalGst
+  // Calculations
+  const isInterState = company?.stateCode && buyer.stateCode && company.stateCode !== buyer.stateCode;
+  const computedItems = items.map((item) => {
+    const qty = parseFloat(item.quantity) || 0;
+    const rate = parseFloat(item.rate) || 0;
+    const gstRate = parseFloat(item.gstRate) || 0;
+    const taxable = qty * rate;
+    const gstAmt = taxable * gstRate / 100;
+    return { ...item, taxable, gstAmt, total: taxable + gstAmt };
+  });
+  const subtotal = computedItems.reduce((s, i) => s + i.taxable, 0);
+  const totalGst = computedItems.reduce((s, i) => s + i.gstAmt, 0);
+  const grandTotal = subtotal + totalGst;
 
-  const submit = async () => {
-    setLoading(true)
+  const generate = async () => {
+    if (!company?.name) { alert("Please set up your company profile in Settings first."); return; }
+    if (!buyer.name) { alert("Please enter buyer name."); return; }
+    setGenerating(true);
     try {
-      const res = await fetch('/api/invoices/generate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ seller, buyer, items }),
-      })
-      const blob = await res.blob()
-      const url = URL.createObjectURL(blob)
-      window.open(url, '_blank')
-    } finally {
-      setLoading(false)
-    }
-  }
-
-  const inputStyle = { height: 44, borderRadius: 10 }
+      const res = await fetch("/api/invoices/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          invoiceNumber: invoiceNo,
+          invoiceDate,
+          seller: { name: company.name, gstin: company.gstin, address: `${company.address}, ${company.city}`, state: company.state, stateCode: company.stateCode, phone: company.phone, email: company.email },
+          buyer: { name: buyer.name, gstin: buyer.gstin || undefined, address: buyer.address, state: buyer.state, stateCode: buyer.stateCode },
+          items: computedItems.map((i) => ({ description: i.description, hsnCode: i.hsnCode, quantity: parseFloat(i.quantity) || 1, unit: "NOS", rate: parseFloat(i.rate) || 0, gstRate: parseFloat(i.gstRate) || 18 })),
+          supplyType: isInterState ? "inter_state" : "intra_state",
+          reverseCharge: false,
+          bankDetails: company.bankName ? { name: company.bankName, account: company.bankAccount, ifsc: company.bankIfsc } : undefined,
+        }),
+      });
+      const html = await res.text();
+      const win = window.open("", "_blank");
+      if (win) { win.document.write(html); win.document.close(); }
+    } catch { alert("Generation failed"); }
+    setGenerating(false);
+  };
 
   return (
-    <div style={{ background: '#fcfcfc', minHeight: '100vh', padding: 32 }}>
-      <h1 style={{ fontSize: 24, fontWeight: 700, marginBottom: 24 }}>Create Invoice</h1>
-
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24, marginBottom: 32 }}>
-        {/* Seller */}
-        <div style={{ background: '#eef2fb', borderRadius: 12, padding: 20 }}>
-          <h2 style={{ fontWeight: 600, marginBottom: 12 }}>Seller Details</h2>
-          <p><strong>Name:</strong> {seller.name}</p>
-          <p><strong>GSTIN:</strong> {seller.gstin}</p>
-          <p><strong>Address:</strong> {seller.address}</p>
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="font-[var(--font-heading)] text-[24px] font-semibold text-[#1a1a2e]">Create Invoice</h1>
+          <p className="text-[13px] text-[#94a3b8] mt-1">Generate GST-compliant tax invoices</p>
         </div>
+        {company?.name && <Badge variant="success">Profile: {company.name}</Badge>}
+        {!company?.name && <Badge variant="error">Set up profile in Settings first</Badge>}
+      </div>
 
-        {/* Buyer */}
-        <div style={{ background: '#eef2fb', borderRadius: 12, padding: 20 }}>
-          <h2 style={{ fontWeight: 600, marginBottom: 12 }}>Buyer Details</h2>
-          <Input placeholder="Buyer Name" value={buyer.name} onChange={e => setBuyer({ ...buyer, name: e.target.value })} style={inputStyle} />
-          <Input placeholder="GSTIN" value={buyer.gstin} onChange={e => setBuyer({ ...buyer, gstin: e.target.value })} style={{ ...inputStyle, marginTop: 8 }} />
-          <Input placeholder="Address" value={buyer.address} onChange={e => setBuyer({ ...buyer, address: e.target.value })} style={{ ...inputStyle, marginTop: 8 }} />
+      {/* Invoice Meta */}
+      <div className="grid grid-cols-2 gap-3 max-w-[400px]">
+        <Input label="Invoice Number" value={invoiceNo} onChange={(e) => setInvoiceNo(e.target.value)} />
+        <Input label="Date" type="date" value={invoiceDate} onChange={(e) => setInvoiceDate(e.target.value)} />
+      </div>
+
+      {/* Buyer Details */}
+      <div className="rounded-[14px] border border-[#e2e8f0] p-5 space-y-3">
+        <h2 className="font-[var(--font-heading)] text-[14px] font-semibold text-[#1a1a2e]">Bill To</h2>
+        <div className="grid grid-cols-2 gap-3">
+          <Input label="Name" value={buyer.name} onChange={(e) => setBuyer({ ...buyer, name: e.target.value })} placeholder="Customer name" />
+          <Input label="GSTIN" value={buyer.gstin} onChange={(e) => setBuyer({ ...buyer, gstin: e.target.value })} placeholder="Optional" />
+        </div>
+        <Input label="Address" value={buyer.address} onChange={(e) => setBuyer({ ...buyer, address: e.target.value })} placeholder="Full address" />
+        <div className="grid grid-cols-2 gap-3">
+          <Input label="State" value={buyer.state} onChange={(e) => setBuyer({ ...buyer, state: e.target.value })} placeholder="Maharashtra" />
+          <Input label="State Code" value={buyer.stateCode} onChange={(e) => setBuyer({ ...buyer, stateCode: e.target.value })} placeholder="27" />
         </div>
       </div>
 
       {/* Line Items */}
-      <div style={{ background: '#eef2fb', borderRadius: 12, padding: 20, marginBottom: 32 }}>
-        <h2 style={{ fontWeight: 600, marginBottom: 12 }}>Line Items</h2>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead>
-            <tr>
-              {['Description', 'HSN', 'Qty', 'Rate', 'GST %', 'Amount', ''].map(h => (
-                <th key={h} style={{ textAlign: 'left', padding: '8px 4px', fontSize: 13 }}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((item, i) => (
-              <tr key={i}>
-                <td><Input value={item.description} onChange={e => updateItem(i, 'description', e.target.value)} style={inputStyle} /></td>
-                <td><Input value={item.hsn} onChange={e => updateItem(i, 'hsn', e.target.value)} style={{ ...inputStyle, width: 100 }} /></td>
-                <td><Input type="number" value={item.qty} onChange={e => updateItem(i, 'qty', +e.target.value)} style={{ ...inputStyle, width: 70 }} /></td>
-                <td><Input type="number" value={item.rate} onChange={e => updateItem(i, 'rate', +e.target.value)} style={{ ...inputStyle, width: 100 }} /></td>
-                <td><Input type="number" value={item.gst} onChange={e => updateItem(i, 'gst', +e.target.value)} style={{ ...inputStyle, width: 70 }} /></td>
-                <td style={{ padding: '0 8px', fontWeight: 500 }}>₹{(calcTaxable(item) + calcGst(item)).toFixed(2)}</td>
-                <td><Button onClick={() => removeItem(i)} style={{ background: '#e03131', color: '#fff', borderRadius: 8 }}>✕</Button></td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        <Button onClick={addItem} style={{ marginTop: 12, background: '#3b5bdb', color: '#fff', borderRadius: 10 }}>+ Add Item</Button>
+      <div className="rounded-[14px] border border-[#e2e8f0] overflow-hidden">
+        <div className="px-5 py-3 bg-[#fcfcfc] border-b border-[#e2e8f0] flex items-center justify-between">
+          <h2 className="font-[var(--font-heading)] text-[14px] font-semibold text-[#1a1a2e]">Items</h2>
+          <button onClick={addItem} className="text-[12px] font-medium text-[#3b5bdb] hover:underline">+ Add Item</button>
+        </div>
+        <div className="divide-y divide-[#e2e8f0]">
+          {items.map((item, idx) => (
+            <div key={idx} className="px-5 py-3 grid grid-cols-[1fr_100px_60px_80px_60px_30px] gap-2 items-end">
+              <Input label={idx === 0 ? "Description" : undefined} value={item.description} onChange={(e) => updateItem(idx, "description", e.target.value)} placeholder="Item name" />
+              <Input label={idx === 0 ? "HSN" : undefined} value={item.hsnCode} onChange={(e) => updateItem(idx, "hsnCode", e.target.value)} placeholder="HSN" />
+              <Input label={idx === 0 ? "Qty" : undefined} value={item.quantity} onChange={(e) => updateItem(idx, "quantity", e.target.value)} placeholder="1" />
+              <Input label={idx === 0 ? "Rate (₹)" : undefined} value={item.rate} onChange={(e) => updateItem(idx, "rate", e.target.value)} placeholder="0" />
+              <Input label={idx === 0 ? "GST%" : undefined} value={item.gstRate} onChange={(e) => updateItem(idx, "gstRate", e.target.value)} placeholder="18" />
+              <button onClick={() => removeItem(idx)} className="h-[44px] text-[#ef4444] text-[16px] hover:bg-[#ef4444]/5 rounded-[8px]">×</button>
+            </div>
+          ))}
+        </div>
       </div>
 
       {/* Totals */}
-      <div style={{ background: '#eef2fb', borderRadius: 12, padding: 20, marginBottom: 24, maxWidth: 320, marginLeft: 'auto' }}>
-        <p>Taxable: ₹{totalTaxable.toFixed(2)}</p>
-        <p>GST: ₹{totalGst.toFixed(2)}</p>
-        <p style={{ fontWeight: 700, fontSize: 18 }}>Total: ₹{grandTotal.toFixed(2)}</p>
+      <div className="rounded-[14px] border border-[#e2e8f0] p-5 max-w-[300px] ml-auto space-y-2">
+        <div className="flex justify-between text-[13px]"><span className="text-[#94a3b8]">Subtotal</span><span className="text-[#1a1a2e] tabular-nums">₹{subtotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+        <div className="flex justify-between text-[13px]"><span className="text-[#94a3b8]">{isInterState ? "IGST" : "CGST + SGST"}</span><span className="text-[#1a1a2e] tabular-nums">₹{totalGst.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+        <div className="border-t border-[#e2e8f0] pt-2 flex justify-between"><span className="text-[14px] font-semibold text-[#1a1a2e]">Grand Total</span><span className="text-[14px] font-semibold text-[#1a1a2e] tabular-nums">₹{grandTotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
       </div>
 
-      <Button onClick={submit} disabled={loading} style={{ background: '#3b5bdb', color: '#fff', height: 44, borderRadius: 10, padding: '0 32px', fontSize: 16 }}>
-        {loading ? 'Generating...' : 'Generate Invoice'}
-      </Button>
+      <Button variant="primary" size="lg" onClick={generate} loading={generating}>Generate Invoice →</Button>
     </div>
-  )
+  );
 }
