@@ -52,11 +52,19 @@ export default function LoginPage() {
     }
     setLoading(true);
     try {
-      await confirmationRef.current!.confirm(otp);
+      const cred = await confirmationRef.current!.confirm(otp);
+      const idToken = await cred.user.getIdToken();
+      // Create server session
+      const res = await fetch("/api/auth/session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken }),
+      });
+      if (!res.ok) throw new Error("Session creation failed");
       setStep("done");
       window.location.href = "/dashboard";
-    } catch {
-      setError("Invalid OTP. Please try again.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Invalid OTP. Please try again.");
     } finally {
       setLoading(false);
     }
