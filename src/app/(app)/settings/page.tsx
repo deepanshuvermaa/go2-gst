@@ -99,6 +99,23 @@ export default function SettingsPage() {
           <Input label="UPI ID" value={profile.upiId} onChange={(e) => update("upiId", e.target.value)} />
         </div>
       </section>
+
+      {/* QRMP Recommendation */}
+      <section className="bg-gradient-to-br from-[#3b5bdb]/5 to-[#4c6ef5]/5 border border-[#3b5bdb]/20 rounded-[12px] p-4 space-y-3">
+        <h2 className="text-[15px] font-semibold text-[#3b5bdb]">📋 Filing Frequency Recommendation</h2>
+        <div className="space-y-2 text-[12px] text-[#4a5568]">
+          <p><strong>QRMP Scheme</strong> — If your annual turnover is under ₹5 Crore, you can file GST returns <strong>quarterly</strong> instead of monthly.</p>
+          <div className="bg-[#fcfcfc] rounded-[8px] p-3 space-y-1.5">
+            <div className="flex justify-between"><span>Monthly filing:</span><span className="font-medium">12 returns/year</span></div>
+            <div className="flex justify-between"><span>Quarterly (QRMP):</span><span className="font-medium text-[#22c55e]">4 returns/year</span></div>
+            <div className="flex justify-between"><span>Cash flow benefit:</span><span className="font-medium text-[#22c55e]">Keep GST money 2 extra months</span></div>
+          </div>
+          <p className="text-[11px] text-[#94a3b8]">
+            💡 To switch: GST Portal → Services → Returns → Opt-in for QRMP. Deadline: last day of the preceding quarter.
+            Use IFF (Invoice Furnishing Facility) to report B2B invoices monthly even on quarterly filing.
+          </p>
+        </div>
+      </section>
     </div>
   );
 }

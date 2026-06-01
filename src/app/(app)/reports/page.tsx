@@ -1,104 +1,157 @@
 "use client";
 
 import { useState } from "react";
-import { Badge, Button } from "@/components/ui";
+import { Button, Badge } from "@/components/ui";
+
+interface GSTR3BSummary {
+  outward: { taxable: number; cgst: number; sgst: number; igst: number };
+  inward_rcm: { taxable: number; cgst: number; sgst: number; igst: number };
+  itc: { cgst: number; sgst: number; igst: number };
+  net: { cgst: number; sgst: number; igst: number; total: number };
+}
 
 export default function ReportsPage() {
+  const [month, setMonth] = useState(new Date().getMonth() + 1);
+  const [year, setYear] = useState(new Date().getFullYear());
+  const [summary, setSummary] = useState<GSTR3BSummary | null>(null);
+  const [loading, setLoading] = useState(false);
   const [downloading, setDownloading] = useState<string | null>(null);
 
-  const downloadGSTR1 = async () => {
-    setDownloading("gstr1");
-    try {
-      const res = await fetch("/api/gstr1", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: "demo", gstin: "27AABCU9603R1ZX", month: 11, year: 2024 }),
-      });
-      const data = await res.json();
-      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a"); a.href = url; a.download = "GSTR1-Nov-2024.json"; a.click();
-      URL.revokeObjectURL(url);
-    } catch { /* silent */ }
-    setDownloading(null);
-  };
-
-  const downloadGSTR3B = async () => {
-    setDownloading("gstr3b");
+  const generate = async () => {
+    setLoading(true);
     try {
       const res = await fetch("/api/gstr3b", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: "demo", month: 11, year: 2024 }),
+        body: JSON.stringify({ userId: "self", month, year }),
+      });
+      if (res.ok) {
+        const data = await res.json();
+        // Map raw GSTR-3B JSON to readable summary
+        setSummary({
+          outward: {
+            taxable: data.sup_details?.osup_det?.txval || 0,
+            cgst: data.sup_details?.osup_det?.camt || 0,
+            sgst: data.sup_details?.osup_det?.samt || 0,
+            igst: data.sup_details?.osup_det?.iamt || 0,
+          },
+          inward_rcm: {
+            taxable: data.sup_details?.isup_rev?.txval || 0,
+            cgst: data.sup_details?.isup_rev?.camt || 0,
+            sgst: data.sup_details?.isup_rev?.samt || 0,
+            igst: data.sup_details?.isup_rev?.iamt || 0,
+          },
+          itc: {
+            cgst: data.itc_elg?.itc_avl?.[0]?.camt || 0,
+            sgst: data.itc_elg?.itc_avl?.[0]?.samt || 0,
+            igst: data.itc_elg?.itc_avl?.[0]?.iamt || 0,
+          },
+          net: {
+            cgst: Math.max(0, (data.sup_details?.osup_det?.camt || 0) - (data.itc_elg?.itc_avl?.[0]?.camt || 0)),
+            sgst: Math.max(0, (data.sup_details?.osup_det?.samt || 0) - (data.itc_elg?.itc_avl?.[0]?.samt || 0)),
+            igst: Math.max(0, (data.sup_details?.osup_det?.iamt || 0) - (data.itc_elg?.itc_avl?.[0]?.iamt || 0)),
+            total: 0,
+          },
+        });
+        if (summary) summary.net.total = summary.net.cgst + summary.net.sgst + summary.net.igst;
+      }
+    } catch {}
+    setLoading(false);
+  };
+
+  const downloadJSON = async (type: "gstr1" | "gstr3b") => {
+    setDownloading(type);
+    try {
+      const res = await fetch(`/api/${type}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ userId: "self", gstin: "YOUR_GSTIN", month, year }),
       });
       const data = await res.json();
       const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
-      const a = document.createElement("a"); a.href = url; a.download = "GSTR3B-Nov-2024.json"; a.click();
+      const a = document.createElement("a"); a.href = url; a.download = `${type.toUpperCase()}-${month}-${year}.json`; a.click();
       URL.revokeObjectURL(url);
-    } catch { /* silent */ }
+    } catch {}
     setDownloading(null);
   };
 
-  const downloadTally = async () => {
-    setDownloading("tally");
-    try {
-      const res = await fetch("/api/tally", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ userId: "demo", month: 11, year: 2024 }),
-      });
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a"); a.href = url; a.download = "tally-export-11-2024.xml"; a.click();
-      URL.revokeObjectURL(url);
-    } catch { /* silent */ }
-    setDownloading(null);
-  };
+  const fmt = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
+  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
   return (
-    <div className="space-y-8">
-      <div><h1 className="font-[var(--font-heading)] text-[24px] font-semibold text-[#1a1a2e]">Reports</h1><p className="text-[13px] text-[#94a3b8] mt-1">Export GST returns and financial reports</p></div>
+    <div className="space-y-5">
+      <h1 className="text-[22px] font-semibold text-[#1a1a2e]">GST Returns</h1>
 
-      {/* GSTR-3B Summary (static display) */}
-      <div>
-        <h2 className="font-[var(--font-heading)] text-[15px] font-semibold text-[#1a1a2e] mb-4">GSTR-3B Summary — Nov 2024</h2>
-        <div className="rounded-[14px] border border-[#e2e8f0] overflow-hidden">
-          <table className="w-full text-[13px]">
-            <thead><tr className="bg-[#eef2fb] border-b border-[#e2e8f0]"><th className="text-left py-3 px-4 font-medium text-[#4a5568]">Component</th><th className="text-right py-3 px-4 font-medium text-[#4a5568]">CGST</th><th className="text-right py-3 px-4 font-medium text-[#4a5568]">SGST</th><th className="text-right py-3 px-4 font-medium text-[#4a5568]">IGST</th></tr></thead>
-            <tbody className="text-[#1a1a2e]">
-              <tr className="border-b border-[#e2e8f0]"><td className="py-3 px-4 text-[#4a5568]">3.1 — Output Tax</td><td className="text-right py-3 px-4 tabular-nums">₹12,450</td><td className="text-right py-3 px-4 tabular-nums">₹12,450</td><td className="text-right py-3 px-4 tabular-nums">₹18,624</td></tr>
-              <tr className="border-b border-[#e2e8f0]"><td className="py-3 px-4 text-[#4a5568]">4A — ITC Available</td><td className="text-right py-3 px-4 tabular-nums text-[#22c55e]">₹10,200</td><td className="text-right py-3 px-4 tabular-nums text-[#22c55e]">₹10,200</td><td className="text-right py-3 px-4 tabular-nums text-[#22c55e]">₹17,790</td></tr>
-              <tr><td className="py-3 px-4 font-semibold">5 — Net Payable</td><td className="text-right py-3 px-4 tabular-nums font-semibold">₹2,250</td><td className="text-right py-3 px-4 tabular-nums font-semibold">₹2,250</td><td className="text-right py-3 px-4 tabular-nums font-semibold">₹834</td></tr>
-            </tbody>
-          </table>
-          <div className="px-4 py-3 bg-[#eef2fb] border-t border-[#e2e8f0] flex items-center justify-between">
-            <p className="text-[13px] text-[#4a5568]">Total Net Payable: <span className="font-semibold text-[#1a1a2e]">₹5,334</span></p>
-            <Badge variant="primary">Ready to file</Badge>
-          </div>
-        </div>
+      {/* Period Selector */}
+      <div className="flex items-center gap-2">
+        <select value={month} onChange={(e) => setMonth(Number(e.target.value))} className="h-[36px] px-3 border border-[#e2e8f0] rounded-[8px] text-[13px] bg-[#fcfcfc]">
+          {months.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
+        </select>
+        <select value={year} onChange={(e) => setYear(Number(e.target.value))} className="h-[36px] px-3 border border-[#e2e8f0] rounded-[8px] text-[13px] bg-[#fcfcfc]">
+          {[2024, 2025, 2026].map(y => <option key={y} value={y}>{y}</option>)}
+        </select>
+        <Button onClick={generate} disabled={loading}>{loading ? "Loading..." : "Generate Summary"}</Button>
       </div>
 
-      {/* Export Actions */}
-      <div>
-        <h2 className="font-[var(--font-heading)] text-[15px] font-semibold text-[#1a1a2e] mb-4">Export</h2>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-          <div className="rounded-[14px] border border-[#e2e8f0] p-4 hover:border-[#d6e4ff] hover:bg-[#eef2fb] transition-all">
-            <p className="text-[13px] font-semibold text-[#1a1a2e]">GSTR-1 JSON</p>
-            <p className="text-[12px] text-[#94a3b8] mt-0.5">Upload to GST portal</p>
-            <Button variant="secondary" size="sm" className="mt-3" onClick={downloadGSTR1} loading={downloading === "gstr1"}>Download</Button>
+      {/* GSTR-3B Readable Summary */}
+      {summary && (
+        <div className="bg-[#fcfcfc] border border-[#e2e8f0] rounded-[12px] p-4 space-y-4">
+          <h2 className="text-[15px] font-semibold text-[#1a1a2e]">GSTR-3B Summary — {months[month - 1]} {year}</h2>
+
+          {/* Outward Supplies */}
+          <div>
+            <p className="text-[11px] font-medium text-[#94a3b8] uppercase mb-1">Your Sales (Outward Supplies)</p>
+            <div className="bg-[#eef2fb] rounded-[8px] p-3 grid grid-cols-4 gap-2 text-center">
+              <div><p className="text-[10px] text-[#94a3b8]">Taxable</p><p className="text-[13px] font-semibold tabular-nums">{fmt(summary.outward.taxable)}</p></div>
+              <div><p className="text-[10px] text-[#94a3b8]">CGST</p><p className="text-[13px] font-semibold tabular-nums">{fmt(summary.outward.cgst)}</p></div>
+              <div><p className="text-[10px] text-[#94a3b8]">SGST</p><p className="text-[13px] font-semibold tabular-nums">{fmt(summary.outward.sgst)}</p></div>
+              <div><p className="text-[10px] text-[#94a3b8]">IGST</p><p className="text-[13px] font-semibold tabular-nums">{fmt(summary.outward.igst)}</p></div>
+            </div>
           </div>
-          <div className="rounded-[14px] border border-[#e2e8f0] p-4 hover:border-[#d6e4ff] hover:bg-[#eef2fb] transition-all">
-            <p className="text-[13px] font-semibold text-[#1a1a2e]">GSTR-3B JSON</p>
-            <p className="text-[12px] text-[#94a3b8] mt-0.5">Monthly return summary</p>
-            <Button variant="secondary" size="sm" className="mt-3" onClick={downloadGSTR3B} loading={downloading === "gstr3b"}>Download</Button>
+
+          {/* ITC Available */}
+          <div>
+            <p className="text-[11px] font-medium text-[#22c55e] uppercase mb-1">ITC Available (Your Purchases)</p>
+            <div className="bg-[#22c55e]/5 border border-[#22c55e]/10 rounded-[8px] p-3 grid grid-cols-3 gap-2 text-center">
+              <div><p className="text-[10px] text-[#94a3b8]">CGST</p><p className="text-[13px] font-semibold text-[#22c55e] tabular-nums">{fmt(summary.itc.cgst)}</p></div>
+              <div><p className="text-[10px] text-[#94a3b8]">SGST</p><p className="text-[13px] font-semibold text-[#22c55e] tabular-nums">{fmt(summary.itc.sgst)}</p></div>
+              <div><p className="text-[10px] text-[#94a3b8]">IGST</p><p className="text-[13px] font-semibold text-[#22c55e] tabular-nums">{fmt(summary.itc.igst)}</p></div>
+            </div>
           </div>
-          <div className="rounded-[14px] border border-[#e2e8f0] p-4 hover:border-[#d6e4ff] hover:bg-[#eef2fb] transition-all">
-            <p className="text-[13px] font-semibold text-[#1a1a2e]">Tally XML</p>
-            <p className="text-[12px] text-[#94a3b8] mt-0.5">Import into Tally ERP</p>
-            <Button variant="secondary" size="sm" className="mt-3" onClick={downloadTally} loading={downloading === "tally"}>Download</Button>
+
+          {/* Net Payable */}
+          <div>
+            <p className="text-[11px] font-medium text-[#ef4444] uppercase mb-1">Net Tax Payable (Sales Tax − ITC)</p>
+            <div className="bg-[#fde8e8]/30 border border-[#ef4444]/10 rounded-[8px] p-3">
+              <div className="grid grid-cols-3 gap-2 text-center">
+                <div><p className="text-[10px] text-[#94a3b8]">CGST</p><p className="text-[13px] font-semibold text-[#ef4444] tabular-nums">{fmt(summary.net.cgst)}</p></div>
+                <div><p className="text-[10px] text-[#94a3b8]">SGST</p><p className="text-[13px] font-semibold text-[#ef4444] tabular-nums">{fmt(summary.net.sgst)}</p></div>
+                <div><p className="text-[10px] text-[#94a3b8]">IGST</p><p className="text-[13px] font-semibold text-[#ef4444] tabular-nums">{fmt(summary.net.igst)}</p></div>
+              </div>
+              <div className="border-t border-[#ef4444]/10 mt-2 pt-2 text-center">
+                <p className="text-[10px] text-[#94a3b8]">Total to Pay</p>
+                <p className="text-[18px] font-bold text-[#ef4444] tabular-nums">{fmt(summary.net.cgst + summary.net.sgst + summary.net.igst)}</p>
+              </div>
+            </div>
           </div>
+
+          <p className="text-[11px] text-[#94a3b8]">
+            💡 This is what you owe the government. Pay via GST portal → Electronic Cash Ledger before the 20th.
+          </p>
         </div>
+      )}
+
+      {/* Download Buttons */}
+      <div className="grid grid-cols-2 gap-3">
+        <button onClick={() => downloadJSON("gstr1")} disabled={!!downloading} className="bg-[#fcfcfc] border border-[#e2e8f0] rounded-[10px] p-3 text-left hover:bg-[#eef2fb] transition-colors">
+          <p className="text-[13px] font-semibold text-[#1a1a2e]">GSTR-1</p>
+          <p className="text-[11px] text-[#94a3b8]">Outward supplies JSON</p>
+        </button>
+        <button onClick={() => downloadJSON("gstr3b")} disabled={!!downloading} className="bg-[#fcfcfc] border border-[#e2e8f0] rounded-[10px] p-3 text-left hover:bg-[#eef2fb] transition-colors">
+          <p className="text-[13px] font-semibold text-[#1a1a2e]">GSTR-3B</p>
+          <p className="text-[11px] text-[#94a3b8]">Monthly return JSON</p>
+        </button>
       </div>
     </div>
   );
