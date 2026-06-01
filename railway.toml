@@ -2,8 +2,6 @@
 builder = "railpack"
 
 [deploy]
-startCommand = "npx prisma migrate deploy && npm run start"
-healthcheckPath = "/"
-healthcheckTimeout = 60
+startCommand = "npx prisma migrate deploy; npm run start"
 restartPolicyType = "on_failure"
 restartPolicyMaxRetries = 3
