@@ -153,6 +153,19 @@ export default function ReportsPage() {
           <p className="text-[11px] text-[#94a3b8]">Monthly return JSON</p>
         </button>
       </div>
+
+      {/* Export All Data */}
+      <div className="bg-[#eef2fb] rounded-[12px] p-4">
+        <p className="text-[13px] font-semibold text-[#1a1a2e] mb-2">Export All Data</p>
+        <div className="flex gap-2">
+          <a href="/api/export?format=csv" download className="flex-1 h-[36px] bg-[#fcfcfc] border border-[#e2e8f0] text-[#1a1a2e] text-[12px] font-medium rounded-[8px] inline-flex items-center justify-center hover:bg-white">
+            📊 Download Excel (CSV)
+          </a>
+          <a href="/api/export?format=json" download className="flex-1 h-[36px] bg-[#fcfcfc] border border-[#e2e8f0] text-[#1a1a2e] text-[12px] font-medium rounded-[8px] inline-flex items-center justify-center hover:bg-white">
+            📄 Download JSON
+          </a>
+        </div>
+      </div>
     </div>
   );
 }

@@ -44,11 +44,28 @@ export default function ScanPage() {
     }
   };
 
+  const handleMultiple = async (files: File[]) => {
+    setState("processing");
+    setError("");
+    let done = 0;
+    for (const file of files) {
+      const formData = new FormData();
+      formData.append("file", file);
+      try {
+        await fetch("/api/extract", { method: "POST", body: formData });
+        done++;
+      } catch {}
+    }
+    setState("done");
+    setResult({ batch: true, count: done, total: files.length });
+  };
+
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setState("idle");
-    const file = e.dataTransfer.files[0];
-    if (file) handleFile(file);
+    const files = Array.from(e.dataTransfer.files);
+    if (files.length === 1) handleFile(files[0]);
+    else if (files.length > 1) handleMultiple(files);
   };
 
   const reset = () => {
@@ -76,13 +93,17 @@ export default function ScanPage() {
             state === "dragging" ? "border-[#3b5bdb] bg-[#d6e4ff]/30" : "border-[#94a3b8] bg-[#eef2fb]"
           }`}
         >
-          <input ref={fileRef} type="file" accept="image/*,application/pdf" className="hidden" onChange={(e) => e.target.files?.[0] && handleFile(e.target.files[0])} />
+          <input ref={fileRef} type="file" accept="image/*,application/pdf" multiple className="hidden" onChange={(e) => {
+            const files = Array.from(e.target.files || []);
+            if (files.length === 1) handleFile(files[0]);
+            else if (files.length > 1) handleMultiple(files);
+          }} />
 
           {state === "idle" || state === "dragging" ? (
             <>
               <div className="text-[32px] mb-3">📄</div>
-              <p className="text-[16px] font-semibold text-[#1a1a2e]">Drop a bill or tap to upload</p>
-              <p className="text-[13px] text-[#94a3b8] mt-1">Supports images and PDFs</p>
+              <p className="text-[16px] font-semibold text-[#1a1a2e]">Drop bills or tap to upload</p>
+              <p className="text-[13px] text-[#94a3b8] mt-1">Supports images and PDFs • Select multiple files</p>
             </>
           ) : (
             <>

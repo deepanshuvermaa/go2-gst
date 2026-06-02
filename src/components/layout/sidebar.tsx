@@ -1,5 +1,6 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
@@ -54,16 +55,26 @@ export function Sidebar() {
       </nav>
 
       <div className="p-3 border-t border-[#e2e8f0]">
-        <div className="flex items-center gap-2.5 px-3 py-2">
-          <div className="w-7 h-7 rounded-[8px] bg-[#eef2fb] flex items-center justify-center">
-            <span className="text-[11px] font-semibold text-[#3b5bdb]">U</span>
-          </div>
-          <div>
-            <p className="text-[12px] font-medium text-[#1a1a2e]">User</p>
-            <p className="text-[11px] text-[#94a3b8]">Free Plan</p>
-          </div>
-        </div>
+        <UserProfile />
       </div>
     </aside>
+  );
+}
+
+function UserProfile() {
+  const [name, setName] = useState("User");
+  useEffect(() => {
+    fetch("/api/auth/profile").then(r => r.ok ? r.json() : null).then(d => { if (d?.user?.name) setName(d.user.name); }).catch(() => {});
+  }, []);
+  return (
+    <div className="flex items-center gap-2.5 px-3 py-2">
+      <div className="w-7 h-7 rounded-[8px] bg-[#eef2fb] flex items-center justify-center">
+        <span className="text-[11px] font-semibold text-[#3b5bdb]">{name[0]?.toUpperCase()}</span>
+      </div>
+      <div>
+        <p className="text-[12px] font-medium text-[#1a1a2e]">{name}</p>
+        <p className="text-[11px] text-[#94a3b8]">Free Plan</p>
+      </div>
+    </div>
   );
 }
