@@ -7,27 +7,46 @@ import { applyRules } from "@/lib/correction-rules";
 import { analyzeTransaction } from "@/lib/tax-intelligence";
 
 export async function POST(req: NextRequest) {
+  try {
   const user = await getCurrentUser();
   if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const formData = await req.formData();
-  const file = formData.get("file") as File | null;
-  if (!file) return NextResponse.json({ error: "No file provided" }, { status: 400 });
+  // Support both multipart/form-data (web) and application/json (Telegram bot / API)
+  let buffer: Buffer;
+  let mimeType = "image/jpeg";
+  let fileName = "bill.jpg";
+  let imageUrl = "";
+
+  const contentType = req.headers.get("content-type") || "";
+
+  if (contentType.includes("application/json")) {
+    // Called from Telegram bot: { image: base64, mime_type?, file_name? }
+    const body = await req.json();
+    if (!body.image) return NextResponse.json({ error: "No image provided" }, { status: 400 });
+    buffer = Buffer.from(body.image, "base64");
+    mimeType = body.mime_type || "image/jpeg";
+    fileName = body.file_name || "bill.jpg";
+  } else {
+    // Called from web form
+    const formData = await req.formData();
+    const file = formData.get("file") as File | null;
+    if (!file) return NextResponse.json({ error: "No file provided" }, { status: 400 });
+    buffer = Buffer.from(await file.arrayBuffer());
+    mimeType = file.type || "image/jpeg";
+    fileName = file.name;
+  }
 
   // 1. Upload file to storage
-  const buffer = Buffer.from(await file.arrayBuffer());
-  let imageUrl: string;
   try {
-    imageUrl = await uploadFile(buffer, file.name, file.type);
+    imageUrl = await uploadFile(buffer, fileName, mimeType);
   } catch {
-    // If Firebase Storage not configured, continue without URL
     imageUrl = "";
   }
 
   // 2. Prepare content for LLM (base64 image)
   const base64 = buffer.toString("base64");
   const content = [
-    { type: "image_url", image_url: { url: `data:${file.type};base64,${base64}` } },
+    { type: "image_url", image_url: { url: `data:${mimeType};base64,${base64}` } },
   ];
 
   // 3. Run multi-stage extraction pipeline
@@ -196,6 +215,14 @@ export async function POST(req: NextRequest) {
     },
     insights,
   });
+
+  } catch (err: any) {
+    console.error("[extract] Error:", err?.message || err);
+    return NextResponse.json(
+      { error: err?.message || "Extraction failed. Check API keys and try again." },
+      { status: 500 }
+    );
+  }
 }
 
 function mapDocType(dt: string): any {

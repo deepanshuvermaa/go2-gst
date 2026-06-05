@@ -11,6 +11,11 @@ export async function GET(req: NextRequest) {
   const year = url.searchParams.get("year") ? parseInt(url.searchParams.get("year")!) : undefined;
   const page = parseInt(url.searchParams.get("page") || "1");
   const limit = parseInt(url.searchParams.get("limit") || "20");
+  const state = url.searchParams.get("state");
+  const supplyType = url.searchParams.get("supplyType");
+  const productType = url.searchParams.get("productType"); // GOODS | SERVICES
+  const direction = url.searchParams.get("direction"); // INCOME | EXPENSE
+  const vendorGstin = url.searchParams.get("vendorGstin");
 
   const where: any = { userId: user.id };
 
@@ -19,6 +24,11 @@ export async function GET(req: NextRequest) {
     const end = new Date(year, month, 0, 23, 59, 59);
     where.invoiceDate = { gte: start, lte: end };
   }
+  if (state) where.sellerState = state;
+  if (supplyType) where.supplyType = supplyType;
+  if (direction) where.transactionDirection = direction;
+  if (vendorGstin) where.sellerGstin = vendorGstin;
+  if (productType) where.lineItems = { some: { productType } };
 
   const [transactions, total] = await Promise.all([
     db.transaction.findMany({

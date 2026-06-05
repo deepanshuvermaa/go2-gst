@@ -18,6 +18,8 @@ const moreItems = [
   { href: "/reports", label: "GST Returns" },
   { href: "/ca-report", label: "CA Report" },
   { href: "/reconciliation", label: "Reconciliation" },
+  { href: "/segregation", label: "Segregation" },
+  { href: "/audit", label: "Audit" },
   { href: "/settings", label: "Settings" },
 ];
 

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import crypto from "crypto";
 
 export async function GET() {
   const user = await getCurrentUser();
@@ -38,4 +39,19 @@ export async function PUT(req: NextRequest) {
   });
 
   return NextResponse.json({ org });
+}
+
+// Generate a one-time Telegram link token
+export async function POST() {
+  const user = await getCurrentUser();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
+  const token = crypto.randomBytes(12).toString("hex"); // 24-char hex
+  await db.user.update({ where: { id: user.id }, data: { telegramLinkToken: token } });
+
+  return NextResponse.json({
+    token,
+    telegramChatId: user.telegramChatId || null,
+    botUrl: `https://t.me/${process.env.TELEGRAM_BOT_USERNAME || "Go2GSTBot"}`,
+  });
 }

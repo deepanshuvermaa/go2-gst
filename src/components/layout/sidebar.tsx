@@ -15,6 +15,8 @@ const navItems = [
   { href: "/reports", label: "GST Returns", icon: "M4 2h10l3 3v12a1 1 0 01-1 1H4a1 1 0 01-1-1V3a1 1 0 011-1zM6 9h6M6 12h4" },
   { href: "/ca-report", label: "CA Report", icon: "M5 5a3 3 0 016 0 3 3 0 01-6 0zM2 17c0-2 2-4 5-4s5 2 5 4" },
   { href: "/reconciliation", label: "Reconciliation", icon: "M1 9h16M5 5l4 4-4 4M13 5l-4 4 4 4" },
+  { href: "/segregation", label: "Segregation", icon: "M2 4h4v10H2zM7 2h4v12H7zM13 6h3v8h-3z" },
+  { href: "/audit", label: "Audit", icon: "M9 1L1 5v4c0 5 3.5 8.5 8 10 4.5-1.5 8-5 8-10V5L9 1zM5 9l3 3 5-5" },
   { href: "/settings", label: "Settings", icon: "M9 9a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM9 1v2M9 15v2M1 9h2M15 9h2M3.3 3.3l1.4 1.4M13.3 13.3l1.4 1.4M3.3 14.7l1.4-1.4M13.3 4.7l1.4-1.4" },
 ];
 
