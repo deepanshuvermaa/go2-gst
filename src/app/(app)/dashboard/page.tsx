@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { Badge } from "@/components/ui";
+import { Icon } from "@/components/ui/icon";
 
 interface Transaction {
   id: string;
@@ -62,7 +63,7 @@ export default function DashboardPage() {
   if (loading) {
     return (
       <div className="space-y-6">
-        <h1 className="text-[22px] font-semibold text-[#1a1a2e]">Dashboard</h1>
+        <h1 className="flex items-center gap-2 text-[22px] font-semibold text-[#1a1a2e]"><Icon name="dashboard" size={22} className="text-[#3b5bdb]" />Dashboard</h1>
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           {[1, 2, 3, 4].map((i) => <div key={i} className="h-[80px] rounded-[12px] bg-[#eef2fb] animate-pulse" />)}
         </div>
@@ -73,7 +74,7 @@ export default function DashboardPage() {
   return (
     <div className="space-y-5">
       <div className="flex items-end justify-between">
-        <h1 className="text-[22px] font-semibold text-[#1a1a2e]">Dashboard</h1>
+        <h1 className="flex items-center gap-2 text-[22px] font-semibold text-[#1a1a2e]"><Icon name="dashboard" size={22} className="text-[#3b5bdb]" />Dashboard</h1>
         <Link href="/scan" className="h-[34px] px-4 bg-[#3b5bdb] text-white text-[13px] font-medium rounded-[8px] inline-flex items-center hover:bg-[#4c6ef5] transition-colors">+ Scan Bill</Link>
       </div>
 

@@ -29,7 +29,6 @@
     "lunr": "^2.3.9",
     "mailparser": "^3.9.8",
     "next": "^16.2.6",
-    "pdf-parse": "^2.4.5",
     "pg": "^8.21.0",
     "postcss": "^8.5.15",
     "prisma": "^7.8.0",
@@ -38,7 +37,8 @@
     "sharp": "^0.34.5",
     "tailwindcss": "^4.3.0",
     "tesseract.js": "^7.0.0",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "unpdf": "^1.8.0"
   },
   "devDependencies": {
     "@types/imap": "^0.8.43",

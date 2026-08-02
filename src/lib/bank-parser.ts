@@ -123,7 +123,7 @@ export function categorizeTransaction(description: string): { category: string; 
   return { category: "other", confidence: 0.3 };
 }
 
-function detectBank(header: string): string {
+export function detectBank(header: string): string {
   const h = header.toLowerCase();
   if (h.includes("hdfc")) return "HDFC Bank";
   if (h.includes("icici")) return "ICICI Bank";

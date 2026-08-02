@@ -85,8 +85,8 @@ async function extractFromPDF(buffer: Buffer, languages: string[]): Promise<OCRR
 
   // First try native text extraction (for digital PDFs)
   try {
-    const pdfParse = await import("pdf-parse") as unknown as { default: (b: Buffer) => Promise<{ text: string; numpages: number }> };
-    const data = await pdfParse.default(buffer);
+    const { pdfExtractText } = await import("./pdf-text");
+    const data = await pdfExtractText(buffer);
 
     if (data.text && data.text.trim().length > 50) {
       // PDF has embedded text — no OCR needed

@@ -62,6 +62,31 @@ export async function POST(req: NextRequest) {
     _sum: { totalTax: true },
   });
 
+  // Latest saved ITR computation — lets the assistant answer regime / what-do-I-owe
+  // / which-form questions from the user's own figures instead of generic theory.
+  const itr = await db.iTRComputation.findFirst({
+    where: { userId: user.id },
+    orderBy: { assessmentYear: "desc" },
+  });
+
+  let itrContext = "";
+  if (itr) {
+    const rec = (itr.recommendedRegime === "old" ? itr.oldRegimeResult : itr.newRegimeResult) as {
+      taxableSlabIncome?: number;
+      totalWithInterest?: number;
+      balanceDue?: number;
+      refund?: number;
+    } | null;
+    itrContext = `
+USER'S ITR (AY ${itr.assessmentYear}):
+- Recommended regime: ${itr.recommendedRegime}
+- Recommended form: ${itr.selectedForm || "TBD"}${itr.presumptiveScheme ? ` (presumptive ${itr.presumptiveScheme})` : ""}
+- Taxable income: ₹${Number(rec?.taxableSlabIncome || 0).toLocaleString("en-IN")}
+- Total tax: ₹${Number(rec?.totalWithInterest || 0).toLocaleString("en-IN")}
+- ${Number(rec?.balanceDue || 0) > 0 ? `Balance payable: ₹${Number(rec?.balanceDue).toLocaleString("en-IN")}` : `Refund: ₹${Number(rec?.refund || 0).toLocaleString("en-IN")}`}
+When answering ITR questions, use these figures. Explain factual options and trade-offs — never recommend buying a specific policy/product. Remind the user this is not professional advice and they must reconcile with Form 26AS/AIS.`;
+  }
+
   const userContext = `
 USER'S FINANCIAL DATA:
 - Total bills: ${txSummary._count}
@@ -70,7 +95,7 @@ USER'S FINANCIAL DATA:
 - ITC claimable: ₹${Number(itcData._sum.totalTax || 0).toLocaleString("en-IN")}
 - Top vendors: ${vendors.map(v => `${v.name} (${v.gstin}, ₹${Number(v.totalSpend || 0).toLocaleString("en-IN")})`).join(", ")}
 - Organization: ${user.organization?.name || "Not set"}, GSTIN: ${user.organization?.gstin || "Not set"}
-`;
+${itrContext}`;
 
   const messages = [
     { role: "system", content: TAX_KNOWLEDGE + "\n\n" + userContext },

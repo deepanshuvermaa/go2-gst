@@ -3,12 +3,20 @@
 import "dotenv/config";
 import { defineConfig } from "prisma/config";
 
+// `prisma generate` (run during CI/Railway builds via postinstall) needs a valid
+// datasource URL string, but DATABASE_URL is NOT injected at build time. We fall
+// back to a syntactically-valid placeholder so generate succeeds. At RUNTIME the
+// real DATABASE_URL is used: migrations read it here, and the client connects via
+// the connectionString passed explicitly in src/lib/db.ts — the placeholder is
+// never used to talk to a real database.
+const BUILD_PLACEHOLDER = "postgresql://placeholder:placeholder@localhost:5432/placeholder?schema=public";
+
 export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: {
     path: "prisma/migrations",
   },
   datasource: {
-    url: process.env["DATABASE_URL"],
+    url: process.env["DATABASE_URL"] || BUILD_PLACEHOLDER,
   },
 });

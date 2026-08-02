@@ -60,6 +60,7 @@ export async function POST(req: NextRequest) {
           `/link &lt;token&gt; — Link your account (get token from Settings)\n` +
           `/report — Monthly expense & ITC summary\n` +
           `/itc — ITC claimable this month\n` +
+          `/itr — Your income-tax return summary\n` +
           `/status — Account link status\n` +
           `/help — This menu`
         );
@@ -144,6 +145,35 @@ export async function POST(req: NextRequest) {
             `ITC claimable: <b>₹${Math.round(itc).toLocaleString("en-IN")}</b>`
           );
         }
+        return NextResponse.json({ ok: true });
+      }
+
+      if (text === "/itr") {
+        const user = await db.user.findUnique({ where: { telegramChatId: chatIdStr } });
+        if (!user) {
+          await sendMessage(chatId, "⚠️ Please link your account first. Use /link <token>");
+          return NextResponse.json({ ok: true });
+        }
+        const itr = await db.iTRComputation.findFirst({
+          where: { userId: user.id },
+          orderBy: { assessmentYear: "desc" },
+        });
+        if (!itr) {
+          await sendMessage(chatId, `📄 No ITR computed yet.\n\nOpen Go2GST → ITR to compute your tax for AY ${new Date().getFullYear() + 1 - (new Date().getMonth() < 3 ? 1 : 0)}-…`);
+          return NextResponse.json({ ok: true });
+        }
+        const rec = (itr.recommendedRegime === "old" ? itr.oldRegimeResult : itr.newRegimeResult) as {
+          totalWithInterest?: number; balanceDue?: number; refund?: number;
+        } | null;
+        const balance = Number(rec?.balanceDue || 0);
+        await sendMessage(chatId,
+          `📄 <b>ITR — AY ${itr.assessmentYear}</b>\n\n` +
+          `Regime: <b>${itr.recommendedRegime}</b>\n` +
+          `Form: <b>${itr.selectedForm || "TBD"}</b>${itr.presumptiveScheme ? ` (${itr.presumptiveScheme})` : ""}\n` +
+          `Total tax: ₹${Number(rec?.totalWithInterest || 0).toLocaleString("en-IN")}\n` +
+          (balance > 0 ? `<b>Balance payable: ₹${balance.toLocaleString("en-IN")}</b>` : `<b>Refund: ₹${Number(rec?.refund || 0).toLocaleString("en-IN")}</b>`) +
+          `\n\n<a href="${APP_URL}/itr">Open ITR →</a>`
+        );
         return NextResponse.json({ ok: true });
       }
 

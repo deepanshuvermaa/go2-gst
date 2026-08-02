@@ -5,6 +5,12 @@ const PUBLIC_PATHS = ["/", "/login", "/api/auth/session", "/api/telegram", "/man
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
 
+  // Local testing only: DISABLE_AUTH bypasses auth. Hard-gated to non-production
+  // so it can NEVER disable auth on a production deploy, even if the flag leaks.
+  if (process.env.DISABLE_AUTH === "true" && process.env.NODE_ENV !== "production") {
+    return NextResponse.next();
+  }
+
   // Allow public paths and static assets
   if (
     PUBLIC_PATHS.some((p) => pathname === p) ||

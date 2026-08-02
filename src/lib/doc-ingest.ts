@@ -166,11 +166,11 @@ export async function pollEmailInbox(config: EmailConfig): Promise<IngestedDocum
 // ─── Multi-Page PDF Splitting ───
 
 export async function splitMultiPagePDF(buffer: Buffer): Promise<Buffer[]> {
-  const pdfParse = await import("pdf-parse") as unknown as { default: (b: Buffer) => Promise<{ numpages: number }> };
-  const data = await pdfParse.default(buffer);
+  const { pdfPageCount } = await import("./pdf-text");
+  const numpages = await pdfPageCount(buffer);
 
   // If single page or small doc, return as-is
-  if (data.numpages <= 1) return [buffer];
+  if (numpages <= 1) return [buffer];
 
   // For multi-page, we return the whole buffer
   // In production, use pdf-lib to split by page
@@ -182,9 +182,8 @@ export async function splitMultiPagePDF(buffer: Buffer): Promise<Buffer[]> {
 async function estimatePageCount(buffer: Buffer, format: DocFormat): Promise<number> {
   if (format === "pdf") {
     try {
-      const pdfParse = await import("pdf-parse") as unknown as { default: (b: Buffer) => Promise<{ numpages: number }> };
-      const data = await pdfParse.default(buffer);
-      return data.numpages;
+      const { pdfPageCount } = await import("./pdf-text");
+      return await pdfPageCount(buffer);
     } catch { return 1; }
   }
   return 1;

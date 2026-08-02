@@ -16,6 +16,7 @@ model User {
   organization    Organization?  @relation(fields: [organizationId], references: [id])
   transactions    Transaction[]
   sessions        Session[]
+  itrComputations ITRComputation[]
   telegramChatId  String?        @unique  // linked Telegram chat ID
   telegramLinkToken String?      @unique  // one-time token for /link flow
   createdAt       DateTime       @default(now())
@@ -355,6 +356,63 @@ enum JobStatus {
   PROCESSING
   DONE
   FAILED
+}
+
+
+// ─── ITR / Direct-Tax Layer ──────────────────────────────────────────────────
+
+model ITRComputation {
+  id                String   @id @default(cuid())
+  userId            String
+  user              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  assessmentYear    String   // "2026-27"
+  financialYear     String   // "2025-26"
+  residentialStatus String   @default("RESIDENT") // RESIDENT | RNOR | NON_RESIDENT
+  ageBracket        String   @default("BELOW_60") // BELOW_60 | SENIOR | SUPER_SENIOR
+
+  // Auditable snapshot of exactly what was fed to the engine + where it came from.
+  reconciledInput   Json     // full ITRInput used
+  sourceDocs        Json?    // per-head Transaction / BankTransaction ids
+
+  // Results (full RegimeResult objects, both regimes).
+  recommendedRegime String   // "old" | "new"
+  oldRegimeResult   Json
+  newRegimeResult   Json
+  selectedForm      String?  // ITR-1 | ITR-2 | ITR-3 | ITR-4
+  presumptiveScheme String?  // 44AD | 44ADA | null
+
+  // Exports.
+  itrJson           Json?    // portal-shaped export incl. cross-check
+  worksheetHtml     String?
+
+  // Advance tax.
+  advanceTaxSchedule Json?
+  remindersEnabled  Boolean  @default(false)
+  lastReminderAt    DateTime?
+
+  status            String   @default("DRAFT") // DRAFT | REVIEWED | FILED
+  deductionProofs   DeductionProof[]
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@unique([userId, assessmentYear])
+  @@index([userId])
+  @@index([remindersEnabled])
+}
+
+model DeductionProof {
+  id             String         @id @default(cuid())
+  itrId          String
+  itr            ITRComputation @relation(fields: [itrId], references: [id], onDelete: Cascade)
+  section        String         // "80C" | "80D" | "24b" | "HRA" | ...
+  amount         Decimal        @db.Decimal(12, 2)
+  description    String?
+  documentUrl    String?
+  verified       Boolean        @default(false)
+  createdAt      DateTime       @default(now())
+
+  @@index([itrId])
 }
 
 

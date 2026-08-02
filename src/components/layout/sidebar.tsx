@@ -3,21 +3,24 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Icon, type IconName } from "@/components/ui/icon";
 
-const navItems = [
-  { href: "/dashboard", label: "Dashboard", icon: "M3 9.5L9 4l6 5.5V16a1 1 0 01-1 1H4a1 1 0 01-1-1V9.5z" },
-  { href: "/scan", label: "Scan Bill", icon: "M1 5V3a2 2 0 012-2h2M13 1h2a2 2 0 012 2v2M17 13v2a2 2 0 01-2 2h-2M5 17H3a2 2 0 01-2-2v-2" },
-  { href: "/import", label: "Import Data", icon: "M9 1v12M5 9l4 4 4-4M2 14v2a1 1 0 001 1h12a1 1 0 001-1v-2" },
-  { href: "/chat", label: "Tax Assistant", icon: "M2 4h14a1 1 0 011 1v7a1 1 0 01-1 1H5l-3 3V5a1 1 0 011-1z" },
-  { href: "/bills", label: "Bills", icon: "M3 1h12a1 1 0 011 1v14l-2.5-1.5L11 16l-2-1.5L7 16l-2.5-1.5L2 16V2a1 1 0 011-1z" },
-  { href: "/vendors", label: "Vendors", icon: "M9 1a4 4 0 014 4 4 4 0 01-4 4 4 4 0 01-4-4 4 4 0 014-4zM2 17c0-3 3-5 7-5s7 2 7 5" },
-  { href: "/financials", label: "P&L / Balance Sheet", icon: "M3 14V8M7 14V4M11 14V9M15 14V6" },
-  { href: "/reports", label: "GST Returns", icon: "M4 2h10l3 3v12a1 1 0 01-1 1H4a1 1 0 01-1-1V3a1 1 0 011-1zM6 9h6M6 12h4" },
-  { href: "/ca-report", label: "CA Report", icon: "M5 5a3 3 0 016 0 3 3 0 01-6 0zM2 17c0-2 2-4 5-4s5 2 5 4" },
-  { href: "/reconciliation", label: "Reconciliation", icon: "M1 9h16M5 5l4 4-4 4M13 5l-4 4 4 4" },
-  { href: "/segregation", label: "Segregation", icon: "M2 4h4v10H2zM7 2h4v12H7zM13 6h3v8h-3z" },
-  { href: "/audit", label: "Audit", icon: "M9 1L1 5v4c0 5 3.5 8.5 8 10 4.5-1.5 8-5 8-10V5L9 1zM5 9l3 3 5-5" },
-  { href: "/settings", label: "Settings", icon: "M9 9a2.5 2.5 0 100-5 2.5 2.5 0 000 5zM9 1v2M9 15v2M1 9h2M15 9h2M3.3 3.3l1.4 1.4M13.3 13.3l1.4 1.4M3.3 14.7l1.4-1.4M13.3 4.7l1.4-1.4" },
+const navItems: { href: string; label: string; icon: IconName }[] = [
+  { href: "/dashboard", label: "Dashboard", icon: "dashboard" },
+  { href: "/scan", label: "Scan Bill", icon: "scan" },
+  { href: "/import", label: "Import Data", icon: "import" },
+  { href: "/chat", label: "Tax Assistant", icon: "chat" },
+  { href: "/bills", label: "Bills", icon: "bills" },
+  { href: "/vendors", label: "Vendors", icon: "vendors" },
+  { href: "/bank-statements", label: "Bank Statement", icon: "bank" },
+  { href: "/itr", label: "ITR Filing", icon: "itr" },
+  { href: "/financials", label: "P&L / Balance Sheet", icon: "financials" },
+  { href: "/reports", label: "GST Returns", icon: "reports" },
+  { href: "/ca-report", label: "CA Report", icon: "ca-report" },
+  { href: "/reconciliation", label: "Reconciliation", icon: "reconciliation" },
+  { href: "/segregation", label: "Segregation", icon: "segregation" },
+  { href: "/audit", label: "Audit", icon: "audit" },
+  { href: "/settings", label: "Settings", icon: "settings" },
 ];
 
 export function Sidebar() {
@@ -47,9 +50,7 @@ export function Sidebar() {
               `}
               aria-current={active ? "page" : undefined}
             >
-              <svg className="w-[16px] h-[16px] shrink-0" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                <path d={icon} />
-              </svg>
+              <Icon name={icon} size={17} />
               {label}
             </Link>
           );
