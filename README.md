@@ -1,6 +1,6 @@
 # Go2GST
 
-AI-powered GST compliance app for Indian businesses. Scan bills, auto-extract data, track ITC, generate GSTR-1/3B.
+AI-powered GST compliance app for Indian businesses. Scan bills, auto-extract data, track ITC, generate GSTR-1/3B
 
 ## Architecture
 
