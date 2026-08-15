@@ -1,6 +1,8 @@
 # Go2GST
 
-AI-powered GST compliance app for Indian businesses. Scan bills, auto-extract data, track ITC, generate GSTR-1/3B
+**Working product demo — AI-assisted GST document operations for Indian businesses.**
+
+Go2GST turns a scanned bill into structured, reviewable GST data. It is designed around a real accounting workflow: ingest a document, extract fields, validate arithmetic and GST identifiers, apply correction rules, review uncertainty, and export data for downstream filing. The system is a working product demonstration; production use requires organization-specific compliance review, provider configuration, and a verified filing workflow.
 
 ## Architecture
 
@@ -55,6 +57,20 @@ npx prisma migrate dev
 npm run dev
 ```
 
+## Product workflow
+
+```text
+Upload or scan bill → classify document → extract structured fields → validate GSTIN and tax math → apply correction rules → human review when uncertain → save and export
+```
+
+The important design decision is that the model is not the final authority. Extraction is followed by deterministic validation and a reviewable correction path. A failed model call, malformed response, low-confidence field, or validation mismatch must remain visible to the operator.
+
+## Verification status
+
+- **Implemented product surface:** document ingestion, structured extraction pipeline, validation concepts, organization roles, rule management, and export-oriented routes.
+- **Founder-demo ready:** the core workflow can be shown end to end with seeded documents and explicit uncertainty states.
+- **Before production use:** add and run a full automated test suite, verify tenant isolation, review compliance requirements, harden upload limits and malware handling, configure provider timeouts and retries, and validate generated filing data with qualified GST professionals.
+
 ## Key Features
 
 - **Phone OTP Login** via Firebase Auth
@@ -64,6 +80,14 @@ npm run dev
 - **Auto vendor tracking** — vendors auto-created from scanned bills
 - **GSTR-1/3B generation** — export-ready JSON
 - **Multi-user** — org-based data isolation with role-based access (Client/CA/Admin)
+
+## Demo walkthrough
+
+1. Upload a sample invoice.
+2. Show the four-stage extraction pipeline and the structured result.
+3. Trigger a validation mismatch or malformed model response.
+4. Correct the field through the rule/review path.
+5. Show the audit trail and export output.
 
 ## API Routes
 
