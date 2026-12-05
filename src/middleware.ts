@@ -21,7 +21,7 @@ export function middleware(req: NextRequest) {
   if (
     PUBLIC_PATHS.some((p) => pathname === p) ||
     pathname.startsWith("/_next") ||
-    (!pathname.startsWith("/api/") && pathname.match(/\.(ico|png|jpg|svg|woff2?)$/))
+    (!pathname.startsWith("/api/") && pathname.match(/\.(ico|png|jpe?g|svg|webp|avif|gif|woff2?)$/))
   ) {
     return NextResponse.next();
   }

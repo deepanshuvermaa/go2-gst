@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AsciiHands } from "@/components/landing/ascii-hands";
+import Image from "next/image";
 
 
 const display = "font-[family-name:var(--font-serif-display)] font-normal tracking-[-0.01em]";
@@ -197,14 +197,21 @@ export default function Home() {
         </section>
       </main>
 
-      <footer className="relative mt-10 overflow-hidden bg-[#121212] text-white">
-        <div className="relative h-[460px] md:h-[560px]">
-          <AsciiHands />
-          <div className="relative mx-auto flex h-full max-w-[1180px] flex-col items-center justify-start px-5 pt-14 text-center">
-            <p className={`${display} text-[clamp(34px,5vw,64px)] leading-none`}>Keep the credit you have earned.</p>
-            <Link href="/login" className={`mt-6 rounded-[10px] bg-white px-6 py-3.5 text-[15px] font-medium text-[#121212] hover:bg-[#e7e9e6] ${focus}`}>Scan my first bill free</Link>
-          </div>
+      {/* Background matches the artwork's own black so its edges disappear. */}
+      <footer className="relative mt-10 overflow-hidden bg-[#0e0e0e] text-white">
+        <div className="relative z-10 mx-auto flex max-w-[1180px] flex-col items-center px-5 pt-14 text-center">
+          <p className={`${display} text-[clamp(34px,5vw,64px)] leading-none`}>Keep the credit you have earned.</p>
+          <Link href="/login" className={`mt-6 rounded-[10px] bg-white px-6 py-3.5 text-[15px] font-medium text-[#121212] hover:bg-[#e7e9e6] ${focus}`}>Scan my first bill free</Link>
         </div>
+        {/* The artwork's top third is empty black, so it can slide up under the headline. */}
+        <Image
+          src="/footer-hands.webp"
+          alt=""
+          width={1672}
+          height={807}
+          sizes="100vw"
+          className="mx-auto -mt-[6%] block h-auto w-full max-w-[1600px] [mask-image:linear-gradient(to_bottom,transparent,black_28%,black_85%,transparent)] md:-mt-[14%]"
+        />
         <div className="relative border-t border-white/10">
           <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-4 px-5 py-6 text-[13px] text-white/60">
             <span className={`${display} text-[20px] text-white`}>Go2GST</span>
