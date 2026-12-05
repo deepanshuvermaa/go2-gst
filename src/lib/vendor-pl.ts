@@ -84,12 +84,9 @@ export interface MonthlyPL {
   categoryBreakdown: { category: string; amount: number }[];
 }
 
-export async function getMonthlyPL(userId: string, month: number, year: number): Promise<MonthlyPL> {
-  const startDate = new Date(year, month - 1, 1);
-  const endDate = new Date(year, month, 0);
-
+export async function getMonthlyPL(userId: string, month: number, year: number, invoiceDate: { gte: Date; lt: Date }): Promise<MonthlyPL> {
   const transactions = await db.transaction.findMany({
-    where: { userId, invoiceDate: { gte: startDate, lte: endDate } },
+    where: { userId, invoiceDate },
     select: { transactionDirection: true, grandTotal: true, subtotal: true, totalCgst: true, totalSgst: true, totalIgst: true, category: true },
   });
 

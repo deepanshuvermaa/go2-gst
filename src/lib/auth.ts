@@ -1,6 +1,8 @@
 import { cookies } from "next/headers";
+import { NextResponse } from "next/server";
 import type { User, Organization } from "@prisma/client";
 import { db } from "./db";
+import { hashToken } from "./service-auth";
 
 type UserWithOrg = User & { organization: Organization | null };
 
@@ -8,21 +10,26 @@ export async function getCurrentUser() {
   const cookieStore = await cookies();
   const token = cookieStore.get("session")?.value;
 
-  if (token) {
+  if (token && token.length <= 128) {
     const session = await db.session.findUnique({
-      where: { token },
-      include: { user: { include: { organization: true } } },
+      where: { token: hashToken(token) },
+      include: { user: { include: { ownedOrganization: true } } },
     });
-    if (session && session.expiresAt >= new Date()) return session.user;
+    if (session?.user.deletionRequestedAt) return null;
+    if (session && session.expiresAt > new Date()) return withOwnedOrganization(session.user);
   }
 
   // Local testing only: DISABLE_AUTH → act as a dev user. Hard-gated to
   // non-production so production auth can never be bypassed via this flag.
-  if (process.env.DISABLE_AUTH === "true" && process.env.NODE_ENV !== "production") {
+  if (process.env.DISABLE_AUTH === "true" && process.env.NODE_ENV === "development") {
     return getDevUser();
   }
 
   return null;
+}
+
+function withOwnedOrganization({ ownedOrganization, ...user }: User & { ownedOrganization: Organization | null }): UserWithOrg {
+  return { ...user, organizationId: ownedOrganization?.id ?? null, organization: ownedOrganization };
 }
 
 /**
@@ -32,19 +39,23 @@ export async function getCurrentUser() {
  */
 async function getDevUser(): Promise<UserWithOrg> {
   try {
-    const existing = await db.user.findFirst({
-      orderBy: { createdAt: "asc" },
-      include: { organization: true },
+    const existing = await db.user.findUnique({
+      where: { phone: "+910000000000" },
+      include: { ownedOrganization: true },
     });
-    if (existing) return existing;
-    return await db.user.create({
+    if (existing) return withOwnedOrganization(existing);
+    return withOwnedOrganization(await db.user.create({
       data: { phone: "+910000000000", name: "Local Dev" },
-      include: { organization: true },
-    });
+      include: { ownedOrganization: true },
+    }));
   } catch {
     return {
       id: "local-dev-user",
       phone: "+910000000000",
+      firebaseUid: null,
+      trialStartedAt: null,
+      deletionRequestedAt: null,
+      deletionLeaseUntil: null, termsVersion: null, termsAcceptedAt: null,
       name: "Local Dev",
       email: null,
       role: "CLIENT",
@@ -52,10 +63,30 @@ async function getDevUser(): Promise<UserWithOrg> {
       organization: null,
       telegramChatId: null,
       telegramLinkToken: null,
+      telegramLinkExpiresAt: null,
       createdAt: new Date(),
       updatedAt: new Date(),
-    } as UserWithOrg;
+    };
   }
 }
 
 export type AuthUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;
+
+export async function hasRecentSession(userId: string) {
+  const token = (await cookies()).get("session")?.value;
+  if (!token || token.length > 128) return false;
+  const now = new Date();
+  return !!await db.session.findFirst({
+    where: { token: hashToken(token), userId, expiresAt: { gt: now }, createdAt: { gte: new Date(now.getTime() - 15 * 60_000) } },
+    select: { id: true },
+  });
+}
+
+export async function requireUser(role?: AuthUser["role"]) {
+  const user = await getCurrentUser();
+  if (!user) return { response: NextResponse.json({ error: "Unauthorized" }, { status: 401 }) } as const;
+  if (role && user.role !== role) {
+    return { response: NextResponse.json({ error: "Forbidden" }, { status: 403 }) } as const;
+  }
+  return { user } as const;
+}

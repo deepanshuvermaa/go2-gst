@@ -1,13 +1,15 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { completeForAccount, TEXT_MODEL } from "@/lib/ai-provider";
+import { QuotaExceededError } from "@/lib/entitlements";
+import { reportOperationalError } from "@/lib/operational-errors";
+import { enforceLimit } from "@/lib/rate-limit";
+import { readLimitedBody, uploadErrorResponse } from "@/lib/uploads";
 
-const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
-const MODEL = "meta-llama/llama-4-scout-17b-16e-instruct";
-
-function getKey(): string {
-  const keys = (process.env.GROQ_API_KEYS || process.env.GROQ_API_KEY || "").split(",").filter(Boolean);
-  return keys[Math.floor(Math.random() * keys.length)] || "";
+function isChatMessage(value: unknown): value is { role: "user" | "assistant"; content: string } {
+  if (!value || typeof value !== "object" || !("role" in value) || !("content" in value)) return false;
+  return (value.role === "user" || value.role === "assistant") && typeof value.content === "string" && value.content.length <= 4000;
 }
 
 const TAX_KNOWLEDGE = `You are an expert Indian Chartered Accountant AI assistant. You help small businesses save money on taxes.
@@ -41,21 +43,32 @@ RESPONSE STYLE:
 - Use simple Hindi-English mix if user writes in Hindi`;
 
 export async function POST(req: NextRequest) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireUser();
+  if (auth.response) return auth.response;
+  const { user } = auth;
 
-  const { message, history } = await req.json();
-  if (!message) return NextResponse.json({ error: "No message" }, { status: 400 });
+  const limited = await enforceLimit("chat", user.id, 10);
+  if (limited) return limited;
+  let body;
+  try {
+    const raw = await readLimitedBody(req, 48 * 1024);
+    body = JSON.parse(raw.toString("utf8"));
+  } catch (error) {
+    if (error instanceof SyntaxError) return NextResponse.json({ error: "Invalid JSON" }, { status: 400 });
+    return uploadErrorResponse(error);
+  }
+  const { message, history } = body ?? {};
+  if (typeof message !== "string" || !message.trim() || message.length > 4000) {
+    return NextResponse.json({ error: "Enter a message of at most 4,000 characters" }, { status: 400 });
+  }
+  const context = Array.isArray(history) ? history.slice(-6).filter(isChatMessage) : [];
 
   // Fetch user's financial context
-  const [txSummary, vendors] = await Promise.all([
-    db.transaction.aggregate({
+  const txSummary = await db.transaction.aggregate({
       where: { userId: user.id },
       _sum: { grandTotal: true, totalCgst: true, totalSgst: true, totalIgst: true, totalTax: true },
       _count: true,
-    }),
-    db.vendor.findMany({ where: { userId: user.id }, take: 10, orderBy: { totalSpend: "desc" } }),
-  ]);
+  });
 
   const itcData = await db.transaction.aggregate({
     where: { userId: user.id, itcEligible: true },
@@ -93,26 +106,23 @@ USER'S FINANCIAL DATA:
 - Total expenses: ₹${Number(txSummary._sum.grandTotal || 0).toLocaleString("en-IN")}
 - Total GST paid: ₹${Number(txSummary._sum.totalTax || 0).toLocaleString("en-IN")}
 - ITC claimable: ₹${Number(itcData._sum.totalTax || 0).toLocaleString("en-IN")}
-- Top vendors: ${vendors.map(v => `${v.name} (${v.gstin}, ₹${Number(v.totalSpend || 0).toLocaleString("en-IN")})`).join(", ")}
-- Organization: ${user.organization?.name || "Not set"}, GSTIN: ${user.organization?.gstin || "Not set"}
 ${itrContext}`;
 
-  const messages = [
-    { role: "system", content: TAX_KNOWLEDGE + "\n\n" + userContext },
-    ...(history || []).slice(-6),
-    { role: "user", content: message },
-  ];
-
-  const res = await fetch(GROQ_URL, {
-    method: "POST",
-    headers: { Authorization: `Bearer ${getKey()}`, "Content-Type": "application/json" },
-    body: JSON.stringify({ model: MODEL, messages, temperature: 0.3, max_tokens: 1024 }),
-  });
-
-  if (!res.ok) return NextResponse.json({ error: "AI service unavailable" }, { status: 502 });
-
-  const data = await res.json();
-  const reply = data.choices[0].message.content;
-
-  return NextResponse.json({ reply });
+  try {
+    const reply = await completeForAccount(user.id, {
+      model: TEXT_MODEL,
+      messages: [
+        { role: "system", content: TAX_KNOWLEDGE + "\n\n" + userContext },
+        ...context,
+        { role: "user", content: message },
+      ],
+      temperature: 0.3,
+      maxTokens: 1024,
+    });
+    return NextResponse.json({ reply });
+  } catch (error) {
+    if (error instanceof QuotaExceededError) return NextResponse.json({ error: error.message }, { status: 429 });
+    await reportOperationalError("ai_chat_failed", { route: "/api/chat", method: "POST" });
+    return NextResponse.json({ error: "AI service unavailable" }, { status: 503 });
+  }
 }

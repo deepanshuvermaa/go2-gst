@@ -169,6 +169,7 @@ export default function ITRPage() {
   return (
     <div style={{ background: '#fcfcfc', minHeight: '100vh', padding: '2rem', maxWidth: '780px' }}>
       <h1 style={{ fontSize: '1.5rem', fontWeight: 700, marginBottom: '0.25rem' }}>ITR Preparation — AY {AY}</h1>
+      <p className="text-sm text-slate-600">Review this draft against your tax records before filing on the income tax portal.</p>
       <p style={{ color: '#666', marginBottom: '1.5rem', fontSize: '0.9rem' }}>
         Auto-fills from your GST data, computes both regimes correctly, picks your form, and builds a filing worksheet.
       </p>

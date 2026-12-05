@@ -1,13 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 
+function csvText(value: string | null) {
+  const text = value ?? "";
+  const escaped = /^[\s\u0000-\u001f]*[=+\-@]/.test(text) ? "'" + text : text;
+  return '"' + escaped.replaceAll('"', '""') + '"';
+}
+
 export async function GET(req: NextRequest) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireUser();
+  if (auth.response) return auth.response;
+  const { user } = auth;
 
   const format = req.nextUrl.searchParams.get("format") || "csv";
-  const type = req.nextUrl.searchParams.get("type") || "transactions";
+  const requestedType = req.nextUrl.searchParams.get("type") ?? "transactions";
+  const type = /^[a-z0-9-]{1,32}$/i.test(requestedType) ? requestedType : "transactions";
 
   const transactions = await db.transaction.findMany({
     where: { userId: user.id },
@@ -20,9 +28,9 @@ export async function GET(req: NextRequest) {
     const rows = transactions.map((t: any) =>
       [
         t.invoiceDate ? new Date(t.invoiceDate).toLocaleDateString("en-IN") : "",
-        `"${(t.sellerName || "").replace(/"/g, '""')}"`,
-        t.sellerGstin || "",
-        t.invoiceNumber || "",
+        csvText(t.sellerName),
+        csvText(t.sellerGstin),
+        csvText(t.invoiceNumber),
         t.subtotal || 0,
         t.totalCgst || 0,
         t.totalSgst || 0,
@@ -30,7 +38,7 @@ export async function GET(req: NextRequest) {
         t.totalTax || 0,
         t.grandTotal || 0,
         t.itcEligible ? "Yes" : "No",
-        t.category || "",
+        csvText(t.category),
         t.supplyType || "",
       ].join(",")
     );

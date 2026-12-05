@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 
 /**
@@ -8,12 +8,13 @@ import { db } from "@/lib/db";
  * computation. Blocks the JSON download if the engine⇄JSON cross-check failed.
  */
 export async function GET(req: NextRequest) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireUser();
+  if (auth.response) return auth.response;
+  const { user } = auth;
 
   const ay = req.nextUrl.searchParams.get("ay");
   const format = req.nextUrl.searchParams.get("format") || "json";
-  if (!ay) return NextResponse.json({ error: "Missing ?ay" }, { status: 400 });
+  if (!ay || !/^\d{4}-\d{2}$/.test(ay)) return NextResponse.json({ error: "Invalid assessment year" }, { status: 400 });
 
   const c = await db.iTRComputation.findUnique({
     where: { userId_assessmentYear: { userId: user.id, assessmentYear: ay } },
@@ -26,6 +27,8 @@ export async function GET(req: NextRequest) {
     return new NextResponse(c.worksheetHtml, {
       headers: {
         "Content-Type": "text/html; charset=utf-8",
+        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+        "Cache-Control": "private, no-store",
         "Content-Disposition": `inline; filename="ITR-worksheet-${ay}.html"`,
       },
     });

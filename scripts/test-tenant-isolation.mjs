@@ -1,0 +1,777 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { createHash, createHmac, generateKeyPairSync, randomUUID } from "node:crypto";
+import { createServer as createHttpServer } from "node:http";
+import { readdir, readFile } from "node:fs/promises";
+import { createServer } from "node:net";
+import { after, before, test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
+import { PrismaClient } from "@prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
+
+const databaseUrl = new URL(process.env.DATABASE_URL ?? "");
+if (!["127.0.0.1", "localhost"].includes(databaseUrl.hostname) || databaseUrl.pathname !== "/go2gst_test") {
+  throw new Error("Use an isolated localhost database named go2gst_test");
+}
+
+const db = new PrismaClient({ adapter: new PrismaPg({ connectionString: databaseUrl.href }) });
+const ay = "2026-27";
+const acceptedTerms = (await readFile("src/lib/legal.ts", "utf8")).match(/LEGAL_VERSION = "([^"]+)"/)[1];
+const month = 3;
+const year = 2026;
+const invoiceDate = new Date("2026-03-31T14:00:00.000Z");
+const period = { month, year };
+const prefix = randomUUID().replaceAll("-", "").slice(0, 12);
+const privateMarker = `Private-${prefix}`;
+const authEmulator = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+if (authEmulator && !/^127\.0\.0\.1:\d{1,5}$/.test(authEmulator)) throw new Error("Use a local Firebase Auth emulator");
+const demoProject = "demo-go2gst";
+let server;
+let paymentServer;
+let emulatorCredentials = {};
+let checkoutRequests = 0;
+const paymentSecret = "synthetic-billing-secret";
+const razorpayPlan = "plan_LocalMonthly";
+let base;
+let primary, other, accountant, transaction, rule;
+
+async function actor({ role = "CLIENT", gstin, label }) {
+  const phone = "+1" + BigInt("0x" + randomUUID().slice(0, 8)).toString().padStart(10, "0");
+  const token = randomUUID();
+  const user = await db.user.create({
+    data: { phone, role, name: label, sessions: {
+      create: { token: createHash("sha256").update(token).digest("hex"), expiresAt: new Date(Date.now() + 600_000) },
+    } },
+  });
+  // All users in these tests get independent organizations. Legacy associations
+  // are set separately to verify that they cannot grant access.
+  const organization = await db.organization.create({ data: { ownerId: user.id, name: label, gstin } });
+  return { ...user, token, organization };
+}
+
+async function request(method, route, actor, { json, body, headers = {} } = {}) {
+  const requestHeaders = new Headers(headers);
+  if (actor?.token) requestHeaders.set("Cookie", `session=${actor.token}`);
+  if (json !== undefined) requestHeaders.set("Content-Type", "application/json");
+  return fetch(`${base}/api/${route}`, {
+    method, headers: requestHeaders, redirect: "manual",
+    body: json === undefined ? body : JSON.stringify(json),
+    signal: AbortSignal.timeout(10_000),
+  });
+}
+
+async function expectStatus(response, status) {
+  const text = await response.text();
+  assert.equal(response.status, status, `${response.url} returned ${response.status}: ${text.slice(0, 400)}`);
+  return text;
+}
+
+async function json(method, route, actor, data, status = 200) {
+  return JSON.parse(await expectStatus(await request(method, route, actor, { json: data }), status));
+}
+
+before(async () => {
+  paymentServer = createHttpServer(async (req, res) => {
+    if (req.headers.authorization !== "Basic " + Buffer.from("rzp_test_local:synthetic-key").toString("base64")) {
+      res.writeHead(401).end();
+      return;
+    }
+    res.setHeader("Content-Type", "application/json");
+    if (req.method === "GET" && req.url === `/v1/plans/${razorpayPlan}`) {
+      res.end(JSON.stringify({ id: razorpayPlan, period: "monthly", interval: 1, item: { amount: 29900, currency: "INR" } }));
+    } else if (req.method === "POST" && req.url === "/v1/subscriptions") {
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      const input = JSON.parse(Buffer.concat(chunks));
+      if (input.plan_id !== razorpayPlan || input.total_count !== 12 || !input.notes?.go2gst_checkout || !input.expire_by) {
+        res.writeHead(422).end();
+        return;
+      }
+      const id = `sub_Local${prefix}${++checkoutRequests}`;
+      res.end(JSON.stringify({ id, plan_id: razorpayPlan, short_url: `https://rzp.io/i/${id}` }));
+    } else res.writeHead(404).end();
+  });
+  await new Promise((resolve, reject) => paymentServer.once("error", reject).listen(0, "127.0.0.1", resolve));
+  const listener = createServer();
+  await new Promise((resolve, reject) => listener.once("error", reject).listen(0, "127.0.0.1", resolve));
+  const { port } = listener.address();
+  await new Promise((resolve) => listener.close(resolve));
+  base = `http://127.0.0.1:${port}`;
+  let output = "";
+  emulatorCredentials = authEmulator ? {
+    FIREBASE_PROJECT_ID: demoProject,
+    FIREBASE_CLIENT_EMAIL: `firebase-adminsdk@${demoProject}.iam.gserviceaccount.com`,
+    FIREBASE_PRIVATE_KEY: generateKeyPairSync("rsa", { modulusLength: 2048 }).privateKey.export({ format: "pem", type: "pkcs8" }).toString(),
+  } : {};
+  server = spawn(process.execPath, [".next/standalone/server.js"], {
+    windowsHide: true,
+    env: {
+      ...process.env, ...emulatorCredentials, NODE_ENV: "production", PORT: String(port), HOSTNAME: "127.0.0.1",
+      DISABLE_AUTH: "false", AI_PROCESSING_ENABLED: "false", CRON_SECRET: "", TELEGRAM_WEBHOOK_SECRET: "",
+      RAZORPAY_ENABLE_CHECKOUT: "true", RAZORPAY_KEY_ID: "rzp_test_local", RAZORPAY_KEY_SECRET: "synthetic-key",
+      RAZORPAY_PRO_MONTHLY_PLAN_ID: razorpayPlan, RAZORPAY_WEBHOOK_SECRET: paymentSecret,
+      RAZORPAY_LOCAL_API_PORT: String(paymentServer.address().port),
+      GO2GST_GST_ISSUER: JSON.stringify({
+        name: "Synthetic Issuer", address: "Demo Street, Mumbai", gstin: "27AAACR5055K1Z7", stateCode: "27", sac: "998314", taxRateBps: 1800,
+      }),
+    },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  server.stdout.on("data", (chunk) => { output += chunk; });
+  server.stderr.on("data", (chunk) => { output += chunk; });
+  let ready = false;
+  for (let attempt = 0; attempt < 60 && server.exitCode === null; attempt++) {
+    ready = (await fetch(`${base}/api/ready`, { signal: AbortSignal.timeout(1_000) }).catch(() => null))?.ok ?? false;
+    if (ready) break;
+    await delay(200);
+  }
+  assert.ok(ready, `Production server did not become ready: ${output}`);
+
+  [primary, other, accountant] = await Promise.all([
+    actor({ label: `Primary-${prefix}`, gstin: "27AAACR5055K1Z7" }),
+    actor({ label: privateMarker, gstin: "29AAACR5055K1Z3" }),
+    actor({ label: `Accountant-${prefix}`, role: "CA" }),
+  ]);
+  await db.user.update({ where: { id: other.id }, data: { organizationId: accountant.organization.id } });
+  await db.transaction.create({ data: { userId: primary.id, invoiceDate, sellerName: primary.name, grandTotal: 110 } });
+  transaction = await db.transaction.create({ data: {
+    userId: other.id, organizationId: accountant.organization.id, invoiceDate, sellerName: privateMarker,
+    sellerGstin: other.organization.gstin, invoiceNumber: privateMarker, grandTotal: 8400, subtotal: 8000, totalCgst: 400,
+    imageUrl: "https://storage.googleapis.com/legacy/uploads/private.pdf",
+  } });
+  await db.transaction.create({ data: {
+    userId: other.id, invoiceDate, sellerGstin: other.organization.gstin, transactionDirection: "INCOME", subtotal: 6300, grandTotal: 6300,
+  } });
+  await db.vendor.create({ data: { userId: other.id, gstin: other.organization.gstin, name: privateMarker } });
+  await db.processedDocument.create({ data: {
+    id: randomUUID(), userId: other.id, title: privateMarker, text: privateMarker, vendor: privateMarker,
+    gstin: "", category: "office", documentType: "invoice", amount: 8400, date: "2026-03-31",
+  } });
+  rule = await db.correctionRule.create({ data: {
+    orgId: other.organization.id, name: privateMarker, conditions: [], actions: [], createdBy: other.id,
+  } });
+  await db.iTRComputation.create({ data: {
+    userId: other.id, assessmentYear: ay, financialYear: "2025-26", recommendedRegime: "new",
+    oldRegimeResult: {}, newRegimeResult: {}, reconciledInput: { marker: privateMarker },
+    itrJson: { marker: privateMarker }, worksheetHtml: `<p>${privateMarker}</p>`,
+    deductionProofs: { create: { section: "80C", amount: 555, description: privateMarker } },
+  } });
+});
+
+after(async () => {
+  server?.kill();
+  paymentServer?.close();
+  await db.$disconnect();
+});
+
+const protectedRoutes = {
+  "account/deletion": ["POST"], "account/export": ["GET"],
+  audit: ["GET"], "auth/profile": ["GET", "PUT"], "bank-statement": ["POST"], billing: ["GET", "POST"],
+  "billing/invoices/[id]": ["GET"], "billing/trial": ["POST"],
+  ca: ["GET", "POST"], "ca-report": ["GET"], chat: ["POST"],
+  "documents/[id]/download": ["GET"], "documents/process": ["POST"], "documents/search": ["GET"],
+  eval: ["GET", "POST"], export: ["GET"], extract: ["POST"], financials: ["GET"],
+  "gstin/[gstin]": ["GET"], gstr1: ["POST"], gstr3b: ["POST"], hsn: ["GET"], import: ["POST"],
+  insights: ["GET"], "invoices/generate": ["POST"], itr: ["GET", "POST"],
+  "itr/[ay]": ["GET", "PATCH", "DELETE"], "itr/deductions": ["GET", "POST"],
+  "itr/export": ["GET"], "itr/reconcile": ["POST"], "reports/pl": ["GET"],
+  rules: ["GET", "POST", "DELETE"], segregation: ["GET"], settings: ["GET", "POST", "PUT"],
+  reconciliation: ["GET", "POST"],
+  "reconciliation/follow-ups": ["GET", "POST"],
+  "return-reviews": ["GET", "POST"],
+  tally: ["POST"], transactions: ["GET"], vendors: ["GET"],
+};
+const serviceRoutes = {
+  "auth/session": ["POST"], "auth/logout": ["POST"], health: ["GET"], ready: ["GET"],
+  "itr/reminders": ["GET"], telegram: ["POST"], "billing/webhook": ["POST"],
+};
+
+test("every API handler has an authentication test or a service test", async () => {
+  const directory = new URL("../src/app/api/", import.meta.url);
+  const files = (await readdir(directory, { recursive: true })).filter((file) => file.endsWith("route.ts"));
+  const handlers = {};
+  for (const file of files) {
+    const code = await readFile(new URL(file.replaceAll("\\", "/"), directory), "utf8");
+    const methods = Array.from(code.matchAll(/export (?:async )?function (GET|POST|PUT|PATCH|DELETE)\(/g), (match) => match[1]).sort();
+    handlers[file.replaceAll("\\", "/").replace(/\/route\.ts$/, "")] = methods;
+  }
+  const expected = Object.fromEntries(Object.entries({ ...protectedRoutes, ...serviceRoutes }).map(([route, methods]) => [route, [...methods].sort()]));
+  assert.deepEqual(handlers, expected);
+});
+
+for (const [route, methods] of Object.entries(protectedRoutes)) {
+  for (const method of methods) {
+    test(`${method} /api/${route} checks the session at the route`, async () => {
+      const url = route.replace("[id]", "unknown").replace("[ay]", ay).replace("[gstin]", "27AAACR5055K1Z7");
+      await expectStatus(await request(method, url), 401);
+      await expectStatus(await request(method, url, { token: "invalid-session" }), 401);
+    });
+  }
+}
+
+test("service routes use their own credentials and health stays public", async () => {
+  await expectStatus(await request("GET", "health"), 200);
+  await expectStatus(await request("GET", "ready"), 200);
+  await expectStatus(await request("POST", "auth/session", undefined, { json: {} }), 400);
+  await expectStatus(await request("POST", "auth/logout", { token: "invalid-session" }), 200);
+  await expectStatus(await request("GET", "itr/reminders?secret=ignored", primary), 403);
+  await expectStatus(await request("POST", "telegram", primary, { json: {} }), 403);
+  await expectStatus(await request("POST", "billing/webhook", primary, { json: {} }), 403);
+  const login = await expectStatus(await fetch(`${base}/login`), 200);
+  const tools = await expectStatus(await fetch(`${base}/tools`), 200);
+  assert.ok(tools.includes("GSTIN format check"));
+  assert.ok(tools.includes("HSN/SAC finder"));
+  const stylesheet = login.match(/href="(\/_next\/static\/[^"]+\.css)"/)?.[1];
+  assert.ok(stylesheet, "Login includes a built stylesheet");
+  await expectStatus(await fetch(`${base}${stylesheet}`), 200);
+});
+
+test("expired sessions, digests presented as bearer cookies and cross-origin writes fail", async () => {
+  const token = randomUUID();
+  const digest = createHash("sha256").update(token).digest("hex");
+  await db.session.create({ data: { userId: primary.id, token: digest, expiresAt: new Date(0) } });
+  for (const credential of [token, createHash("sha256").update(primary.token).digest("hex")]) {
+    await expectStatus(await request("GET", "auth/profile", { token: credential }), 401);
+  }
+  await expectStatus(await request("PUT", "auth/profile", primary, {
+    json: { name: "Changed" }, headers: { "Sec-Fetch-Site": "cross-site" },
+  }), 403);
+});
+
+test("own accounts stay isolated across transaction views, reports and exports", async () => {
+  for (const route of ["audit", "ca-report", "export", "export?format=json", "financials", "insights", "segregation", "transactions", "vendors"]) {
+    const response = await expectStatus(await request("GET", route, primary), 200);
+    assert.ok(!response.includes(privateMarker), route);
+    assert.ok(!response.includes(transaction.id), route);
+    assert.ok(!response.includes("8400"), route);
+  }
+  const injected = { ...period, userId: other.id, gstin: other.organization.gstin };
+  const gstr1 = await json("POST", "gstr1", primary, injected);
+  assert.equal(gstr1.gstin, primary.organization.gstin);
+  assert.ok(!JSON.stringify(gstr1).includes("6300"));
+  const gstr3b = await json("POST", "gstr3b", primary, injected);
+  assert.ok(!JSON.stringify(gstr3b).includes("6300"));
+  const tally = await expectStatus(await request("POST", "tally", primary, { json: injected }), 200);
+  assert.ok(tally.includes(primary.name));
+  assert.ok(!tally.includes(privateMarker));
+  const pl = await json("GET", `reports/pl?month=${month}&year=${year}&userId=${other.id}`, primary);
+  assert.equal(pl.expenses, 110);
+  assert.equal(pl.income, 0);
+});
+
+test("document search, corrections and rule deletion require ownership", async () => {
+  const search = `documents/search?q=${privateMarker}&userId=${other.id}`;
+  assert.deepEqual(await json("GET", search, primary), { results: [], stats: { documentCount: 0 } });
+  assert.equal((await json("GET", search, other)).results[0].title, privateMarker);
+  await json("GET", `documents/${transaction.id}/download`, primary, undefined, 404);
+  await json("GET", `documents/${transaction.id}/download`, other, undefined, 404);
+  const foreignRows = await json("GET", "transactions", other);
+  assert.ok(!JSON.stringify(foreignRows).includes("storage.googleapis.com"));
+  await json("POST", "eval", primary, { transactionId: transaction.id, correctedData: { seller_name: "Wrong owner" } }, 404);
+  await json("POST", "eval", other, { transactionId: transaction.id, correctedData: { seller_name: privateMarker } });
+  assert.equal((await json("GET", "eval", primary)).totalCases, 0);
+  assert.equal((await json("GET", "eval", other)).totalCases, 1);
+  assert.deepEqual((await json("GET", "rules", primary)).rules, []);
+  await json("DELETE", "rules", primary, { id: rule.id }, 403);
+  await json("DELETE", "rules", accountant, { id: rule.id }, 404);
+  assert.ok(await db.correctionRule.findUnique({ where: { id: rule.id } }));
+});
+
+test("legacy CA associations and pending requests confer no access", async () => {
+  const workspace = await json("GET", `ca?caUserId=${accountant.id}`, primary);
+  assert.equal(workspace.role, "CLIENT");
+  const summary = { action: "clientSummary", clientId: other.id, ...period };
+  await json("POST", "ca", accountant, summary, 404);
+  await json("POST", "ca", primary, { action: "invite", caUserId: accountant.id, phone: other.phone }, 400);
+  await json("POST", "ca", accountant, { action: "invite", phone: other.phone }, 202);
+  await json("POST", "ca", accountant, summary, 404);
+  assert.deepEqual((await json("GET", "ca", accountant)).clients, []);
+
+  const accept = { action: "accept", organizationId: accountant.organization.id };
+  await json("POST", "ca", primary, accept, 404);
+  assert.equal((await json("GET", "ca", other)).invitations.length, 1);
+  await json("POST", "ca", other, accept);
+  assert.equal((await json("GET", "ca", accountant)).clients[0].id, other.id);
+  const permitted = await json("POST", "ca", accountant, summary);
+  assert.equal(permitted.totalExpenses, 8400);
+  assert.equal(permitted.transactions[0].sellerName, privateMarker);
+  await json("POST", "ca", other, { ...accept, action: "revoke" });
+  await json("POST", "ca", accountant, summary, 404);
+});
+
+test("ITR and profile reads and writes retain the session owner", async () => {
+  const profile = await json("GET", `auth/profile?userId=${other.id}`, primary);
+  assert.equal(profile.user.id, primary.id);
+  await json("PUT", "auth/profile", primary, { userId: other.id, name: primary.name, role: "CA" });
+  await json("PUT", "auth/profile", primary, { name: "  " }, 400);
+  await json("PUT", "auth/profile", primary, { name: primary.name, email: "not-an-email" }, 400);
+  await json("PUT", "settings", primary, { name: primary.organization.name, gstin: "27AAACR5055K1Z8" }, 400);
+  const saved = await json("PUT", "settings", primary, { name: primary.organization.name, gstin: "27aaacr5055k1z7", stateCode: "29" });
+  assert.equal(saved.org.gstin, "27AAACR5055K1Z7");
+  assert.equal(saved.org.stateCode, "27");
+  assert.equal((await db.user.findUnique({ where: { id: primary.id } })).role, "CLIENT");
+  assert.equal((await db.user.findUnique({ where: { id: other.id } })).name, privateMarker);
+  assert.equal((await json("GET", "settings", other)).org.id, other.organization.id);
+
+  const yearPath = `itr/${ay}?userId=${other.id}`;
+  await json("GET", yearPath, primary, undefined, 404);
+  await json("PATCH", yearPath, primary, { userId: other.id, status: "REVIEWED" }, 404);
+  await json("DELETE", yearPath, primary, undefined, 404);
+  assert.ok((await json("GET", yearPath, other)).computation);
+  assert.ok(!JSON.stringify(await json("GET", "itr", primary)).includes(privateMarker));
+  await json("GET", `itr/export?ay=${ay}`, primary, undefined, 404);
+  assert.equal((await json("GET", `itr/export?ay=${ay}`, other)).marker, privateMarker);
+  assert.deepEqual((await json("GET", `itr/deductions?ay=${ay}`, primary)).proofs, []);
+  await json("POST", "itr/deductions", primary, { assessmentYear: ay, section: "80C", amount: 5, userId: other.id }, 404);
+  const reconciliation = await json("POST", "itr/reconcile", primary, { assessmentYear: ay, userId: other.id });
+  assert.ok(!JSON.stringify(reconciliation).includes(transaction.id));
+});
+
+test("local GSTIN validation, untrusted invoice text and unsafe uploads", async () => {
+  const gst = await json("GET", "gstin/27AAACR5055K1Z7", primary);
+  assert.equal(gst.status, "unverified");
+  await json("GET", "gstin/27AAACR5055K1Z8", primary, undefined, 400);
+  const seller = { name: "Seller", gstin: primary.organization.gstin, address: "", state: "Maharashtra", stateCode: "27" };
+  const html = await expectStatus(await request("POST", "invoices/generate", primary, { json: {
+    seller,
+    buyer: { ...seller, name: "<script>text</script>" },
+    invoiceNumber: "PREVIEW", invoiceDate: "2026-03-31", items: [], supplyType: "intra_state",
+  } }), 200);
+  assert.ok(html.includes("&lt;script&gt;text&lt;/script&gt;"));
+  assert.ok(!html.includes("<script>"));
+  for (const route of ["bank-statement", "documents/process", "extract", "import"]) {
+    const form = new FormData();
+    form.set("file", new Blob(["not an image"], { type: "image/png" }), "bill.png");
+    await expectStatus(await request("POST", route, primary, { body: form }), 415);
+  }
+});
+
+test("chat context and rate limits are scoped by the authenticated account", async () => {
+  for (let attempt = 0; attempt < 10; attempt++) await json("POST", "chat", primary, { userId: other.id, message: "" }, 400);
+  await json("POST", "chat", primary, { message: "" }, 429);
+  await json("POST", "chat", other, { userId: primary.id, message: "" }, 400);
+});
+
+function fixturePdf(text, pageCount = 1) {
+  const references = Array.from({ length: pageCount }, (_, index) => `${index + 5} 0 R`);
+  const content = `BT /F1 12 Tf 50 200 Td (${text}) Tj ET`;
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    `<< /Type /Pages /Kids [${references.join(" ")}] /Count ${pageCount} >>`,
+    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    ...references.map(() => "<< /Type /Page /Parent 2 0 R /MediaBox [0 0 300 300] /Resources << /Font << /F1 4 0 R >> >> /Contents 3 0 R >>"),
+  ];
+  let pdf = "%PDF-1.4\n";
+  const offsets = objects.map((object, index) => {
+    const offset = pdf.length;
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+    return offset;
+  });
+  const xref = pdf.length;
+  return pdf + `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n` +
+    offsets.map((offset) => `${String(offset).padStart(10, "0")} 00000 n \n`).join("") +
+    `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+}
+
+function upload(name, type, content, extra = {}) {
+  const form = new FormData();
+  form.set("file", new Blob([content], { type }), name);
+  for (const [key, value] of Object.entries(extra)) form.set(key, value);
+  return { body: form };
+}
+
+test("authenticated uploads persist exclusively to their sender and respect resource limits", async () => {
+  const marker = `Document-${prefix}`;
+  const form = upload("document.pdf", "application/pdf", fixturePdf(`Tax invoice ${marker} with taxable value of 900 rupees`), { userId: other.id });
+  const result = JSON.parse(await expectStatus(await request("POST", "documents/process", primary, form), 200));
+  assert.equal(result.extraction, null);
+  assert.equal((await db.processedDocument.findUnique({ where: { id: result.documentId } })).userId, primary.id);
+  assert.equal((await json("GET", `documents/search?q=${marker}`, primary)).results[0].id, result.documentId);
+  assert.deepEqual((await json("GET", `documents/search?q=${marker}`, other)).results, []);
+
+  const countBeforeFallback = await db.transaction.count({ where: { userId: primary.id } });
+  const fallback = upload("capture.pdf", "application/pdf", fixturePdf(`Tax invoice ${marker} fallback text`), { userId: other.id });
+  const review = JSON.parse(await expectStatus(await request("POST", "extract", primary, fallback), 200));
+  assert.equal(review.needsReview, true);
+  assert.equal((await db.processedDocument.findUnique({ where: { id: review.documentId } })).userId, primary.id);
+  assert.equal(await db.transaction.count({ where: { userId: primary.id } }), countBeforeFallback);
+
+  const largePdf = upload("pages.pdf", "application/pdf", fixturePdf("Page limit fixture", 41));
+  await expectStatus(await request("POST", "documents/process", primary, largePdf), 413);
+  const oversized = upload("oversized.pdf", "application/pdf", Buffer.alloc(8 * 1024 * 1024 + 1));
+  await expectStatus(await request("POST", "documents/process", primary, oversized), 413);
+
+  const importedName = `Imported-${prefix}`;
+  const csv = upload("transactions.csv", "text/csv", `date,invoice,vendor,amount\n2026-03-31,${importedName},Synthetic Vendor,100`, { userId: other.id });
+  const imported = JSON.parse(await expectStatus(await request("POST", "import", primary, csv), 200));
+  assert.equal(imported.imported, 1);
+  const importedRows = await db.transaction.findMany({ where: { invoiceNumber: importedName } });
+  assert.deepEqual(importedRows.map(({ userId }) => userId), [primary.id]);
+
+  const statement = upload("statement.csv", "text/csv",
+    "Date,Description,Debit,Credit,Balance\n01/03/2026,Deposit,0,100,100\n02/03/2026,Purchase,25,0,75",
+    { save: "true", userId: other.id });
+  const saved = JSON.parse(await expectStatus(await request("POST", "bank-statement", primary, statement), 200));
+  assert.equal(saved.saved, true);
+  assert.equal((await db.bankStatement.findUnique({ where: { id: saved.statementId } })).userId, primary.id);
+
+  await json("POST", "itr", primary, { assessmentYear: ay, persist: true, userId: other.id, income: { salary: 300000 } });
+  assert.equal((await json("GET", `itr/${ay}`, primary)).computation.userId, primary.id);
+  assert.equal((await json("GET", `itr/export?ay=${ay}`, other)).marker, privateMarker);
+});
+
+async function firebaseAuth(method, payload) {
+  const response = await fetch(`http://${authEmulator}/identitytoolkit.googleapis.com/v1/accounts:${method}?key=demo-key`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+    signal: AbortSignal.timeout(5000),
+  });
+  assert.equal(response.status, 200, `Firebase emulator ${method} failed with HTTP ${response.status}`);
+  return response.json();
+}
+
+async function verifyDemoPhone(phoneNumber) {
+  const { sessionInfo } = await firebaseAuth("sendVerificationCode", { phoneNumber });
+  const response = await fetch(`http://${authEmulator}/emulator/v1/projects/${demoProject}/verificationCodes`, {
+    signal: AbortSignal.timeout(5000),
+  });
+  assert.equal(response.status, 200);
+  const { verificationCodes } = await response.json();
+  const verification = verificationCodes.find((entry) => entry.sessionInfo === sessionInfo || entry.phoneNumber === phoneNumber);
+  assert.ok(verification);
+  return firebaseAuth("signInWithPhoneNumber", { sessionInfo, code: verification.code ?? verification.sessionCode });
+}
+
+test("Firebase phone OTP binds the legacy account and a replacement Firebase identity cannot claim it", {
+  skip: !authEmulator && "Start the Firebase Auth emulator to run this check",
+}, async () => {
+  const legacy = await actor({ label: `Legacy-OTP-${prefix}` });
+  const original = await verifyDemoPhone(legacy.phone);
+  await json("POST", "auth/session", undefined, { idToken: original.idToken }, 400);
+  await json("POST", "auth/session", undefined, { idToken: original.idToken, acceptedTerms: "outdated" }, 400);
+  const login = await request("POST", "auth/session", undefined, { json: { idToken: original.idToken, acceptedTerms } });
+  assert.equal(JSON.parse(await expectStatus(login, 200)).user.id, legacy.id);
+  const cookie = login.headers.get("set-cookie");
+  assert.match(cookie, /HttpOnly/i);
+  assert.match(cookie, /Secure/i);
+  const token = cookie.match(/^session=([^;]+)/)[1];
+  const account = await db.user.findUnique({ where: { id: legacy.id } });
+  assert.equal(account.firebaseUid, original.localId);
+  assert.equal(account.termsVersion, acceptedTerms);
+  assert.ok(account.termsAcceptedAt);
+  assert.equal((await json("GET", "auth/profile", { token })).user.id, legacy.id);
+  assert.equal(await db.session.count({ where: { token } }), 0);
+  await json("POST", "auth/logout", { token });
+  await json("GET", "auth/profile", { token }, undefined, 401);
+
+  await firebaseAuth("delete", { idToken: original.idToken });
+  await json("POST", "auth/session", undefined, { idToken: original.idToken, acceptedTerms }, 401);
+  const replacement = await verifyDemoPhone(legacy.phone);
+  assert.notEqual(replacement.localId, original.localId);
+  await json("POST", "auth/session", undefined, { idToken: replacement.idToken, acceptedTerms }, 409);
+  assert.equal((await db.user.findUnique({ where: { id: legacy.id } })).firebaseUid, original.localId);
+
+  const newPhone = "+1" + BigInt("0x" + randomUUID().slice(0, 8)).toString().padStart(10, "0");
+  const newcomer = await verifyDemoPhone(newPhone);
+  const registrationResponse = await request("POST", "auth/session", undefined, { json: { idToken: newcomer.idToken, acceptedTerms } });
+  const registration = JSON.parse(await expectStatus(registrationResponse, 200));
+  const newToken = registrationResponse.headers.get("set-cookie").match(/^session=([^;]+)/)[1];
+  assert.equal((await db.user.findUnique({ where: { id: registration.user.id } })).firebaseUid, newcomer.localId);
+  await json("POST", "account/deletion", { token: newToken }, { confirmation: "DELETE" }, 202);
+  await json("POST", "auth/session", undefined, { idToken: newcomer.idToken, acceptedTerms }, 409);
+  await db.user.update({ where: { id: registration.user.id }, data: { deletionRequestedAt: new Date(0) } });
+  assert.equal(processDeletionJobs().deleted, 1);
+  await json("POST", "auth/session", undefined, { idToken: newcomer.idToken, acceptedTerms }, 401);
+});
+
+test("document quotas are atomic and isolated across accounts", async () => {
+  const account = await actor({ label: `Quota-${prefix}` });
+  const summary = await json("GET", "billing", account);
+  assert.equal(summary.id, "free");
+  assert.equal(summary.captureLimit, 25);
+  const periodStart = new Date(summary.periodStart + "T00:00:00.000Z");
+  await db.usageCounter.create({ data: { userId: account.id, resource: "CAPTURE", periodStart, used: 24 } });
+  const valid = (suffix) => upload(`quota-${suffix}.pdf`, "application/pdf", fixturePdf(`Tax invoice for synthetic quota account ${suffix}`));
+  const first = await Promise.all([
+    request("POST", "extract", account, valid("first")),
+    request("POST", "documents/process", account, valid("second")),
+  ]);
+  assert.deepEqual(first.map((reply) => reply.status).sort(), [200, 429]);
+  for (const reply of first) await reply.body?.cancel();
+  const after = await json("GET", `billing?userId=${other.id}`, account);
+  assert.equal(after.captureUsed, 25);
+  assert.equal(after.aiRequestsUsed, 0);
+  assert.equal(await db.processedDocument.count({ where: { userId: account.id } }), 1);
+  assert.notEqual((await json("GET", `billing?userId=${account.id}`, other)).captureUsed, 25);
+});
+
+test("local checkout requires a signed paid event and handles retries and expiry", async () => {
+  const account = await actor({ label: `Payments-${prefix}` });
+  const initial = await json("GET", "billing", account);
+  assert.equal(initial.id, "free");
+  assert.equal(initial.checkoutEnabled, true);
+  await json("POST", "billing", account, undefined, 503);
+  await db.organization.update({
+    where: { id: account.organization.id },
+    data: { address: "Mock recipient address", city: "Bengaluru", state: "Karnataka", stateCode: "29" },
+  });
+  const attempts = await Promise.all([
+    request("POST", "billing", account, { json: { userId: other.id } }),
+    request("POST", "billing", account),
+  ]);
+  assert.ok(attempts.some((response) => response.status === 200));
+  let checkout;
+  for (const response of attempts) {
+    if (response.status === 200) {
+      const result = await response.json();
+      if (checkout) assert.equal(checkout.checkoutUrl, result.checkoutUrl);
+      checkout = result;
+    } else await expectStatus(response, 409);
+  }
+  const repeated = await json("POST", "billing", account);
+  assert.equal(checkout.checkoutUrl, repeated.checkoutUrl);
+  assert.equal(checkoutRequests, 1);
+  const row = await db.subscription.findUnique({ where: { userId: account.id } });
+  assert.equal(row.status, "PENDING");
+  assert.equal(await db.subscription.findUnique({ where: { userId: other.id } }), null);
+  assert.equal((await json("GET", "billing", account)).id, "free");
+
+  const now = Math.floor(Date.now() / 1000);
+  const paidThrough = now + 86400;
+  const subscription = { id: row.providerSubscriptionId, plan_id: razorpayPlan, current_end: paidThrough };
+  const payment = { id: `pay_${prefix}`, status: "captured", currency: "INR", amount: 29900 };
+  function deliver(event, { id = randomUUID(), time = now, paymentBody = payment, signed = true } = {}) {
+    const raw = JSON.stringify({
+      event, created_at: time, payload: { subscription: { entity: subscription }, payment: { entity: paymentBody } },
+    });
+    const signature = createHmac("sha256", paymentSecret).update(raw).digest("hex");
+    return request("POST", "billing/webhook", undefined, {
+      body: raw, headers: {
+        "Content-Type": "application/json", "X-Razorpay-Event-Id": id,
+        "X-Razorpay-Signature": signed ? signature : "invalid-signature",
+      },
+    });
+  }
+  await expectStatus(await deliver("subscription.charged", { signed: false }), 403);
+  await expectStatus(await deliver("subscription.charged", { paymentBody: { ...payment, amount: 100 } }), 400);
+  await expectStatus(await deliver("subscription.activated"), 200);
+  assert.equal((await json("GET", "billing", account)).id, "free");
+  const eventId = randomUUID();
+  const confirmations = await Promise.all([
+    deliver("subscription.charged", { id: eventId }),
+    deliver("subscription.charged", { id: eventId }),
+  ]);
+  for (const confirmation of confirmations) await expectStatus(confirmation, 200);
+  assert.equal(await db.billingWebhookReceipt.count({ where: { id: eventId } }), 1);
+  await expectStatus(await deliver("subscription.charged"), 200);
+  const invoice = await db.billingInvoice.findUnique({ where: { paymentId: payment.id } });
+  assert.equal(invoice.userId, account.id);
+  assert.equal(invoice.totalPaise, 29900);
+  assert.equal(invoice.snapshot.amounts.taxable + invoice.snapshot.amounts.igst, 29900);
+  assert.equal(await db.billingInvoice.count({ where: { userId: account.id } }), 1);
+  const html = await expectStatus(await request("GET", `billing/invoices/${payment.id}`, account), 200);
+  assert.match(html, /Mock recipient address/);
+  assert.match(html, /IGST/);
+  await json("GET", `billing/invoices/${payment.id}`, other, undefined, 404);
+  await db.organization.update({ where: { id: account.organization.id }, data: { address: "New address after invoice" } });
+  assert.equal(await expectStatus(await request("GET", `billing/invoices/${payment.id}`, account), 200), html);
+  assert.equal((await json("GET", "billing", account)).id, "pro");
+  assert.equal((await json("GET", "billing", account)).captureLimit, null);
+  await json("POST", "account/deletion", account, { confirmation: "DELETE" }, 409);
+  assert.equal((await json("GET", "billing", other)).id, "free");
+  await expectStatus(await deliver("subscription.pending", { time: now - 5 }), 200);
+  assert.equal((await json("GET", "billing", account)).subscription.status, "ACTIVE");
+  await expectStatus(await deliver("subscription.halted", { time: now + 1 }), 200);
+  assert.equal((await json("GET", "billing", account)).subscription.status, "PAST_DUE");
+  assert.equal((await json("GET", "billing", account)).id, "pro");
+  await expectStatus(await deliver("subscription.cancelled", { time: now + 2 }), 200);
+  assert.equal((await json("GET", "billing", account)).subscription.status, "ENDED");
+  await db.subscription.update({ where: { userId: account.id }, data: { paidThrough: new Date(0) } });
+  assert.equal((await json("GET", "billing", account)).id, "free");
+
+  await json("POST", "account/deletion", account, { confirmation: "DELETE" }, 202);
+  await db.user.update({ where: { id: account.id }, data: { deletionRequestedAt: new Date(0) } });
+  processDeletionJobs();
+  assert.equal((await db.billingInvoice.findUnique({ where: { paymentId: payment.id } })).userId, null);
+  assert.equal(await db.user.findUnique({ where: { id: account.id } }), null);
+});
+
+test("the one-time trial grants Pro without a checkout and expires automatically", async () => {
+  const account = await actor({ label: `Trial-${prefix}` });
+  const attempts = await Promise.all([request("POST", "billing/trial", account), request("POST", "billing/trial", account)]);
+  assert.deepEqual(attempts.map((response) => response.status).sort(), [201, 409]);
+  for (const reply of attempts) await reply.body?.cancel();
+  const billing = await json("GET", "billing", account);
+  assert.equal(billing.id, "pro");
+  assert.equal(billing.trial.available, false);
+  assert.ok(new Date(billing.trial.endsAt) > new Date());
+  assert.equal(await db.subscription.findUnique({ where: { userId: account.id } }), null);
+  await db.user.update({ where: { id: account.id }, data: { trialStartedAt: new Date(0) } });
+  assert.equal((await json("GET", "billing", account)).id, "free");
+  await json("POST", "billing/trial", account, undefined, 409);
+});
+
+function processDeletionJobs() {
+  return JSON.parse(execFileSync(process.execPath, ["--import", "tsx", "scripts/process-account-deletions.ts"], {
+    encoding: "utf8", timeout: 20000, env: { ...process.env, ...emulatorCredentials },
+  }).trim());
+}
+
+test("account export is scoped and deletion requires recent sign-in, revokes access and purges data after the grace period", async () => {
+  const account = await actor({ label: `Portable-${prefix}` });
+  const owned = await db.transaction.create({ data: { userId: account.id, invoiceNumber: `OWN-${prefix}`, grandTotal: 150 } });
+  const statementKey = { userId: account.id, gstin: "27AAACR5055K1Z7", period: "2026-03" };
+  await db.gstr2bStatement.create({ data: { ...statementKey, documents: [], excluded: [] } });
+  const draft = await db.vendorFollowUp.create({ data: {
+    userId: account.id, buyerGstin: statementKey.gstin, supplierGstin: "29AAACR5055K1Z3", period: statementKey.period,
+    documents: [], message: "Synthetic private draft",
+  } });
+  const archive = await request("GET", `account/export?userId=${other.id}`, account);
+  assert.match(archive.headers.get("content-disposition"), /attachment/);
+  const payload = JSON.parse(await expectStatus(archive, 200));
+  assert.equal(payload.profile.id, account.id);
+  assert.equal(payload.transactions[0].id, owned.id);
+  assert.equal(payload.gstr2bStatements[0].period, statementKey.period);
+  assert.equal(payload.vendorFollowUps[0].id, draft.id);
+  assert.ok(!JSON.stringify(payload).includes(privateMarker));
+  assert.ok(!JSON.stringify(payload).includes(account.token));
+  assert.equal(Object.hasOwn(payload.organization, "inviteCode"), false);
+
+  await json("POST", "account/deletion", account, { confirmation: "NO" }, 400);
+  await db.session.updateMany({ where: { userId: account.id }, data: { createdAt: new Date(0) } });
+  await json("POST", "account/deletion", account, { confirmation: "DELETE" }, 403);
+  await db.session.updateMany({ where: { userId: account.id }, data: { createdAt: new Date() } });
+  await json("POST", "account/deletion", other, { confirmation: "DELETE" }, 409);
+  await json("POST", "account/deletion", account, { confirmation: "DELETE" }, 202);
+  await json("GET", "account/export", account, undefined, 401);
+  processDeletionJobs();
+  assert.ok(await db.user.findUnique({ where: { id: account.id } }));
+  await db.user.update({ where: { id: account.id }, data: { deletionRequestedAt: new Date(0) } });
+  assert.equal(processDeletionJobs().deleted, 1);
+  assert.equal(await db.user.findUnique({ where: { id: account.id } }), null);
+  assert.equal(await db.transaction.findUnique({ where: { id: owned.id } }), null);
+  assert.equal(await db.gstr2bStatement.findUnique({ where: { userId_gstin_period: statementKey } }), null);
+  assert.equal(await db.vendorFollowUp.findUnique({ where: { id: draft.id } }), null);
+  assert.equal(await db.organization.findUnique({ where: { id: account.organization.id } }), null);
+  assert.ok(await db.user.findUnique({ where: { id: other.id } }));
+});
+
+test("GSTR-2B import reconciles against the owner's books and saves an isolated monthly statement", async () => {
+  const account = await actor({ label: `Recon-${prefix}`, gstin: "27AAACR5055K1Z7" });
+  const supplier = "29AAACR5055K1Z3";
+  const matchedReference = `MATCH-${prefix}`.toUpperCase();
+  const missingReference = `MISSING-${prefix}`.toUpperCase();
+  const bill = { sellerGstin: supplier, sellerName: "Synthetic supplier", subtotal: 100, totalIgst: 18, itcEligible: true };
+  await db.transaction.createMany({ data: [
+    { ...bill, userId: account.id, invoiceNumber: matchedReference, invoiceDate: new Date("2026-01-25T00:00:00Z") },
+    { ...bill, userId: account.id, invoiceNumber: missingReference, invoiceDate: new Date("2026-02-10T00:00:00Z") },
+    { ...bill, userId: other.id, invoiceNumber: `OTHER-${prefix}`, invoiceDate: new Date("2026-02-10T00:00:00Z") },
+  ] });
+  const payload = (gstin) => ({ data: { gstin, rtnprd: "022026", docdata: { b2b: [{ ctin: supplier, inv: [
+    { inum: matchedReference, dt: "25-01-2026", txval: 100, igst: 18, itcavl: "Y" },
+  ] }] } } });
+  await expectStatus(await request("POST", "reconciliation", account, upload("2b.json", "application/json", JSON.stringify(payload(supplier)))), 422);
+  const form = upload("2b.json", "application/json", JSON.stringify(payload(account.organization.gstin)), { userId: other.id });
+  const parsed = JSON.parse(await expectStatus(await request("POST", "reconciliation", account, form), 200));
+  assert.deepEqual(parsed.counts, { matched: 1, mismatch: 0, missing_in_books: 0, missing_in_2b: 1, review: 0 });
+  assert.equal(parsed.estimatedExposure, 1800);
+  assert.equal(parsed.vendors[0].gstin, supplier);
+  const saved = await json("GET", `reconciliation?period=2026-02&userId=${other.id}`, account);
+  assert.deepEqual(saved, parsed);
+  await json("GET", `reconciliation?period=2026-02&userId=${account.id}`, other, undefined, 404);
+  const archive = await json("GET", "account/export", account);
+  assert.equal(archive.gstr2bStatements.length, 1);
+  const review = { action: "clientSummary", clientId: account.id, month: 2, year: 2026 };
+  const monthClients = async () => (await json("GET", "ca?period=2026-02", accountant)).clients;
+  const bulk = (clientIds, status = 200) => json("POST", "ca", accountant, { action: "bulkReconciliation", period: "2026-02", clientIds }, status);
+  assert.ok(!(await monthClients()).some((client) => client.id === account.id));
+  await json("POST", "ca", accountant, review, 404);
+  await json("POST", "ca", accountant, { action: "invite", phone: account.phone }, 202);
+  await json("POST", "ca", account, { action: "accept", organizationId: accountant.organization.id });
+  assert.equal((await json("POST", "ca", accountant, review)).reconciliation.estimatedExposure, 1800);
+  const monthlyStatus = (await monthClients()).find((client) => client.id === account.id);
+  assert.equal(monthlyStatus.billCount, 1);
+  assert.equal(monthlyStatus.hasStatement, true);
+  const bulkResult = (await bulk([account.id])).results[0];
+  assert.equal(bulkResult.clientId, account.id);
+  assert.equal(bulkResult.reconciliation.estimatedExposure, 1800);
+  assert.equal(Object.hasOwn(bulkResult, "transactions"), false);
+  await bulk([account.id, account.id], 400);
+  const outside = await actor({ label: `BulkOutside-${prefix}` });
+  await bulk([account.id, outside.id], 404);
+  await json("POST", "ca", account, { action: "revoke", organizationId: accountant.organization.id });
+  await json("POST", "ca", accountant, review, 404);
+  assert.ok(!(await monthClients()).some((client) => client.id === account.id));
+  await bulk([account.id], 404);
+
+  const prepared = await json("POST", "reconciliation/follow-ups", account, {
+    action: "prepare", supplierGstin: supplier, period: "2026-02",
+  }, 201);
+  assert.ok(prepared.followUp.message.includes(missingReference));
+  assert.ok(!prepared.followUp.message.includes(matchedReference));
+  const bulkDrafts = await json("POST", "reconciliation/follow-ups", account, { action: "prepareTopSuppliers", period: "2026-02" }, 201);
+  assert.deepEqual(bulkDrafts.followUps.map(({ id }) => id), [prepared.followUp.id]);
+  await json("POST", "reconciliation/follow-ups", other, { action: "markSent", id: prepared.followUp.id }, 404);
+  await json("POST", "reconciliation/follow-ups", account, { action: "markSent", id: prepared.followUp.id });
+  assert.equal((await json("GET", "reconciliation/follow-ups", account)).followUps[0].status, "SENT");
+  const later = { gstin: account.organization.gstin, fp: "032026", docdata: { b2b: [{ ctin: supplier, inv: [
+    { inum: missingReference, dt: "10-02-2026", txval: 100, igst: 18, itcavl: "Y" },
+  ] }] } };
+  await expectStatus(await request("POST", "reconciliation", account, upload("later.json", "application/json", JSON.stringify(later))), 200);
+  assert.equal((await json("GET", "reconciliation/follow-ups", account)).followUps[0].status, "RESOLVED");
+});
+
+test("GST reviews preserve the submitted copy and enforce current accountant consent for every decision", async () => {
+  const account = await actor({ label: `Review-${prefix}`, gstin: "27AAACR5055K1Z7" });
+  const outside = await actor({ label: `OtherCA-${prefix}`, role: "CA" });
+  const period = "2026-02";
+  const submit = { action: "submit", period, organizationId: accountant.organization.id };
+  const invite = async () => {
+    await json("POST", "ca", accountant, { action: "invite", phone: account.phone }, 202);
+    await json("POST", "ca", account, { action: "accept", organizationId: accountant.organization.id });
+  };
+  const decide = (actor, id, decision, status = 200, reason) => json("POST", "return-reviews", actor, { action: "decide", id, decision, reason }, status);
+  const draftRoute = (id) => `return-reviews?id=${id}`;
+  await json("POST", "return-reviews", account, submit, 404);
+  await invite();
+  const sale = await db.transaction.create({ data: {
+    userId: account.id, invoiceNumber: "REVIEW-001", invoiceDate: new Date("2026-02-10"), transactionDirection: "INCOME",
+    sellerGstin: account.organization.gstin, subtotal: 100, grandTotal: 118, totalCgst: 9, totalSgst: 9,
+  } });
+  const submissions = await Promise.all([request("POST", "return-reviews", account, { json: submit }), request("POST", "return-reviews", account, { json: submit })]);
+  assert.deepEqual(submissions.map(({ status }) => status).sort(), [201, 409]);
+  const { review } = await submissions.find(({ status }) => status === 201).json();
+  const ordered = await json("GET", `return-reviews?period=${period}`, accountant);
+  assert.equal(ordered.reviews.find(({ id }) => id === review.id).id, review.id);
+  assert.ok(!Object.hasOwn(ordered.reviews[0], "snapshot"));
+  const submitted = await json("GET", draftRoute(review.id), accountant);
+  await json("GET", `${draftRoute(review.id)}&form=gstr1`, account, undefined, 409);
+  assert.deepEqual(submitted.snapshot.gstr3b, await json("POST", "gstr3b", account, { month: 2, year: 2026 }));
+  assert.deepEqual(submitted.snapshot.gstr1, await json("POST", "gstr1", account, { month: 2, year: 2026 }));
+  await json("GET", draftRoute(review.id), outside, undefined, 404);
+  await decide(outside, review.id, "APPROVED", 404);
+  await decide(account, review.id, "APPROVED", 403);
+  await db.transaction.update({ where: { id: sale.id }, data: { subtotal: 900 } });
+  await decide(accountant, review.id, "APPROVED");
+  await decide(accountant, review.id, "CHANGES_REQUESTED", 409, "Already decided");
+  const approved = await json("GET", draftRoute(review.id), account);
+  assert.deepEqual(approved.snapshot, submitted.snapshot);
+  assert.equal(approved.decision, "APPROVED");
+  assert.deepEqual(await json("GET", `${draftRoute(review.id)}&form=gstr1`, account), approved.snapshot.gstr1);
+  const { review: revision } = await json("POST", "return-reviews", account, submit, 201);
+  await decide(accountant, revision.id, "CHANGES_REQUESTED", 400, "   ");
+  await decide(accountant, revision.id, "CHANGES_REQUESTED", 200, "Check the sales register.");
+  assert.equal((await json("GET", draftRoute(revision.id), account)).reason, "Check the sales register.");
+  const { review: withdrawn } = await json("POST", "return-reviews", account, submit, 201);
+  await json("POST", "ca", account, { action: "revoke", organizationId: accountant.organization.id });
+  await decide(accountant, withdrawn.id, "APPROVED", 404);
+  await json("GET", draftRoute(review.id), accountant, undefined, 404);
+  assert.equal((await json("GET", draftRoute(withdrawn.id), account)).reviewerOrganizationId, null);
+  const archive = await json("GET", "account/export", account);
+  assert.equal(archive.returnReviews.length, 3);
+  await invite();
+  await decide(accountant, withdrawn.id, "APPROVED", 404);
+  await json("POST", "return-reviews", account, submit, 201);
+});

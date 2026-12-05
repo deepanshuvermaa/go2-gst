@@ -19,6 +19,7 @@ interface LineItem {
 
 interface Bill {
   id: string;
+  hasOriginal: boolean;
   sellerName: string | null;
   sellerGstin: string | null;
   sellerState: string | null;
@@ -201,6 +202,11 @@ export default function BillsPage() {
 
                 {expanded === bill.id && (
                   <div className="border-t border-[#e2e8f0] p-3 bg-[#eef2fb]/30">
+                    {bill.hasOriginal && (
+                      <a href={`/api/documents/${encodeURIComponent(bill.id)}/download`} className="mb-3 inline-block text-xs font-medium text-[#3b5bdb] underline">
+                        Download original
+                      </a>
+                    )}
                     <div className="grid grid-cols-2 gap-2 text-[12px] mb-3">
                       <div><span className="text-[#94a3b8]">GSTIN:</span> <span className="text-[#1a1a2e] font-mono">{bill.sellerGstin || "—"}</span></div>
                       <div><span className="text-[#94a3b8]">Supply:</span> <span className="text-[#1a1a2e]">{bill.supplyType?.replace(/_/g, " ") || "—"}</span></div>

@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { extractStatement } from "@/lib/bank-extract";
+import { reportOperationalError } from "@/lib/operational-errors";
+import { isPdf, readDocumentForm, UploadError, uploadErrorResponse } from "@/lib/uploads";
 
 export const runtime = "nodejs"; // unpdf/PDF.js needs the Node runtime, not edge
 
@@ -17,17 +19,24 @@ export const runtime = "nodejs"; // unpdf/PDF.js needs the Node runtime, not edg
  *   the response says exactly what the user must do.
  */
 export async function POST(req: NextRequest) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireUser();
+  if (auth.response) return auth.response;
+  const { user } = auth;
 
-  const form = await req.formData();
-  const file = form.get("file") as File | null;
-  const password = (form.get("password") as string) || undefined;
+  let upload: Awaited<ReturnType<typeof readDocumentForm>>;
+  try {
+    upload = await readDocumentForm(req);
+    if (!isPdf(upload.bytes) && (!upload.file.name.toLowerCase().endsWith(".csv") || upload.bytes.includes(0))) {
+      throw new UploadError("Use a PDF or CSV statement", 415);
+    }
+  } catch (error) {
+    return uploadErrorResponse(error);
+  }
+  const { bytes, file, form } = upload;
+  const passwordField = form.get("password");
+  const password = typeof passwordField === "string" ? passwordField.slice(0, 256) : undefined;
   const save = form.get("save") === "true";
-  if (!file) return NextResponse.json({ error: "No file uploaded" }, { status: 400 });
-
-  const bytes = new Uint8Array(await file.arrayBuffer());
-  const result = await extractStatement(bytes, file.name, password);
+  const result = await extractStatement(bytes, isPdf(bytes) ? "statement.pdf" : file.name, password);
 
   // Guided error states — the frontend renders these as clear instructions.
   if (result.needsPassword) return NextResponse.json({ needsPassword: true }, { status: 200 });
@@ -63,10 +72,9 @@ export async function POST(req: NextRequest) {
         },
       });
       statementId = statement.id;
-    } catch (e) {
-      // DB unavailable — still return the parsed result so parsing is testable.
-      saveWarning = "Parsed successfully, but could not save (database unavailable). Check DATABASE_URL.";
-      console.error("[bank-statement] save failed:", (e as Error).message);
+    } catch {
+      saveWarning = "The statement was parsed. Saving failed.";
+      await reportOperationalError("bank_statement_save_failed", { route: "/api/bank-statement", method: "POST" });
     }
   }
 

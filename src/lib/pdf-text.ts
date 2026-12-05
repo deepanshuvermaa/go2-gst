@@ -3,22 +3,40 @@
  * Replaces the former `pdf-parse` dependency across the codebase.
  */
 
-import { extractText, getDocumentProxy } from "unpdf";
+import { extractText, getResolvedPDFJS } from "unpdf";
+import type { getDocumentProxy } from "unpdf";
 
-function toUint8(buffer: Buffer | Uint8Array): Uint8Array {
-  return buffer instanceof Uint8Array ? buffer : new Uint8Array(buffer);
+export class PdfPageLimitError extends Error {}
+
+async function readPdf<T>(
+  bytes: Uint8Array,
+  password: string | undefined,
+  read: (pdf: Awaited<ReturnType<typeof getDocumentProxy>>) => Promise<T>,
+) {
+  const pdfjs = await getResolvedPDFJS();
+  const task = pdfjs.getDocument({ data: new Uint8Array(bytes), password, stopAtErrors: true });
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const timeout = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error("PDF processing timed out")), 15_000);
+    });
+    return await Promise.race([task.promise.then(read), timeout]);
+  } finally {
+    clearTimeout(timer);
+    void task.destroy().catch(() => {});
+  }
 }
 
 /** Extract the full text layer of a PDF. Returns "" for scanned/image PDFs. */
-export async function pdfExtractText(buffer: Buffer | Uint8Array, password?: string): Promise<{ text: string; pages: number }> {
-  const pdf = await getDocumentProxy(toUint8(buffer), password ? { password } : undefined);
-  const res = await extractText(pdf, { mergePages: true });
-  const text = Array.isArray(res.text) ? res.text.join("\n") : res.text;
-  return { text: text || "", pages: pdf.numPages };
+export async function pdfExtractText(buffer: Uint8Array, password?: string, maxPages = 40) {
+  return readPdf(buffer, password, async (pdf) => {
+    if (pdf.numPages > maxPages) throw new PdfPageLimitError();
+    const result = await extractText(pdf, { mergePages: true });
+    return { text: result.text, pages: pdf.numPages };
+  });
 }
 
 /** Page count only. */
 export async function pdfPageCount(buffer: Buffer | Uint8Array): Promise<number> {
-  const pdf = await getDocumentProxy(toUint8(buffer));
-  return pdf.numPages;
+  return readPdf(buffer, undefined, async (pdf) => pdf.numPages);
 }

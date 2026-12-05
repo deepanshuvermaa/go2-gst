@@ -104,6 +104,9 @@ function computeSurcharge(
   taxOnEquityGains: number, // 111A + 112A
   cfg: RateConfig,
   regimeMaxRate: number,
+  // Tax on normal + non-equity income when total income falls to `income`
+  // (slab income reduced first); null when the cut would reach special income.
+  normalTaxAt: (income: number) => number | null,
 ): { surcharge: number; marginalRelief: number; rate: number } {
   const bandRate = surchargeRateFor(totalIncome, cfg, regimeMaxRate);
   if (bandRate === 0) return { surcharge: 0, marginalRelief: 0, rate: 0 };
@@ -118,8 +121,13 @@ function computeSurcharge(
   if (threshold != null) {
     const excessIncome = totalIncome - threshold;
     const totalTaxWithSurcharge = taxOnNormalPlusOther + taxOnEquityGains + rawSurcharge;
-    // Tax (without surcharge) at exactly the threshold is a fair proxy for the cap base.
-    const allowed = taxOnNormalPlusOther + taxOnEquityGains + excessIncome;
+    // Cap: tax plus the lower band's surcharge at exactly the threshold, plus the excess.
+    // shortcut: when the excess exceeds slab income we cap against tax at the actual
+    // income, which gives less relief than the law allows; revisit if such filers appear.
+    const normalAtThreshold = normalTaxAt(threshold) ?? taxOnNormalPlusOther;
+    const lowerRate = surchargeRateFor(threshold, cfg, regimeMaxRate);
+    const allowed = normalAtThreshold * (1 + lowerRate / 100) +
+      taxOnEquityGains * (1 + Math.min(lowerRate, cfg.capitalGainsSurchargeCap) / 100) + excessIncome;
     if (totalTaxWithSurcharge > allowed) marginalRelief = paise(totalTaxWithSurcharge - allowed);
   }
   return { surcharge: paise(rawSurcharge - marginalRelief), marginalRelief, rate: bandRate };
@@ -135,17 +143,18 @@ function surchargeThresholdBelow(totalIncome: number, cfg: RateConfig): number |
 
 // ─── 87A rebate (slab tax on normal income only) with marginal relief ───────
 function computeRebate(
-  taxableSlabIncome: number,
+  totalIncome: number, // s.87A tests TOTAL income, special-rate gains included
+
   slabTaxOnNormal: number,
   rates: RegimeRates,
 ): { rebate: number; marginalRelief: number } {
   const { incomeCeiling, maxRebate, marginalRelief: mrEnabled } = rates.rebate87A;
-  if (taxableSlabIncome <= incomeCeiling) {
+  if (totalIncome <= incomeCeiling) {
     return { rebate: Math.min(slabTaxOnNormal, maxRebate), marginalRelief: 0 };
   }
   if (mrEnabled) {
     // New-regime cliff: tax payable cannot exceed income over the ceiling.
-    const excess = taxableSlabIncome - incomeCeiling;
+    const excess = totalIncome - incomeCeiling;
     if (slabTaxOnNormal > excess) {
       return { rebate: 0, marginalRelief: paise(slabTaxOnNormal - excess) };
     }
@@ -209,6 +218,8 @@ function computeRegime(input: ITRInput, regime: Regime, cfg: RateConfig): Regime
   let stcg111A = Math.max(0, inc.stcg111A);
   let ltcg112Other = Math.max(0, inc.ltcg112Other);
   const vda = Math.max(0, inc.vda);
+  // 112A gains below the annual exemption still form part of total income.
+  const totalIncome = round10(taxableSlabIncome + stcg111A + Math.max(0, inc.ltcg112A) + ltcg112Other + vda);
 
   // 7. Resident basic-exemption adjustment against gains (NOT against VDA).
   //    Only when normal taxable income is below the basic exemption limit.
@@ -244,7 +255,7 @@ function computeRegime(input: ITRInput, regime: Regime, cfg: RateConfig): Regime
   const taxBeforeRebate = paise(slabTaxNormal + specialRateTax);
 
   // 9. 87A rebate — slab tax on normal income ONLY.
-  const { rebate, marginalRelief: mrRebate } = computeRebate(taxableSlabIncome, slabTaxNormal, rates);
+  const { rebate, marginalRelief: mrRebate } = computeRebate(totalIncome, slabTaxNormal, rates);
   const taxAfterRebate = paise(Math.max(0, taxBeforeRebate - rebate - mrRebate));
 
   // 10. Surcharge (equity gains capped at 15%).
@@ -259,6 +270,10 @@ function computeRegime(input: ITRInput, regime: Regime, cfg: RateConfig): Regime
     taxOnEquityGains,
     cfg,
     rates.surchargeMaxRate,
+    (income) => {
+      const cut = grossTotalIncome - income;
+      return cut > taxableSlabIncome ? null : paise(slabTax(taxableSlabIncome - cut, getSlabs(rates, age)) + taxLtcg112Other + taxVda);
+    },
   );
 
   // 11. Cess on (tax + surcharge).

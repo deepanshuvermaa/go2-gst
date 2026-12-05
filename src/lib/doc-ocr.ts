@@ -5,6 +5,7 @@
  */
 
 import type { IngestedDocument } from "./doc-ingest";
+import { UploadError } from "./uploads";
 
 export interface OCRResult {
   text: string;
@@ -44,7 +45,7 @@ export async function extractText(doc: IngestedDocument, languages: string[] = [
   }
 
   if (doc.format === "pdf") {
-    return await extractFromPDF(doc.rawBuffer, languages);
+    return await extractFromPDF(doc.rawBuffer);
   }
 
   if (doc.format === "image") {
@@ -60,9 +61,16 @@ async function extractFromImage(buffer: Buffer, languages: string[]): Promise<OC
 
   const langCodes = languages.map((l) => LANGUAGE_MAP[l] || l).join("+");
 
-  const worker = await Tesseract.createWorker(langCodes);
-  const { data } = await worker.recognize(buffer);
-  await worker.terminate();
+  const workerReady = Tesseract.createWorker(langCodes);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new UploadError("OCR timed out. Try a smaller image.", 408)), 30_000);
+  });
+  const { data } = await Promise.race([workerReady.then((worker) => worker.recognize(buffer)), timeout])
+    .finally(() => {
+      clearTimeout(timer);
+      void workerReady.then((worker) => worker.terminate()).catch(() => {});
+    });
 
   const blocks: TextBlock[] = (data.blocks || []).map((b) => ({
     text: b.text,
@@ -80,7 +88,7 @@ async function extractFromImage(buffer: Buffer, languages: string[]): Promise<OC
   };
 }
 
-async function extractFromPDF(buffer: Buffer, languages: string[]): Promise<OCRResult> {
+async function extractFromPDF(buffer: Buffer): Promise<OCRResult> {
   const startTime = Date.now();
 
   // First try native text extraction (for digital PDFs)
@@ -88,7 +96,7 @@ async function extractFromPDF(buffer: Buffer, languages: string[]): Promise<OCRR
     const { pdfExtractText } = await import("./pdf-text");
     const data = await pdfExtractText(buffer);
 
-    if (data.text && data.text.trim().length > 50) {
+    if (data.text.trim()) {
       // PDF has embedded text — no OCR needed
       return {
         text: data.text,
@@ -99,16 +107,10 @@ async function extractFromPDF(buffer: Buffer, languages: string[]): Promise<OCRR
         blocks: [],
       };
     }
-  } catch { /* fall through to OCR */ }
-
-  // Scanned PDF — convert to image and OCR
-  // In production, use pdf-to-img or sharp to render pages
-  // For now, attempt OCR on the raw buffer
-  try {
-    return await extractFromImage(buffer, languages);
   } catch {
-    return { text: "", confidence: 0, language: "", wordCount: 0, processingTimeMs: Date.now() - startTime, blocks: [] };
+    throw new UploadError("Could not extract text from the PDF", 422);
   }
+  throw new UploadError("Use a digital PDF or upload the scanned page as an image", 422);
 }
 
 // ─── Image Preprocessing for Better OCR ───
@@ -117,6 +119,7 @@ export async function preprocessImage(buffer: Buffer): Promise<Buffer> {
   const sharp = (await import("sharp")).default;
 
   return await sharp(buffer)
+    .timeout({ seconds: 8 })
     .grayscale()
     .normalize()
     .sharpen()

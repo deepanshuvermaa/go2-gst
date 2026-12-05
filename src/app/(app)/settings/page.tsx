@@ -95,6 +95,7 @@ export default function SettingsPage() {
       <div className="flex items-end justify-between">
         <h1 className="text-[22px] font-semibold text-[#1a1a2e]">Settings</h1>
         <div className="flex items-center gap-2">
+          <a href="/account" className="text-sm underline">Account data</a>
           {saved && <span className="text-[12px] text-[#22c55e] font-medium">Saved ✓</span>}
           <Button onClick={handleSave} disabled={saving}>{saving ? "Saving..." : "Save"}</Button>
         </div>

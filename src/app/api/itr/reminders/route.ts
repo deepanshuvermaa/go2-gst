@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { computeAdvanceTax } from "@/lib/itr";
+import { matchesSecret } from "@/lib/service-auth";
 
 /**
  * GET /api/itr/reminders — advance-tax reminder cron.
@@ -10,8 +11,7 @@ import { computeAdvanceTax } from "@/lib/itr";
  * checks whether an advance-tax installment falls due within the window and, if
  * so, sends a reminder — de-duplicated via `lastReminderAt`.
  *
- * Protect with a shared secret: set CRON_SECRET and call with ?secret=... or the
- * `Authorization: Bearer` header.
+ * Set CRON_SECRET and send it in the Authorization bearer header.
  */
 
 const BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN || "";
@@ -20,10 +20,10 @@ const WINDOW_DAYS = 7; // remind within 7 days of an installment due date
 
 export async function GET(req: NextRequest) {
   const secret = process.env.CRON_SECRET;
-  if (secret) {
-    const provided = req.nextUrl.searchParams.get("secret") || req.headers.get("authorization")?.replace("Bearer ", "");
-    if (provided !== secret) return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  if (!matchesSecret(req.headers.get("authorization"), secret ? `Bearer ${secret}` : undefined)) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+  if (!BOT_TOKEN) return NextResponse.json({ error: "Reminders unavailable" }, { status: 503 });
 
   const now = new Date();
   const computations = await db.iTRComputation.findMany({

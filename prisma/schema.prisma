@@ -9,16 +9,32 @@ datasource db {
 model User {
   id              String         @id @default(cuid())
   phone           String         @unique
+  firebaseUid     String?        @unique
+  trialStartedAt  DateTime?
+  deletionRequestedAt DateTime?
+  deletionLeaseUntil DateTime?
+  termsVersion    String?
+  termsAcceptedAt DateTime?
   name            String?
   email           String?        @unique
   role            Role           @default(CLIENT)
   organizationId  String?
   organization    Organization?  @relation(fields: [organizationId], references: [id])
+  ownedOrganization Organization? @relation("OrganizationOwner")
+  clientLinks     CAClientLink[]  @relation("ClientAccount")
+  subscription    Subscription?
+  usageCounters   UsageCounter[]
+  billingInvoices BillingInvoice[]
+  gstr2bStatements Gstr2bStatement[]
+  vendorFollowUps VendorFollowUp[]
+  returnReviews   ReturnReview[]
+  documents       ProcessedDocument[]
   transactions    Transaction[]
   sessions        Session[]
   itrComputations ITRComputation[]
   telegramChatId  String?        @unique  // linked Telegram chat ID
   telegramLinkToken String?      @unique  // one-time token for /link flow
+  telegramLinkExpiresAt DateTime?
   createdAt       DateTime       @default(now())
   updatedAt       DateTime       @updatedAt
 
@@ -37,8 +53,90 @@ model Session {
   @@index([token])
 }
 
+model Plan {
+  id                String @id
+  name              String
+  monthlyPricePaise Int
+  captureLimit      Int?
+  aiRequestLimit    Int?
+  subscriptions     Subscription[]
+}
+
+model Subscription {
+  userId      String             @id
+  user        User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  planId      String
+  plan        Plan               @relation(fields: [planId], references: [id])
+  status      SubscriptionStatus @default(PENDING)
+  paidThrough DateTime?
+  providerSubscriptionId String? @unique
+  providerPlanId         String?
+  checkoutUrl            String?
+  checkoutExpiresAt      DateTime?
+  checkoutAttemptId      String?
+  providerEventAt        DateTime?
+  invoiceContext         Json?
+  updatedAt   DateTime           @updatedAt
+}
+
+model BillingInvoice {
+  paymentId     String    @id
+  userId        String?
+  user          User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  number        String    @unique
+  issuedAt      DateTime
+  totalPaise    Int
+  snapshot      Json
+
+  @@index([userId, issuedAt])
+}
+
+model BillingInvoiceSequence {
+  financialYear String @id
+  lastNumber    Int
+}
+
+model BillingWebhookReceipt {
+  id         String   @id
+  receivedAt DateTime @default(now())
+}
+
+enum SubscriptionStatus {
+  PENDING
+  ACTIVE
+  PAST_DUE
+  ENDED
+}
+
+enum UsageResource {
+  CAPTURE
+  AI_REQUEST
+}
+
+model UsageCounter {
+  userId      String
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  resource    UsageResource
+  periodStart DateTime     @db.Date
+  used        Int
+
+  @@id([userId, resource, periodStart])
+}
+
+model RateLimit {
+  key       String   @id
+  count     Int
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
 model Organization {
   id           String        @id @default(cuid())
+  ownerId      String?       @unique
+  owner        User?         @relation("OrganizationOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  clientLinks  CAClientLink[]
+  returnReviews ReturnReview[]
   name         String
   gstin        String?
   pan          String?
@@ -60,6 +158,98 @@ model Organization {
   transactions Transaction[]
   createdAt    DateTime      @default(now())
   updatedAt    DateTime      @updatedAt
+}
+
+model CAClientLink {
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  phone          String
+  clientId       String?
+  client         User?        @relation("ClientAccount", fields: [clientId], references: [id], onDelete: Cascade)
+  invitedAt      DateTime     @default(now())
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+
+  @@id([organizationId, phone])
+  @@index([phone, expiresAt])
+  @@index([clientId])
+}
+
+model Gstr2bStatement {
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  period      String
+  gstin       String
+  documents   Json
+  excluded    Json
+  importedAt  DateTime @default(now())
+
+  @@id([userId, gstin, period])
+}
+
+enum ReturnReviewDecision {
+  APPROVED
+  CHANGES_REQUESTED
+}
+
+model ReturnReview {
+  id                       String                @id @default(cuid())
+  userId                   String
+  user                     User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reviewerOrganizationId   String?
+  reviewerOrganization     Organization?         @relation(fields: [reviewerOrganizationId], references: [id], onDelete: SetNull)
+  reviewerName             String
+  gstin                    String
+  period                   String
+  snapshot                 Json
+  submittedAt              DateTime              @default(now())
+  decision                 ReturnReviewDecision?
+  decidedAt                DateTime?
+  reason                   String?
+
+  @@index([userId, period, submittedAt])
+  @@index([reviewerOrganizationId, period, submittedAt])
+}
+
+enum VendorFollowUpStatus {
+  DRAFT
+  SENT
+  RESOLVED
+}
+
+model VendorFollowUp {
+  id           String               @id @default(cuid())
+  userId       String
+  user         User                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  buyerGstin   String
+  supplierGstin String
+  period       String
+  message      String
+  documents    Json
+  status       VendorFollowUpStatus @default(DRAFT)
+  createdAt    DateTime             @default(now())
+  sentAt       DateTime?
+  resolvedAt   DateTime?
+
+  @@unique([userId, buyerGstin, supplierGstin, period])
+  @@index([userId, buyerGstin, status, period])
+}
+
+model ProcessedDocument {
+  id           String   @id
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title        String
+  text         String
+  vendor       String
+  gstin        String
+  category     String
+  documentType String
+  amount       Decimal  @db.Decimal(14, 2)
+  date         String
+  createdAt    DateTime @default(now())
+
+  @@index([userId, date])
 }
 
 model Transaction {

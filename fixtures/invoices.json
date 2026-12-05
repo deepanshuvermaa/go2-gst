@@ -1,0 +1,28 @@
+[
+  {
+    "name": "eligible-interstate-capital-goods",
+    "document_type": "tax_invoice",
+    "extracted": {
+      "invoice_number": "CG-2026-001",
+      "seller": { "gstin": "27AAAAA0000A1Z5", "state_code": "27", "name": "Atlas Office Systems" },
+      "buyer": { "gstin": "29BBBBB0000B1Z6", "state_code": "29", "name": "Northstar Labs" },
+      "suggested_category": "office equipment",
+      "line_items": [{ "description": "Laptop workstation", "hsn_code": "8471", "taxable_value": 100000, "gst_rate_percent": 18 }],
+      "totals": { "subtotal": 100000, "total_tax": 18000, "grand_total": 118000 }
+    },
+    "expected": { "itcEligible": true, "itcType": "capital_goods", "supplyType": "INTER_STATE", "minConfidence": 0.9 }
+  },
+  {
+    "name": "blocked-food-invoice",
+    "document_type": "tax_invoice",
+    "extracted": {
+      "invoice_number": "FOOD-2026-007",
+      "seller": { "gstin": "27CCCCC0000C1Z7", "state_code": "27", "name": "Canteen Services" },
+      "buyer": { "gstin": "27DDDDD0000D1Z8", "state_code": "27", "name": "Northstar Labs" },
+      "suggested_category": "food & beverage",
+      "line_items": [{ "description": "Team lunch", "hsn_code": "9963", "taxable_value": 10000, "gst_rate_percent": 5 }],
+      "totals": { "subtotal": 10000, "total_tax": 500, "grand_total": 10500 }
+    },
+    "expected": { "itcEligible": false, "itcType": null, "supplyType": "INTRA_STATE", "minConfidence": 0.75 }
+  }
+]

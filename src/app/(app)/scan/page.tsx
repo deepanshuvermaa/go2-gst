@@ -6,10 +6,19 @@ import Link from "next/link";
 
 type State = "idle" | "dragging" | "uploading" | "processing" | "done" | "error";
 
+async function scanBill(file: File) {
+  const form = new FormData();
+  form.append("file", file);
+  const response = await fetch("/api/extract", { method: "POST", body: form });
+  const data = await response.json().catch(() => null);
+  if (!response.ok || !data) throw new Error(data?.error || "Could not process the bill");
+  return data;
+}
+
 export default function ScanPage() {
   const [state, setState] = useState<State>("idle");
-  const [preview, setPreview] = useState<string | null>(null);
   const [result, setResult] = useState<any>(null);
+  const [batch, setBatch] = useState<{ saved: number; needsReview: number; failed: number } | null>(null);
   const [error, setError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -19,23 +28,12 @@ export default function ScanPage() {
       return;
     }
 
-    setPreview(URL.createObjectURL(file));
     setState("uploading");
     setError("");
 
-    const formData = new FormData();
-    formData.append("file", file);
-
     try {
       setState("processing");
-      const res = await fetch("/api/extract", { method: "POST", body: formData });
-
-      if (!res.ok) {
-        const err = await res.json();
-        throw new Error(err.error || "Extraction failed");
-      }
-
-      const data = await res.json();
+      const data = await scanBill(file);
       setResult(data);
       setState("done");
     } catch (e: any) {
@@ -47,21 +45,23 @@ export default function ScanPage() {
   const handleMultiple = async (files: File[]) => {
     setState("processing");
     setError("");
-    let done = 0;
+    const summary = { saved: 0, needsReview: 0, failed: 0 };
     for (const file of files) {
-      const formData = new FormData();
-      formData.append("file", file);
       try {
-        await fetch("/api/extract", { method: "POST", body: formData });
-        done++;
-      } catch {}
+        const data = await scanBill(file);
+        if (data.needsReview) summary.needsReview++;
+        else summary.saved++;
+      } catch {
+        summary.failed++;
+      }
     }
+    setBatch(summary);
     setState("done");
-    setResult({ batch: true, count: done, total: files.length });
   };
 
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
+    if (state === "uploading" || state === "processing" || state === "done") return;
     setState("idle");
     const files = Array.from(e.dataTransfer.files);
     if (files.length === 1) handleFile(files[0]);
@@ -70,8 +70,8 @@ export default function ScanPage() {
 
   const reset = () => {
     setState("idle");
-    setPreview(null);
     setResult(null);
+    setBatch(null);
     setError("");
   };
 
@@ -85,21 +85,22 @@ export default function ScanPage() {
       {/* Upload Area */}
       {state !== "done" && (
         <div
-          onDragOver={(e) => { e.preventDefault(); setState("dragging"); }}
-          onDragLeave={() => setState("idle")}
+          onDragOver={(e) => { e.preventDefault(); if (state === "idle") setState("dragging"); }}
+          onDragLeave={() => { if (state === "dragging") setState("idle"); }}
           onDrop={handleDrop}
-          onClick={() => fileRef.current?.click()}
+          onClick={() => { if (state !== "uploading" && state !== "processing") fileRef.current?.click(); }}
           className={`border-2 border-dashed rounded-[16px] p-12 text-center cursor-pointer transition-colors ${
             state === "dragging" ? "border-[#3b5bdb] bg-[#d6e4ff]/30" : "border-[#94a3b8] bg-[#eef2fb]"
           }`}
         >
-          <input ref={fileRef} type="file" accept="image/*,application/pdf" multiple className="hidden" onChange={(e) => {
+          <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple className="hidden" onChange={(e) => {
             const files = Array.from(e.target.files || []);
+            e.target.value = "";
             if (files.length === 1) handleFile(files[0]);
             else if (files.length > 1) handleMultiple(files);
           }} />
 
-          {state === "idle" || state === "dragging" ? (
+          {state === "idle" || state === "dragging" || state === "error" ? (
             <>
               <div className="text-[32px] mb-3">📄</div>
               <p className="text-[16px] font-semibold text-[#1a1a2e]">Drop bills or tap to upload</p>
@@ -109,12 +110,17 @@ export default function ScanPage() {
             <>
               <div className="w-8 h-8 border-2 border-[#3b5bdb] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
               <p className="text-[14px] font-medium text-[#1a1a2e]">
-                {state === "uploading" ? "Uploading..." : "Extracting data with AI..."}
+                {state === "uploading" ? "Uploading…" : "Reading document…"}
               </p>
-              <p className="text-[12px] text-[#94a3b8] mt-1">This takes 5-15 seconds</p>
             </>
           )}
         </div>
+      )}
+      {state !== "done" && (
+        <p className="text-xs text-slate-600">
+          When AI extraction is enabled, Go2GST sends the bill image or PDF text to GroqCloud. Groq stores any retained customer data in the United States.{" "}
+          <a className="underline" href="https://console.groq.com/docs/your-data" rel="noreferrer" target="_blank">Groq data controls</a>
+        </p>
       )}
 
       {error && (
@@ -125,7 +131,18 @@ export default function ScanPage() {
       )}
 
       {/* Result */}
-      {state === "done" && result && (
+      {state === "done" && batch && (
+        <p role="status" className="rounded-lg border border-slate-200 p-4 text-sm">
+          {batch.saved} bills saved, {batch.needsReview} documents need review, {batch.failed} uploads failed.
+        </p>
+      )}
+      {state === "done" && result?.needsReview && (
+        <div role="status" className="rounded-lg border border-slate-200 p-4 text-sm">
+          <p className="font-semibold">Document needs review</p>
+          <p>Go2GST saved the extracted text to your account. Your bill totals and tax reports are unchanged.</p>
+        </div>
+      )}
+      {state === "done" && result && !result.needsReview && (
         <div className="space-y-4">
           {/* Confidence & Warnings */}
           <div className="flex items-center gap-2 flex-wrap">

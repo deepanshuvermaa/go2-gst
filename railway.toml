@@ -2,6 +2,7 @@
 builder = "railpack"
 
 [deploy]
-startCommand = "npx prisma migrate deploy && next start -H 0.0.0.0 -p $PORT"
+startCommand = "npm run db:migrate && HOSTNAME=0.0.0.0 npm start"
+healthcheckPath = "/api/ready"
 restartPolicyType = "on_failure"
 restartPolicyMaxRetries = 3

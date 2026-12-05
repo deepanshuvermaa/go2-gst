@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
-import { reconcileFromGST, LATEST_AY } from "@/lib/itr";
+import { requireUser } from "@/lib/auth";
+import { LATEST_AY } from "@/lib/itr";
+import { reconcileFromGST } from "@/lib/itr/reconcile";
 
 /**
  * POST /api/itr/reconcile — Stage A. Aggregate the user's stored GST/bank data
@@ -10,8 +11,9 @@ import { reconcileFromGST, LATEST_AY } from "@/lib/itr";
  * Body: { assessmentYear?: string }
  */
 export async function POST(req: NextRequest) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireUser();
+  if (auth.response) return auth.response;
+  const { user } = auth;
 
   const body = await req.json().catch(() => ({}));
   const assessmentYear = body.assessmentYear || LATEST_AY;

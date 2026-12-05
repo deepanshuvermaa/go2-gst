@@ -19,10 +19,15 @@
 
 # debug
 npm-debug.log*
+/*.log
+/**/*.bak
+/.phase0-pg/
+/.phase0-test/
 
 # local env files
-.env*.local
 .env
+.env.*
+!.env.example
 
 # vercel
 .vercel

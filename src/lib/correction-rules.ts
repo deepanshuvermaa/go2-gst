@@ -27,14 +27,14 @@ interface Rule {
 }
 
 function getNestedValue(obj: any, path: string): any {
-  return path.split(".").reduce((o, k) => o?.[k], obj);
+  return path.split(".").reduce((value, key) => value && Object.hasOwn(value, key) ? value[key] : undefined, obj);
 }
 
 function setNestedValue(obj: any, path: string, value: any) {
   const keys = path.split(".");
   const last = keys.pop()!;
   const target = keys.reduce((o, k) => {
-    if (!o[k]) o[k] = {};
+    if (!Object.hasOwn(o, k) || !o[k] || typeof o[k] !== "object") o[k] = {};
     return o[k];
   }, obj);
   target[last] = value;
@@ -82,6 +82,7 @@ export async function applyRules(
 
     const conditions = rule.conditions as unknown as Condition[];
     const actions = rule.actions as unknown as Action[];
+    if (validateRuleSchema(conditions, actions).length) continue;
 
     if (matchesAllConditions(extracted, conditions)) {
       for (const action of actions) {
@@ -90,11 +91,6 @@ export async function applyRules(
       appliedRules.push(rule.id);
       if (rule.scope) appliedScopes.add(rule.scope);
 
-      // Increment applied count
-      await db.correctionRule.update({
-        where: { id: rule.id },
-        data: { appliedCount: { increment: 1 } },
-      });
     }
   }
 
@@ -102,16 +98,25 @@ export async function applyRules(
 }
 
 /** Validate a rule's schema before saving */
-export function validateRuleSchema(conditions: any[], actions: any[]): string[] {
+export function validateRuleSchema(conditions: unknown, actions: unknown): string[] {
+  if (!Array.isArray(conditions) || !Array.isArray(actions) || conditions.length > 20 || actions.length > 20) {
+    return ["Provide up to 20 conditions and actions"];
+  }
   const errors: string[] = [];
   const validOps = ["equals", "not_equals", "contains", "starts_with", "ends_with", "in", "not_in", "greater_than", "less_than", "is_null", "is_not_null"];
+  const validPath = (path: unknown): path is string => {
+    if (typeof path !== "string" || path.length > 120) return false;
+    const parts = path.split(".");
+    return parts.length <= 4 && parts.every((key) => /^[a-zA-Z0-9_]+$/.test(key) &&
+      key !== "prototype" && key !== "constructor" && key !== "__proto__");
+  };
 
   for (const c of conditions) {
-    if (!c.field) errors.push("Condition missing 'field'");
-    if (!c.op || !validOps.includes(c.op)) errors.push(`Invalid operator: ${c.op}`);
+    if (!c || !validPath(c.field)) errors.push("Invalid condition field");
+    if (!validOps.includes(c?.op)) errors.push("Invalid condition operator");
   }
   for (const a of actions) {
-    if (!a.set) errors.push("Action missing 'set' field path");
+    if (!a || !validPath(a.set)) errors.push("Invalid action field");
   }
   return errors;
 }

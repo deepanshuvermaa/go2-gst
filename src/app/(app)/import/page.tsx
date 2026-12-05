@@ -56,7 +56,7 @@ export default function ImportPage() {
         onClick={() => fileRef.current?.click()}
         className="border-2 border-dashed border-[#94a3b8] rounded-[14px] p-10 text-center cursor-pointer hover:border-[#3b5bdb] hover:bg-[#eef2fb]/30 transition-colors"
       >
-        <input ref={fileRef} type="file" accept=".csv,.xml,.json,.xlsx" className="hidden" onChange={(e) => e.target.files?.[0] && handleUpload(e.target.files[0])} />
+        <input ref={fileRef} type="file" accept=".csv,.xml,.json" className="hidden" onChange={(e) => e.target.files?.[0] && handleUpload(e.target.files[0])} />
         {uploading ? (
           <>
             <div className="w-8 h-8 border-2 border-[#3b5bdb] border-t-transparent rounded-full animate-spin mx-auto mb-3" />

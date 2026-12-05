@@ -1,41 +1,42 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { STATE_CODES, validateGSTIN } from "@/lib/validate";
 import crypto from "crypto";
+import { hashToken } from "@/lib/service-auth";
 
 export async function GET() {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireUser();
+  if (auth.response) return auth.response;
+  const { user } = auth;
 
-  if (!user.organizationId) {
-    return NextResponse.json({ org: null });
-  }
-
-  const org = await db.organization.findUnique({ where: { id: user.organizationId } });
-  return NextResponse.json({ org });
+  return NextResponse.json({ org: user.organization });
 }
 
 export async function PUT(req: NextRequest) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireUser();
+  if (auth.response) return auth.response;
+  const { user } = auth;
 
   const body = await req.json();
-  const { name, gstin, pan, address, city, state, stateCode, pincode, phone, email, bankName, bankAccount, bankIfsc, bankBranch, upiId } = body;
-
-  let orgId = user.organizationId;
-
-  if (!orgId) {
-    // Create org and link user
-    const org = await db.organization.create({
-      data: { name: name || "My Business", gstin, pan, address, city, state, stateCode, pincode, phone, email, bankName, bankAccount, bankIfsc, bankBranch, upiId },
-    });
-    await db.user.update({ where: { id: user.id }, data: { organizationId: org.id } });
-    return NextResponse.json({ org });
+  const { name, pan, address, city, pincode, phone, email, bankName, bankAccount, bankIfsc, bankBranch, upiId } = body;
+  let { gstin, state, stateCode } = body;
+  if (typeof gstin === "string" && gstin.trim()) {
+    gstin = gstin.trim().toUpperCase();
+    const check = validateGSTIN(gstin);
+    if (!check.valid) return NextResponse.json({ error: "That GSTIN is not valid. Check the 15 characters and try again." }, { status: 400 });
+    // The GSTIN fixes the registration state; keep the profile consistent with it.
+    stateCode = check.stateCode;
+    state = STATE_CODES[check.stateCode!] ?? state;
+  } else {
+    gstin = null;
   }
 
-  const org = await db.organization.update({
-    where: { id: orgId },
-    data: { name, gstin, pan, address, city, state, stateCode, pincode, phone, email, bankName, bankAccount, bankIfsc, bankBranch, upiId },
+  const profile = { name, gstin, pan, address, city, state, stateCode, pincode, phone, email, bankName, bankAccount, bankIfsc, bankBranch, upiId };
+  const org = await db.organization.upsert({
+    where: { ownerId: user.id },
+    create: { ...profile, name: name || "My Business", ownerId: user.id },
+    update: profile,
   });
 
   return NextResponse.json({ org });
@@ -43,11 +44,15 @@ export async function PUT(req: NextRequest) {
 
 // Generate a one-time Telegram link token
 export async function POST() {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireUser();
+  if (auth.response) return auth.response;
+  const { user } = auth;
 
   const token = crypto.randomBytes(12).toString("hex"); // 24-char hex
-  await db.user.update({ where: { id: user.id }, data: { telegramLinkToken: token } });
+  await db.user.update({
+    where: { id: user.id },
+    data: { telegramLinkToken: hashToken(token), telegramLinkExpiresAt: new Date(Date.now() + 10 * 60 * 1000) },
+  });
 
   return NextResponse.json({
     token,

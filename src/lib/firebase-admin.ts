@@ -1,19 +1,20 @@
 import { initializeApp, getApps, cert } from "firebase-admin/app";
-import { getAuth, type Auth } from "firebase-admin/auth";
+import { getAuth } from "firebase-admin/auth";
 
-let _auth: Auth | null = null;
+export function getAdminApp() {
+  return getApps().find((app) => app.name === "go2gst") ?? initializeApp({
+    credential: cert({
+      projectId: process.env.FIREBASE_PROJECT_ID!,
+      clientEmail: process.env.FIREBASE_CLIENT_EMAIL!,
+      privateKey: process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n"),
+    }),
+  }, "go2gst");
+}
 
-export function getAdminAuth(): Auth {
-  if (_auth) return _auth;
-  if (getApps().length === 0) {
-    initializeApp({
-      credential: cert({
-        projectId: process.env.FIREBASE_PROJECT_ID!,
-        clientEmail: process.env.FIREBASE_CLIENT_EMAIL!,
-        privateKey: process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n"),
-      }),
-    });
+export function getAdminAuth() {
+  const emulator = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+  if (emulator && (process.env.FIREBASE_PROJECT_ID !== "demo-go2gst" || !/^127\.0\.0\.1:\d{1,5}$/.test(emulator))) {
+    throw new Error("Firebase Auth emulator requires the local demo project");
   }
-  _auth = getAuth();
-  return _auth;
+  return getAuth(getAdminApp());
 }

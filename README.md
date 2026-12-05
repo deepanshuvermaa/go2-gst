@@ -28,7 +28,11 @@ User → Scan Bill → 4-Stage AI Pipeline → Correction Rules → Save to DB
 
 | Variable | Where to get it |
 |----------|----------------|
-| `GROQ_API_KEY` | [console.groq.com](https://console.groq.com) (free) |
+| `GROQ_API_KEY` | One credential from the approved GroqCloud account |
+| `AI_PROCESSING_ENABLED` | False by default. See the [security handoff](docs/system-architecture.md#phase-0-operations) before enabling. |
+| `FIREBASE_STORAGE_BUCKET` | Private Cloud Storage bucket with public access prevention and uniform bucket-level access |
+| `TELEGRAM_WEBHOOK_SECRET` | Telegram `setWebhook` secret for the configured bot |
+| `CRON_SECRET` | Secret sent via the reminder scheduler's bearer header |
 | `NEXT_PUBLIC_FIREBASE_API_KEY` | Firebase Console → Project Settings → Web App |
 | `NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN` | Same |
 | `NEXT_PUBLIC_FIREBASE_PROJECT_ID` | Same |
@@ -42,6 +46,8 @@ User → Scan Bill → 4-Stage AI Pipeline → Correction Rules → Save to DB
 Railway auto-detects the Dockerfile and deploys. Migrations run automatically on startup.
 
 ## Local Development
+
+For an interactive localhost run, use a disposable PostgreSQL database named `go2gst_test`. Set `DATABASE_URL` in the shell to its loopback connection string, then run `npm run db:migrate` and `npm run dev:local`. The local launcher defaults to port 3200 and uses a dedicated development account. It disables payment checkout, external AI, Telegram, and cloud document uploads. For a separate test-mode exercise of sign-in and checkout against local mocks, run `npm run build` and `node scripts/test-firebase-auth.mjs` with the same local database.
 
 ```bash
 # Install

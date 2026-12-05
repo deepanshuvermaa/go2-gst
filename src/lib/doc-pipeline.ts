@@ -1,15 +1,14 @@
 /**
  * Go2GST Document Processing Pipeline
- * Orchestrates: Ingest → OCR → Classify → Extract → Validate → Index → Save
- * Each stage emits events for the workflow engine
+ * Orchestrates preprocessing, OCR, classification, extraction, and validation.
  */
 
-import { type IngestedDocument, ingestionEvents } from "./doc-ingest";
+import type { IngestedDocument } from "./doc-ingest";
 import { extractText, preprocessImage, cleanOCRText, detectLanguage } from "./doc-ocr";
 import { classifyDocument, type ClassificationResult } from "./doc-classify";
-import { searchIndex } from "./doc-search";
-import { executeWorkflows, type WorkflowContext } from "./doc-workflow";
 import { validateGSTIN, crossCheckAmounts } from "./validate";
+import { AIUnavailableError, completeForAccount, TEXT_MODEL } from "./ai-provider";
+import { QuotaExceededError } from "./entitlements";
 
 export interface ProcessedDocument {
   id: string;
@@ -39,6 +38,7 @@ type ProgressCallback = (progress: PipelineProgress) => void;
 // ─── Main Processing Pipeline ───
 
 export async function processDocument(
+  userId: string,
   doc: IngestedDocument,
   options: { skipAI?: boolean; languages?: string[]; onProgress?: ProgressCallback } = {}
 ): Promise<ProcessedDocument> {
@@ -62,59 +62,23 @@ export async function processDocument(
   const cleanText = cleanOCRText(ocrResult.text);
   const language = detectLanguage(cleanText);
 
-  await executeWorkflows("document:ocr_complete", { documentId: doc.id, text: cleanText });
 
   // Stage 3: Classify
   emit("classify", 50, "Classifying document...");
   const classification = classifyDocument(cleanText);
 
-  await executeWorkflows("document:classified", {
-    documentId: doc.id,
-    text: cleanText,
-    documentType: classification.documentType,
-    category: classification.category,
-    vendor: classification.vendor || undefined,
-  });
 
   // Stage 4: AI Extraction (optional — uses Groq)
   emit("extract", 65, skipAI ? "Skipping AI extraction..." : "Extracting GST data with AI...");
   let extraction: Record<string, unknown> | null = null;
 
   if (!skipAI && cleanText.length > 20) {
-    extraction = await callAIExtraction(cleanText);
-    if (extraction) {
-      await executeWorkflows("document:extracted", {
-        documentId: doc.id,
-        text: cleanText,
-        amount: (extraction.totals as Record<string, unknown>)?.grand_total as number,
-        vendor: extraction.seller as { name: string; gstin: string | null },
-        category: extraction.suggested_category as string,
-        documentType: extraction.document_type as string,
-      });
-    }
+    extraction = await callAIExtraction(userId, cleanText);
   }
 
   // Stage 5: Validate
   emit("validate", 80, "Validating data...");
   const validations = validateExtractedData(extraction);
-
-  // Stage 6: Index for search
-  emit("index", 90, "Indexing for search...");
-  const seller = extraction?.seller as Record<string, unknown> | undefined;
-  const totals = extraction?.totals as Record<string, unknown> | undefined;
-
-  searchIndex.add({
-    id: doc.id,
-    text: cleanText,
-    title: doc.fileName,
-    vendor: (seller?.name as string) || classification.vendor?.name || "",
-    gstin: (seller?.gstin as string) || classification.vendor?.gstin || "",
-    category: (extraction?.suggested_category as string) || classification.category,
-    documentType: classification.documentType,
-    amount: (totals?.grand_total as number) || 0,
-    date: (extraction?.invoice_date as string) || new Date().toISOString().split("T")[0],
-    tags: classification.suggestedTags,
-  });
 
   emit("save", 100, "Complete");
 
@@ -135,32 +99,22 @@ export async function processDocument(
 
 // ─── AI Extraction (text-based, not vision — much cheaper) ───
 
-async function callAIExtraction(text: string): Promise<Record<string, unknown> | null> {
-  const apiKey = process.env.GROQ_API_KEY;
-  if (!apiKey) return null;
-
+async function callAIExtraction(userId: string, text: string): Promise<Record<string, unknown> | null> {
   try {
-    const res = await fetch("https://api.groq.com/openai/v1/chat/completions", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        model: "llama-3.3-70b-versatile", // text model — 1000 RPD free
-        messages: [
-          { role: "system", content: EXTRACTION_PROMPT },
-          { role: "user", content: `Extract GST data from this document text:\n\n${text.slice(0, 6000)}` },
-        ],
-        temperature: 0.1,
-        max_tokens: 3000,
-      }),
+    const result = await completeForAccount(userId, {
+      model: TEXT_MODEL,
+      messages: [
+        { role: "system", content: EXTRACTION_PROMPT },
+        { role: "user", content: text.slice(0, 6000) },
+      ],
+      temperature: 0.1,
+      maxTokens: 3000,
+      json: true,
     });
-
-    if (!res.ok) return null;
-    const data = await res.json();
-    const content = data.choices?.[0]?.message?.content;
-    if (!content) return null;
-    return JSON.parse(content);
-  } catch {
-    return null;
+    return JSON.parse(result);
+  } catch (error) {
+    if (error instanceof AIUnavailableError || error instanceof QuotaExceededError || error instanceof SyntaxError) return null;
+    throw error;
   }
 }
 
@@ -190,14 +144,6 @@ function validateExtractedData(data: Record<string, unknown> | null) {
   }
 
   return { gstinValid, amountsMatch, warnings };
-}
-
-// ─── Auto-start pipeline on ingestion events ───
-
-export function startPipelineListener() {
-  ingestionEvents.on("document:ingested", async (doc: IngestedDocument) => {
-    await processDocument(doc);
-  });
 }
 
 const EXTRACTION_PROMPT = `You are an Indian accounting AI. Extract GST data from the OCR text. Return ONLY valid JSON with: document_type, confidence, seller{name,gstin,state,state_code}, buyer{name,gstin,state_code}, invoice_number, invoice_date, financial_year, supply_type, line_items[{description,hsn_code,sac_code,quantity,unit_price,taxable_value,gst_rate_percent,cgst_amount,sgst_amount,igst_amount}], totals{subtotal,total_cgst,total_sgst,total_igst,grand_total}, itc{eligible,type,blocked_reason}, suggested_category, transaction_direction. If a field is not found, use null.`;

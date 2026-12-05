@@ -14,7 +14,7 @@
  * we KNOW that row mis-parsed and flag it rather than emitting a wrong number.
  */
 
-import { extractText, getDocumentProxy } from "unpdf";
+import { PdfPageLimitError, pdfExtractText } from "./pdf-text";
 import { categorizeTransaction, detectBank } from "./bank-parser";
 
 export interface ExtractedTxn {
@@ -78,16 +78,14 @@ export async function extractStatement(
   let text: string;
   if (isPdf) {
     try {
-      const pdf = await getDocumentProxy(data, password ? { password } : undefined);
-      const res = await extractText(pdf, { mergePages: true });
-      text = Array.isArray(res.text) ? res.text.join("\n") : res.text;
+      text = (await pdfExtractText(data, password)).text;
     } catch (e: unknown) {
       const err = e as { name?: string; code?: number; message?: string };
       if (err?.name === "PasswordException") {
         // code 1 = needs password, 2 = incorrect password
         return blank(err.code === 2 ? { wrongPassword: true } : { needsPassword: true });
       }
-      return blank({ error: `Could not read PDF: ${err?.message || "unknown error"}` });
+      return blank({ error: e instanceof PdfPageLimitError ? "PDF has too many pages" : "Could not read PDF" });
     }
     if (!text || text.replace(/\s/g, "").length < 40) {
       // No text layer → almost certainly a scanned/photographed statement.

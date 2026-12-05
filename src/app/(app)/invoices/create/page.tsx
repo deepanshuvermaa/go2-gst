@@ -17,8 +17,9 @@ export default function CreateInvoicePage() {
   const [generating, setGenerating] = useState(false);
 
   useEffect(() => {
-    const saved = localStorage.getItem("go2gst_company");
-    if (saved) setCompany(JSON.parse(saved));
+    fetch("/api/settings").then(async (res) => {
+      if (res.ok) setCompany((await res.json()).org);
+    }).catch(() => {});
   }, []);
 
   const updateItem = (idx: number, key: keyof LineItem, val: string) => {
@@ -63,6 +64,7 @@ export default function CreateInvoicePage() {
           bankDetails: company.bankName ? { name: company.bankName, account: company.bankAccount, ifsc: company.bankIfsc } : undefined,
         }),
       });
+      if (!res.ok) throw new Error("Invoice generation failed");
       const html = await res.text();
       const win = window.open("", "_blank");
       if (win) { win.document.write(html); win.document.close(); }

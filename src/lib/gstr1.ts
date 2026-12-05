@@ -39,14 +39,14 @@ interface LineItem {
 
 type InvoiceType = "B2B" | "B2CL" | "B2CS" | "CDNR" | "CDNUR";
 
-export function classifyInvoice(txn: Transaction): InvoiceType {
+function classifyInvoice(txn: Transaction, b2cLargeThreshold: number): InvoiceType {
   const isCreditNote = txn.documentType === "CREDIT_NOTE" || txn.documentType === "DEBIT_NOTE";
   if (isCreditNote) {
     return txn.buyerGstin ? "CDNR" : "CDNUR";
   }
   if (txn.buyerGstin) return "B2B";
   const isInterState = txn.supplyType === "INTER_STATE";
-  if (isInterState && txn.grandTotal > 250000) return "B2CL";
+  if (isInterState && txn.grandTotal > b2cLargeThreshold) return "B2CL";
   return "B2CS";
 }
 
@@ -55,11 +55,14 @@ export function generateGSTR1(
   filingPeriod: string, // MMYYYY
   transactions: Transaction[]
 ) {
-  const b2b = buildB2B(transactions.filter((t) => classifyInvoice(t) === "B2B"));
-  const b2cl = buildB2CL(transactions.filter((t) => classifyInvoice(t) === "B2CL"));
-  const b2cs = buildB2CS(transactions.filter((t) => classifyInvoice(t) === "B2CS"));
-  const cdnr = buildCDNR(transactions.filter((t) => classifyInvoice(t) === "CDNR"));
-  const cdnur = buildCDNUR(transactions.filter((t) => classifyInvoice(t) === "CDNUR"));
+  const sortablePeriod = `${filingPeriod.slice(2)}${filingPeriod.slice(0, 2)}`;
+  const b2cLargeThreshold = sortablePeriod >= "202408" ? 100_000 : 250_000;
+  const grouped = groupBy(transactions, (transaction) => classifyInvoice(transaction, b2cLargeThreshold));
+  const b2b = buildB2B(grouped.B2B ?? []);
+  const b2cl = buildB2CL(grouped.B2CL ?? []);
+  const b2cs = buildB2CS(grouped.B2CS ?? []);
+  const cdnr = buildCDNR(grouped.CDNR ?? []);
+  const cdnur = buildCDNUR(grouped.CDNUR ?? []);
   const hsn = buildHSNSummary(transactions);
 
   const grandTotal = transactions.reduce((s, t) => s + t.grandTotal, 0);
@@ -111,7 +114,7 @@ function buildB2CL(txns: Transaction[]) {
 
 function buildB2CS(txns: Transaction[]) {
   // Aggregate by state + rate
-  const agg: Record<string, { pos: string; rt: number; typ: string; txval: number; iamt: number; camt: number; samt: number; csamt: number }> = {};
+  const agg: Record<string, { pos: string; rt: number; typ: string; txval: number; iamt: number; camt: number; samt: number; csamt: number }> = Object.create(null);
   for (const t of txns) {
     for (const item of t.lineItems) {
       const pos = t.buyerStateCode || t.sellerStateCode || "00";
@@ -158,7 +161,7 @@ function buildCDNUR(txns: Transaction[]) {
 }
 
 function buildHSNSummary(txns: Transaction[]) {
-  const agg: Record<string, { hsn: string; desc: string; uqc: string; qty: number; val: number; txval: number; iamt: number; camt: number; samt: number; csamt: number }> = {};
+  const agg: Record<string, { hsn: string; desc: string; uqc: string; qty: number; val: number; txval: number; iamt: number; camt: number; samt: number; csamt: number }> = Object.create(null);
   let num = 0;
   for (const t of txns) {
     for (const item of t.lineItems) {
@@ -197,7 +200,7 @@ function buildItems(items: LineItem[]) {
 function formatDate(d: Date | null): string {
   if (!d) return "";
   const date = new Date(d);
-  return `${String(date.getDate()).padStart(2, "0")}-${String(date.getMonth() + 1).padStart(2, "0")}-${date.getFullYear()}`;
+  return `${String(date.getUTCDate()).padStart(2, "0")}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${date.getUTCFullYear()}`;
 }
 
 function round(n: number): number {
@@ -205,7 +208,7 @@ function round(n: number): number {
 }
 
 function groupBy<T>(arr: T[], fn: (item: T) => string): Record<string, T[]> {
-  const result: Record<string, T[]> = {};
+  const result: Record<string, T[]> = Object.create(null);
   for (const item of arr) {
     const key = fn(item);
     if (!result[key]) result[key] = [];

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import {
   buildITRInput,
@@ -26,8 +26,9 @@ import {
  * }
  */
 export async function POST(req: NextRequest) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireUser();
+  if (auth.response) return auth.response;
+  const { user } = auth;
 
   const body = await req.json().catch(() => ({}));
   const assessmentYear = body.assessmentYear || LATEST_AY;
@@ -139,8 +140,9 @@ export async function POST(req: NextRequest) {
 
 /** GET /api/itr — list saved computations for the user. */
 export async function GET() {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireUser();
+  if (auth.response) return auth.response;
+  const { user } = auth;
 
   const computations = await db.iTRComputation.findMany({
     where: { userId: user.id },

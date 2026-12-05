@@ -6,7 +6,7 @@
 const PAN_REGEX = /^[A-Z]{3}[ABCFGHLJPTF][A-Z]\d{4}[A-Z]$/;
 
 // GSTIN: 2-digit state + 10-char PAN + entity number + Z + checksum
-const GSTIN_REGEX = /^\d{2}[A-Z]{5}\d{4}[A-Z]\d[Z][A-Z\d]$/;
+const GSTIN_REGEX = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z][ZS][A-Z\d]$/;
 
 export function validatePAN(pan: string): boolean {
   return PAN_REGEX.test(pan);
@@ -21,8 +21,7 @@ export function validateGSTIN(gstin: string): { valid: boolean; stateCode: strin
   const stateCode = gstin.substring(0, 2);
   const pan = gstin.substring(2, 12);
 
-  // Verhoeff checksum validation
-  const checksumValid = verifyGSTINChecksum(gstin);
+  const checksumValid = formatValid && verifyGSTINChecksum(gstin);
 
   return {
     valid: formatValid && checksumValid,
@@ -53,46 +52,17 @@ export function crossCheckAmounts(
   return { calculated, matches };
 }
 
-// Verhoeff algorithm for GSTIN checksum
-const VERHOEFF_D = [
-  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
-  [1, 2, 3, 4, 0, 6, 7, 8, 9, 5],
-  [2, 3, 4, 0, 1, 7, 8, 9, 5, 6],
-  [3, 4, 0, 1, 2, 8, 9, 5, 6, 7],
-  [4, 0, 1, 2, 3, 9, 5, 6, 7, 8],
-  [5, 9, 8, 7, 6, 0, 4, 3, 2, 1],
-  [6, 5, 9, 8, 7, 1, 0, 4, 3, 2],
-  [7, 6, 5, 9, 8, 2, 1, 0, 4, 3],
-  [8, 7, 6, 5, 9, 3, 2, 1, 0, 4],
-  [9, 8, 7, 6, 5, 4, 3, 2, 1, 0],
-];
-
-const VERHOEFF_P = [
-  [0, 1, 2, 3, 4, 5, 6, 7, 8, 9],
-  [1, 5, 7, 6, 2, 8, 3, 0, 9, 4],
-  [5, 8, 0, 3, 7, 9, 6, 1, 4, 2],
-  [8, 9, 1, 6, 0, 4, 3, 5, 2, 7],
-  [9, 4, 5, 3, 1, 2, 6, 8, 7, 0],
-  [4, 2, 8, 6, 5, 7, 3, 9, 0, 1],
-  [2, 7, 9, 3, 8, 0, 6, 4, 1, 5],
-  [7, 0, 4, 6, 9, 1, 3, 2, 5, 8],
-];
-
-const CHAR_MAP = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const GSTIN_ALPHABET = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 
 function verifyGSTINChecksum(gstin: string): boolean {
-  try {
-    const chars = gstin.toUpperCase().split("");
-    let c = 0;
-    for (let i = chars.length - 1; i >= 0; i--) {
-      const idx = CHAR_MAP.indexOf(chars[i]);
-      if (idx < 0) return false;
-      c = VERHOEFF_D[c][VERHOEFF_P[(chars.length - i) % 8][idx % 10]];
-    }
-    return c === 0;
-  } catch {
-    return false;
+  let sum = 0;
+  let factor = 2;
+  for (let index = 13; index >= 0; index--) {
+    const product = GSTIN_ALPHABET.indexOf(gstin[index]) * factor;
+    sum += Math.floor(product / 36) + product % 36;
+    factor = 3 - factor;
   }
+  return gstin[14] === GSTIN_ALPHABET[(36 - sum % 36) % 36];
 }
 
 // Indian state codes mapping

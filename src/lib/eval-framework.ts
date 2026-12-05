@@ -88,7 +88,7 @@ export function evaluateCase(extracted: Record<string, any>, groundTruth: Record
 }
 
 /** Run eval across all ground truth cases for an org */
-export async function runEval(orgId: string): Promise<{
+export async function runEval(orgId: string, userId: string): Promise<{
   totalCases: number;
   avgScore: number;
   fieldScores: Record<string, number>;
@@ -101,7 +101,7 @@ export async function runEval(orgId: string): Promise<{
   }
 
   const txIds = groundTruths.map((gt) => gt.transactionId);
-  const transactions = await db.transaction.findMany({ where: { id: { in: txIds } } });
+  const transactions = await db.transaction.findMany({ where: { id: { in: txIds }, userId } });
   const txMap = new Map(transactions.map((tx) => [tx.id, tx]));
 
   const results: EvalCaseResult[] = [];
@@ -117,6 +117,7 @@ export async function runEval(orgId: string): Promise<{
     results.push(result);
   }
 
+  if (!results.length) return { totalCases: 0, avgScore: 1, fieldScores: {}, results: [] };
   const avgScore = results.reduce((s, r) => s + r.score, 0) / results.length;
 
   // Per-field accuracy
@@ -143,9 +144,11 @@ export async function runEval(orgId: string): Promise<{
 
 /** Save a ground truth correction */
 export async function saveGroundTruth(transactionId: string, orgId: string, correctedBy: string, correctedData: Record<string, any>, notes?: string) {
+  const owned = await db.transaction.findFirst({ where: { id: transactionId, userId: correctedBy }, select: { id: true } });
+  if (!owned) return null;
   return db.groundTruth.upsert({
     where: { transactionId },
     create: { transactionId, orgId, correctedBy, correctedData, notes },
-    update: { correctedData, correctedBy, notes },
+    update: { orgId, correctedData, correctedBy, notes },
   });
 }

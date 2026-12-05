@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { isDocumentPath } from "@/lib/storage";
 
 export async function GET(req: NextRequest) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireUser();
+  if (auth.response) return auth.response;
+  const { user } = auth;
 
   const url = req.nextUrl;
   const month = url.searchParams.get("month") ? parseInt(url.searchParams.get("month")!) : undefined;
@@ -30,13 +32,14 @@ export async function GET(req: NextRequest) {
   if (vendorGstin) where.sellerGstin = vendorGstin;
   if (productType) where.lineItems = { some: { productType } };
 
-  const [transactions, total] = await Promise.all([
+  const [rows, total] = await Promise.all([
     db.transaction.findMany({
       where,
       orderBy: { createdAt: "desc" },
       skip: (page - 1) * limit,
       take: limit,
       include: { lineItems: true },
+      omit: { imageUrl: false },
     }),
     db.transaction.count({ where }),
   ]);
@@ -57,7 +60,10 @@ export async function GET(req: NextRequest) {
   const itcClaimable = Number(itcSum._sum.totalCgst || 0) + Number(itcSum._sum.totalSgst || 0) + Number(itcSum._sum.totalIgst || 0);
 
   return NextResponse.json({
-    transactions,
+    transactions: rows.map(({ imageUrl, ...row }) => ({
+      ...row,
+      hasOriginal: imageUrl !== null && isDocumentPath(imageUrl, user.id, row.organizationId),
+    })),
     total,
     page,
     pages: Math.ceil(total / limit),

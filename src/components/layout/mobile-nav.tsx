@@ -20,6 +20,7 @@ const moreItems: { href: string; label: string; icon: IconName }[] = [
   { href: "/financials", label: "P&L / Balance Sheet", icon: "financials" },
   { href: "/reports", label: "GST Returns", icon: "reports" },
   { href: "/ca-report", label: "CA Report", icon: "ca-report" },
+  { href: "/ca", label: "Accountant access", icon: "ca-report" },
   { href: "/reconciliation", label: "Reconciliation", icon: "reconciliation" },
   { href: "/segregation", label: "Segregation", icon: "segregation" },
   { href: "/audit", label: "Audit", icon: "audit" },

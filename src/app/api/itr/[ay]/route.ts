@@ -1,11 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 
 /** GET /api/itr/[ay] — fetch a saved computation for an assessment year. */
 export async function GET(_req: NextRequest, { params }: { params: Promise<{ ay: string }> }) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireUser();
+  if (auth.response) return auth.response;
+  const { user } = auth;
 
   const { ay } = await params;
   const computation = await db.iTRComputation.findUnique({
@@ -19,8 +20,9 @@ export async function GET(_req: NextRequest, { params }: { params: Promise<{ ay:
 
 /** PATCH /api/itr/[ay] — update status or reminder preference. */
 export async function PATCH(req: NextRequest, { params }: { params: Promise<{ ay: string }> }) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireUser();
+  if (auth.response) return auth.response;
+  const { user } = auth;
 
   const { ay } = await params;
   const body = await req.json().catch(() => ({}));
@@ -42,8 +44,9 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ ay
 
 /** DELETE /api/itr/[ay] — discard a draft computation. */
 export async function DELETE(_req: NextRequest, { params }: { params: Promise<{ ay: string }> }) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireUser();
+  if (auth.response) return auth.response;
+  const { user } = auth;
 
   const { ay } = await params;
   const existing = await db.iTRComputation.findUnique({

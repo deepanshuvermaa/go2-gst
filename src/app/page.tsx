@@ -1,173 +1,260 @@
 import Link from "next/link";
-import { Icon, type IconName } from "@/components/ui/icon";
+import { AsciiHands } from "@/components/landing/ascii-hands";
+
+
+const display = "font-[family-name:var(--font-serif-display)] font-normal tracking-[-0.01em]";
+const figures = "font-[family-name:var(--font-geist-mono)] tabular-nums";
+const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b5bdb]";
+
+const NAV = [
+  ["Features", "#features"],
+  ["Compare", "#compare"],
+  ["Pricing", "#pricing"],
+  ["Free tools", "/tools"],
+  ["For CAs", "/login?flow=accountant"],
+] as const;
+
+const READ_FIELDS = [
+  ["Supplier GSTIN", "29ABCDE1234F1Z5", "Valid"],
+  ["Invoice", "ST-2291 · 14 Nov 2026", null],
+  ["Taxable value", "₹24,000.00", null],
+  ["CGST 9%", "₹2,160.00", null],
+  ["SGST 9%", "₹2,160.00", null],
+] as const;
+
+const COMPARISON = [
+  ["Entering a bill", "Type supplier, GSTIN, rates and totals by hand", "Take a photo. The fields are read and checked for you"],
+  ["Wrong GSTIN", "Found later, when the credit fails on the portal", "Checked against the GSTIN checksum as you scan"],
+  ["GSTR-2B match", "Two spreadsheets and an evening of VLOOKUP", "Matched, missing and mismatched credit, in rupees"],
+  ["Supplier hasn't filed", "You learn when the credit is already gone", "A reminder drafted for each supplier who is behind"],
+  ["Sending to your CA", "A zip of photos on WhatsApp", "Your CA reviews and approves a frozen draft"],
+  ["Income tax return", "Start again from bank statements", "Business income carried over from your GST books"],
+] as const;
 
 export default function Home() {
   return (
-    <div className="min-h-screen bg-[#fcfcfc]">
-      {/* Navigation */}
-      <nav className="fixed top-0 left-0 right-0 z-50 bg-[rgba(252,252,252,0.92)] backdrop-blur-[16px] border-b border-[#e2e8f0]">
-        <div className="max-w-[1120px] mx-auto px-6 h-[60px] flex items-center justify-between">
-          <div className="flex items-center gap-8">
-            <span className="flex items-center gap-2 font-[var(--font-heading)] text-[17px] font-semibold text-[#1a1a2e]">
-              <span className="inline-flex items-center justify-center w-7 h-7 rounded-[8px] bg-[#3b5bdb] text-white"><Icon name="bills" size={16} /></span>
-              Go2GST
-            </span>
-            <div className="hidden md:flex items-center gap-6">
-              <a href="#features" className="text-[13px] text-[#4a5568] hover:text-[#1a1a2e] transition-colors">Features</a>
-              <a href="#how" className="text-[13px] text-[#4a5568] hover:text-[#1a1a2e] transition-colors">How it works</a>
-              <a href="#pricing" className="text-[13px] text-[#4a5568] hover:text-[#1a1a2e] transition-colors">Pricing</a>
-            </div>
+    <div className={`min-h-screen bg-[#f4f5f3] font-[family-name:var(--font-geist)] text-[#121212]`}>
+      <header className="sticky top-4 z-50 px-4">
+        <nav aria-label="Main" className="mx-auto flex h-14 max-w-[880px] items-center justify-between gap-4 rounded-[14px] bg-[#121212] pl-6 pr-2 text-white">
+          <Link href="/" className={`${display} text-[26px] leading-none ${focus}`}>Go2GST</Link>
+          <ul className={`hidden items-center gap-6 font-[family-name:var(--font-geist-mono)] text-[13px] uppercase tracking-[0.04em] md:flex`}>
+            {NAV.map(([label, href]) => (
+              <li key={label}><Link href={href} className={`text-white/85 hover:text-white ${focus}`}>{label}</Link></li>
+            ))}
+          </ul>
+          <div className="flex items-center gap-1">
+            <Link href="/login" className={`px-3 py-2 font-[family-name:var(--font-geist-mono)] text-[13px] uppercase tracking-[0.04em] text-white/85 hover:text-white ${focus}`}>Sign in</Link>
+            <Link href="/login" className={`rounded-[9px] bg-white px-3.5 py-2 text-[13px] font-medium text-[#121212] hover:bg-[#e7e9e6] ${focus}`}>Start free</Link>
           </div>
-          <div className="flex items-center gap-3">
-            <Link href="/login" className="text-[13px] font-medium text-[#4a5568] hover:text-[#1a1a2e] transition-colors px-3 py-2">
-              Log in
-            </Link>
-            <Link href="/dashboard" className="h-[36px] px-4 bg-[#3b5bdb] text-white text-[13px] font-medium rounded-[10px] inline-flex items-center hover:bg-[#4c6ef5] transition-colors">
-              Get Started
-            </Link>
-          </div>
-        </div>
-      </nav>
+        </nav>
+      </header>
 
-      {/* Hero */}
-      <section className="pt-[140px] pb-[80px] px-6">
-        <div className="max-w-[640px] mx-auto text-center">
-          <div className="fade-in-up">
-            <span className="inline-flex items-center gap-2 h-[30px] px-3.5 rounded-full bg-[#eef2fb] border border-[#d6e4ff] text-[12px] font-medium text-[#3b5bdb]">
-              <Icon name="ai" size={15} />
-              AI-powered GST compliance
+      <main>
+        <section className="mx-auto max-w-[1180px] px-5 pb-20 pt-24 text-center md:pt-32">
+          <h1 className={`${display} text-[clamp(46px,8.4vw,116px)] leading-[0.98]`}>
+            Snap the bill{" "}
+            <span aria-hidden className="inline-block h-[0.82em] w-[0.62em] -rotate-6 rounded-[6px] border border-[#d9dcd8] bg-white p-[0.08em] align-[-0.06em] shadow-[0_8px_24px_rgba(18,18,18,0.08)]">
+              <span className="block h-[0.05em] w-3/4 rounded bg-[#121212]" />
+              <span className="mt-[0.07em] block h-[0.03em] w-full rounded bg-[#d9dcd8]" />
+              <span className="mt-[0.05em] block h-[0.03em] w-5/6 rounded bg-[#d9dcd8]" />
+              <span className="mt-[0.05em] block h-[0.03em] w-full rounded bg-[#d9dcd8]" />
+              <span className="mt-[0.12em] ml-auto block h-[0.05em] w-1/2 rounded bg-[#3b5bdb]" />
             </span>
-          </div>
-
-          <h1 className="fade-in-up delay-1 font-[var(--font-heading)] text-[42px] font-bold leading-[1.1] text-[#1a1a2e] mt-6">
-            Snap a bill,<br />get it filed.
+            , claim the credit{" "}
+            <span className={`${figures} inline-block rounded-full bg-[#1e7f4f] px-[0.3em] py-[0.08em] align-[0.12em] text-[0.32em] tracking-normal text-white`}>
+              +₹4,320
+            </span>
+            , and hand it to your CA.
           </h1>
-
-          <p className="fade-in-up delay-2 text-[16px] leading-[1.6] text-[#4a5568] mt-5 max-w-[460px] mx-auto">
-            AI extracts GSTIN, HSN codes, and tax splits from any invoice photo. Export GSTR-1 and 3B in one click.
+          <p className="mx-auto mt-8 max-w-[600px] text-[18px] leading-[1.55] text-[#5f635e]">
+            Go2GST reads your purchase bills, checks them against GSTR-2B, and prepares GSTR-1, GSTR-3B and income tax
+            drafts for you and your accountant to review.
           </p>
-
-          <div className="fade-in-up delay-3 flex items-center justify-center gap-3 mt-8">
-            <Link href="/scan" className="h-[48px] px-[22px] bg-[#3b5bdb] text-white text-[14px] font-medium rounded-[12px] inline-flex items-center hover:bg-[#4c6ef5] transition-all hover:shadow-[0_4px_16px_rgba(59,91,219,0.2)]">
-              Start Scanning — Free
-            </Link>
-            <a href="#how" className="h-[48px] px-[22px] text-[14px] font-medium text-[#4a5568] rounded-[12px] inline-flex items-center border border-[#e2e8f0] hover:border-[#94a3b8] hover:bg-[#eef2fb] transition-all">
-              See how it works
-            </a>
+          <div className="mt-9 flex flex-wrap justify-center gap-3">
+            <Link href="/login" className={`rounded-[10px] bg-[#3b5bdb] px-6 py-3.5 text-[15px] font-medium text-white hover:bg-[#2f4cc4] ${focus}`}>Scan my first bill free</Link>
+            <Link href="/tools" className={`rounded-[10px] border border-[#cfd2ce] bg-white px-6 py-3.5 text-[15px] font-medium hover:border-[#121212] ${focus}`}>Try the free GST tools</Link>
           </div>
+          <ul className={`${figures} mt-6 flex flex-wrap justify-center gap-2 text-[12px] text-[#5f635e]`}>
+            <li className="rounded-full border border-[#d9dcd8] px-3 py-1">25 bills a month free</li>
+            <li className="rounded-full border border-[#d9dcd8] px-3 py-1">Pro ₹299/month</li>
+            <li className="rounded-full border border-[#d9dcd8] px-3 py-1">14-day Pro trial</li>
+          </ul>
 
-          <p className="fade-in-up delay-4 text-[12px] text-[#94a3b8] mt-5">
-            No credit card · 1000 free scans/day · Works with any Indian invoice
-          </p>
-        </div>
-      </section>
-
-      {/* Product Preview */}
-      <section className="px-6 pb-[100px]">
-        <div className="fade-in-up delay-5 max-w-[900px] mx-auto rounded-[20px] bg-[#eef2fb] border border-[#d6e4ff] p-3 shadow-[0_8px_30px_rgba(26,26,46,0.08)]">
-          <div className="rounded-[16px] bg-[#fcfcfc] border border-[#e2e8f0] p-6 md:p-8">
-            {/* Mini dashboard preview */}
-            <div className="grid grid-cols-3 gap-3 mb-5">
-              {([
-                { label: "Expenses", value: "₹2,41,800", trend: "+12%", up: true, icon: "wallet" },
-                { label: "GST Paid", value: "₹43,524", trend: "Output", up: false, icon: "coins" },
-                { label: "ITC Claimable", value: "₹38,190", trend: "+15%", up: true, icon: "savings" },
-              ] as { label: string; value: string; trend: string; up: boolean; icon: IconName }[]).map((c) => (
-                <div key={c.label} className="bg-[#eef2fb] rounded-[12px] p-4">
-                  <p className="flex items-center gap-1.5 text-[11px] font-medium text-[#94a3b8] uppercase tracking-[0.04em]"><Icon name={c.icon} size={14} className="text-[#3b5bdb]" />{c.label}</p>
-                  <p className="font-[var(--font-heading)] text-[22px] md:text-[26px] font-semibold text-[#1a1a2e] mt-1.5">{c.value}</p>
-                  {c.up && <span className="text-[11px] font-medium text-[#22c55e] mt-1 inline-block">{c.trend}</span>}
-                  {!c.up && <span className="text-[11px] text-[#94a3b8] mt-1 inline-block">{c.trend}</span>}
-                </div>
-              ))}
-            </div>
-            {/* Mini bill list */}
-            <div className="space-y-1.5">
-              {[
-                { name: "Amazon India", amount: "₹4,999", itc: true },
-                { name: "Airtel Broadband", amount: "₹1,180", itc: true },
-                { name: "Swiggy Business", amount: "₹890", itc: false },
-              ].map((b) => (
-                <div key={b.name} className="flex items-center justify-between px-4 py-3 rounded-[10px] bg-[#fcfcfc] border border-[#e2e8f0]">
-                  <span className="text-[13px] font-medium text-[#1a1a2e]">{b.name}</span>
-                  <div className="flex items-center gap-2.5">
-                    <span className="text-[13px] font-medium text-[#1a1a2e] tabular-nums">{b.amount}</span>
-                    <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${b.itc ? "bg-[#22c55e]/10 text-[#22c55e]" : "bg-[#ef4444]/10 text-[#ef4444]"}`}>
-                      {b.itc ? "ITC ✓" : "Blocked"}
-                    </span>
+          <div className="mx-auto mt-20 grid max-w-[920px] items-center gap-6 text-left md:grid-cols-[1fr_auto_1.15fr]">
+            <figure className="rotate-[-2deg] rounded-[6px] border border-[#d9dcd8] bg-[#fbfbfa] p-6 shadow-[0_18px_40px_rgba(18,18,18,0.08)]">
+              <figcaption className="sr-only">A purchase bill as photographed</figcaption>
+              <p className={`${display} text-[26px]`}>Sharma Traders</p>
+              <p className="text-[12px] text-[#5f635e]">MG Road, Bengaluru · GSTIN 29ABCDE1234F1Z5</p>
+              <p className="mt-4 text-[12px] font-medium">TAX INVOICE ST-2291</p>
+              <div className={`${figures} mt-3 space-y-1.5 border-t border-dashed border-[#cfd2ce] pt-3 text-[12px]`}>
+                <p className="flex justify-between"><span>Steel racks × 4</span><span>24,000.00</span></p>
+                <p className="flex justify-between text-[#5f635e]"><span>CGST 9%</span><span>2,160.00</span></p>
+                <p className="flex justify-between text-[#5f635e]"><span>SGST 9%</span><span>2,160.00</span></p>
+                <p className="flex justify-between border-t border-dashed border-[#cfd2ce] pt-2 font-semibold"><span>Total</span><span>28,320.00</span></p>
+              </div>
+            </figure>
+            <svg aria-hidden viewBox="0 0 60 24" className="mx-auto h-6 w-14 rotate-90 text-[#9a9e99] md:rotate-0"><path d="M2 12h52m-8-8 8 8-8 8" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
+            <div className="rounded-[16px] bg-white p-6 shadow-[0_18px_40px_rgba(18,18,18,0.08)]">
+              <p className="text-[13px] text-[#5f635e]">Read by Go2GST</p>
+              <dl className="mt-3 divide-y divide-[#eceeeb] text-[14px]">
+                {READ_FIELDS.map(([label, value, badge]) => (
+                  <div key={label} className="flex items-center justify-between gap-3 py-2">
+                    <dt className="text-[#5f635e]">{label}</dt>
+                    <dd className={`${figures} flex items-center gap-2`}>
+                      {value}
+                      {badge && <span className="rounded-full bg-[#e6f3ec] px-2 py-0.5 font-[family-name:var(--font-geist)] text-[11px] text-[#1e7f4f]">{badge}</span>}
+                    </dd>
                   </div>
-                </div>
-              ))}
+                ))}
+              </dl>
+              <div className="mt-3 flex items-center justify-between rounded-[10px] bg-[#e6f3ec] px-4 py-3">
+                <span className="text-[14px] text-[#1e7f4f]">Input tax credit eligible</span>
+                <span className={`${figures} text-[17px] font-semibold text-[#1e7f4f]`}>₹4,320</span>
+              </div>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Features */}
-      <section id="features" className="px-6 py-[80px]">
-        <div className="max-w-[960px] mx-auto">
-          <div className="text-center mb-12">
-            <h2 className="font-[var(--font-heading)] text-[28px] font-semibold text-[#1a1a2e]">Built for Indian businesses</h2>
-            <p className="text-[15px] text-[#4a5568] mt-3 max-w-[420px] mx-auto">Every feature designed around GST compliance, from scanning to filing.</p>
+        <section id="features" className="mx-auto max-w-[1180px] scroll-mt-24 px-5 py-20">
+          <h2 className={`${display} max-w-[560px] text-[clamp(36px,4.6vw,56px)] leading-[1.02]`}>Built for the purchase side of GST</h2>
+          <p className="mt-4 max-w-[520px] text-[17px] text-[#5f635e]">Billing apps track what you sell. Go2GST tracks what you buy, because that is where credit gets lost.</p>
+          <div className="mt-12 grid gap-5 md:grid-cols-3">
+            <FeatureCard title="Scan any bill" body="Photos, PDFs or a Telegram forward. Supplier, GSTIN, HSN and tax are read and checked for you." href="/login">
+              <svg viewBox="0 0 240 150" className="h-full w-full" aria-hidden>
+                <rect x="78" y="14" width="84" height="122" rx="4" fill="#fff" stroke="#c9ccc8" />
+                {[34, 46, 58, 70, 82].map((y, i) => <line key={y} x1="90" x2={i % 2 ? 140 : 150} y1={y} y2={y} stroke="#dfe1de" strokeWidth="3" strokeLinecap="round" />)}
+                <line x1="110" x2="150" y1="112" y2="112" stroke="#121212" strokeWidth="3" strokeLinecap="round" />
+                <path d="M66 26V10h16M174 26V10h-16M66 124v16h16M174 124v16h-16" fill="none" stroke="#121212" strokeWidth="1.5" />
+                <line x1="62" x2="178" y1="92" y2="92" stroke="#3b5bdb" strokeWidth="1.5" strokeDasharray="3 3" />
+              </svg>
+            </FeatureCard>
+            <FeatureCard title="Match against GSTR-2B" body="Upload your 2B and see matched, missing and mismatched credit in rupees, supplier by supplier." href="/login">
+              <svg viewBox="0 0 240 150" className="h-full w-full" aria-hidden>
+                {[24, 56, 88, 120].map((y) => <path key={y} d={`M44 ${y} C 90 ${y}, 90 75, 118 75`} fill="none" stroke="#c9ccc8" />)}
+                {[36, 75, 114].map((y) => <path key={y} d={`M122 75 C 150 75, 150 ${y}, 172 ${y}`} fill="none" stroke="#c9ccc8" />)}
+                {[24, 56, 88, 120].map((y) => <rect key={y} x="14" y={y - 7} width="30" height="14" rx="3" fill="#fff" stroke="#c9ccc8" />)}
+                <rect x="100" y="66" width="40" height="18" rx="4" fill="#121212" />
+                <text x="120" y="79" textAnchor="middle" fontSize="10" fill="#fff" fontFamily="monospace">2B</text>
+                {[["Matched", 36], ["Missing", 75], ["Mismatch", 114]].map(([label, y]) => (
+                  <g key={label}><rect x="172" y={Number(y) - 8} width="56" height="16" rx="3" fill="#fff" stroke="#c9ccc8" /><text x="200" y={Number(y) + 3} textAnchor="middle" fontSize="8" fill="#5f635e">{label}</text></g>
+                ))}
+              </svg>
+            </FeatureCard>
+            <FeatureCard title="Hand it to your CA" body="Your accountant approves a frozen GSTR-1 and GSTR-3B draft. The same books carry into your ITR." href="/login">
+              <svg viewBox="0 0 240 150" className="h-full w-full" aria-hidden>
+                <rect x="58" y="10" width="124" height="34" rx="5" fill="#fff" stroke="#dfe1de" />
+                <rect x="52" y="26" width="136" height="34" rx="5" fill="#fff" stroke="#d3d6d2" />
+                <rect x="46" y="42" width="148" height="96" rx="6" fill="#fff" stroke="#c9ccc8" />
+                <text x="64" y="22" fontSize="7" fill="#9a9e99">ITR</text>
+                <text x="60" y="38" fontSize="7" fill="#9a9e99">GSTR-1</text>
+                <text x="56" y="56" fontSize="7" fill="#5f635e">GSTR-3B</text>
+                <path d="M70 110 C 100 70, 140 70, 160 100" fill="none" stroke="#9a9e99" />
+                <circle cx="70" cy="110" r="3" fill="#fff" stroke="#9a9e99" />
+                <rect x="140" y="98" width="46" height="16" rx="4" fill="#121212" />
+                <text x="163" y="109" textAnchor="middle" fontSize="8" fill="#fff">Approved</text>
+              </svg>
+            </FeatureCard>
           </div>
+        </section>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {([
-              { icon: "scan", title: "3s Extraction", desc: "AI reads GSTIN, HSN, tax splits, and line items from any photo." },
-              { icon: "audit", title: "Auto Validation", desc: "GSTIN checksum, IFSC, PAN format — all verified offline instantly." },
-              { icon: "reports", title: "GSTR Export", desc: "One-click JSON in GSTN format. Upload directly to the portal." },
-              { icon: "savings", title: "ITC Tracking", desc: "Auto-flags eligible Input Tax Credit. Never miss a claim." },
-              { icon: "chat", title: "Telegram Bot", desc: "Send a photo to @Go2GSTBot. Get data back in 5 seconds." },
-              { icon: "ca-report", title: "CA Portal", desc: "Manage all clients from one dashboard. Review and export." },
-            ] as { icon: IconName; title: string; desc: string }[]).map((f) => (
-              <div key={f.title} className="rounded-[14px] border border-[#e2e8f0] bg-[#fcfcfc] p-5 hover:border-[#d6e4ff] hover:bg-[#eef2fb] transition-all duration-200">
-                <span className="inline-flex items-center justify-center w-10 h-10 rounded-[10px] bg-[#eef2fb] text-[#3b5bdb]"><Icon name={f.icon} size={22} /></span>
-                <h3 className="font-[var(--font-heading)] text-[14px] font-semibold text-[#1a1a2e] mt-3">{f.title}</h3>
-                <p className="text-[13px] text-[#4a5568] leading-[1.5] mt-1.5">{f.desc}</p>
-              </div>
-            ))}
+        <section id="compare" className="mx-auto max-w-[1000px] scroll-mt-24 px-5 py-20">
+          <h2 className={`${display} text-center text-[clamp(36px,4.6vw,56px)] leading-[1.02]`}>Your month-end, before and after</h2>
+          <p className="mt-4 text-center text-[17px] text-[#5f635e]">The same bills, the same returns. Far fewer evenings.</p>
+          <table className="mt-12 w-full border-separate border-spacing-0 text-left text-[14px] md:text-[15px]">
+            <caption className="sr-only">Doing GST by hand compared with Go2GST</caption>
+            <thead>
+              <tr>
+                <th scope="col" className="hidden w-[22%] pb-4 md:table-cell"><span className="sr-only">Task</span></th>
+                <th scope="col" className="pb-4 pr-4 text-[14px] font-medium text-[#5f635e]">By hand</th>
+                <th scope="col" className="rounded-t-[14px] bg-[#121212] px-5 pb-4 pt-5 text-[14px] font-medium text-white">With Go2GST</th>
+              </tr>
+            </thead>
+            <tbody>
+              {COMPARISON.map(([row, before, after], i) => (
+                <tr key={row}>
+                  <th scope="row" className="hidden border-t border-[#d9dcd8] py-5 pr-4 align-top font-medium md:table-cell">{row}</th>
+                  <td className="border-t border-[#d9dcd8] py-5 pr-4 align-top text-[#5f635e]">
+                    <span aria-hidden className="mb-2 block font-medium text-[#121212] md:hidden">{row}</span>
+                    <span className="flex gap-2.5"><Mark ok={false} />{before}</span>
+                  </td>
+                  <td className={`border-t border-white/10 bg-[#121212] px-4 py-5 align-top text-white md:px-5 ${i === COMPARISON.length - 1 ? "rounded-b-[14px]" : ""}`}>
+                    <span aria-hidden className="mb-2 block font-medium md:hidden">&nbsp;</span>
+                    <span className="flex gap-2.5"><Mark ok />{after}</span>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </section>
+
+        <section id="pricing" className="mx-auto max-w-[880px] scroll-mt-24 px-5 py-20">
+          <h2 className={`${display} text-center text-[clamp(36px,4.6vw,56px)] leading-[1.02]`}>Start free. Upgrade when the bills pile up.</h2>
+          <div className="mt-12 grid gap-5 md:grid-cols-2">
+            <Plan name="Free" price="₹0" note="forever" items={["25 bill captures a month", "50 AI reads and chat answers a month", "Every feature, including GSTR-2B matching", "Share drafts with your CA"]} cta="Start free" />
+            <Plan name="Pro" price="₹299" note="a month + GST · 14-day trial" items={["Unlimited bill captures", "500 AI reads and chat answers a month", "Everything in Free", "GST invoice for every payment"]} cta="Start the 14-day trial" featured />
+          </div>
+          <p className="mt-6 text-center text-[13px] text-[#5f635e]">Go2GST prepares drafts for your review. It does not file returns for you.</p>
+        </section>
+      </main>
+
+      <footer className="relative mt-10 overflow-hidden bg-[#121212] text-white">
+        <div className="relative h-[460px] md:h-[560px]">
+          <AsciiHands />
+          <div className="relative mx-auto flex h-full max-w-[1180px] flex-col items-center justify-start px-5 pt-14 text-center">
+            <p className={`${display} text-[clamp(34px,5vw,64px)] leading-none`}>Keep the credit you have earned.</p>
+            <Link href="/login" className={`mt-6 rounded-[10px] bg-white px-6 py-3.5 text-[15px] font-medium text-[#121212] hover:bg-[#e7e9e6] ${focus}`}>Scan my first bill free</Link>
           </div>
         </div>
-      </section>
-
-      {/* How it works */}
-      <section id="how" className="px-6 py-[80px] bg-[#eef2fb]">
-        <div className="max-w-[640px] mx-auto text-center">
-          <h2 className="font-[var(--font-heading)] text-[28px] font-semibold text-[#1a1a2e]">How it works</h2>
-          <div className="mt-10 grid grid-cols-1 md:grid-cols-3 gap-6">
-            {([
-              { step: "1", title: "Snap or upload", desc: "Take a photo or drop a PDF of any Indian invoice.", icon: "scan" },
-              { step: "2", title: "AI extracts", desc: "GSTIN, HSN, amounts, tax splits — validated in 3 seconds.", icon: "ai" },
-              { step: "3", title: "Export & file", desc: "Download GSTR-1/3B JSON. Upload to GST portal directly.", icon: "reports" },
-            ] as { step: string; title: string; desc: string; icon: IconName }[]).map((s) => (
-              <div key={s.step} className="text-center">
-                <div className="w-12 h-12 rounded-[14px] bg-[#3b5bdb] text-white inline-flex items-center justify-center"><Icon name={s.icon} size={24} /></div>
-                <h3 className="font-[var(--font-heading)] text-[14px] font-semibold text-[#1a1a2e] mt-4">{s.title}</h3>
-                <p className="text-[13px] text-[#4a5568] mt-2 leading-[1.5]">{s.desc}</p>
-              </div>
-            ))}
+        <div className="relative border-t border-white/10">
+          <div className="mx-auto flex max-w-[1180px] flex-wrap items-center justify-between gap-4 px-5 py-6 text-[13px] text-white/60">
+            <span className={`${display} text-[20px] text-white`}>Go2GST</span>
+            <nav aria-label="Footer" className="flex flex-wrap gap-5">
+              <Link href="/tools" className={`hover:text-white ${focus}`}>Free tools</Link>
+              <Link href="/legal/privacy" className={`hover:text-white ${focus}`}>Privacy</Link>
+              <Link href="/legal/terms" className={`hover:text-white ${focus}`}>Terms</Link>
+              <Link href="/legal/refunds" className={`hover:text-white ${focus}`}>Refunds</Link>
+            </nav>
+            <span>© {new Date().getFullYear()} Go2GST</span>
           </div>
-        </div>
-      </section>
-
-      {/* CTA */}
-      <section className="px-6 py-[80px]">
-        <div className="max-w-[560px] mx-auto text-center">
-          <h2 className="font-[var(--font-heading)] text-[28px] font-semibold text-[#1a1a2e]">Stop typing bills into Tally.</h2>
-          <p className="text-[15px] text-[#4a5568] mt-3">Join thousands of Indian businesses automating GST compliance.</p>
-          <Link href="/scan" className="inline-flex items-center h-[48px] px-[22px] bg-[#3b5bdb] text-white text-[14px] font-medium rounded-[12px] mt-7 hover:bg-[#4c6ef5] transition-all hover:shadow-[0_4px_16px_rgba(59,91,219,0.2)]">
-            Start Free →
-          </Link>
-        </div>
-      </section>
-
-      {/* Footer */}
-      <footer className="px-6 py-8 border-t border-[#e2e8f0]">
-        <div className="max-w-[960px] mx-auto flex items-center justify-between">
-          <span className="font-[var(--font-heading)] text-[13px] font-medium text-[#94a3b8]">Go2GST</span>
-          <span className="text-[12px] text-[#94a3b8]">© 2024 Go2GST. All rights reserved.</span>
         </div>
       </footer>
+    </div>
+  );
+}
+
+function FeatureCard({ title, body, href, children }: { title: string; body: string; href: string; children: React.ReactNode }) {
+  return (
+    <Link href={href} className={`group flex min-h-[460px] flex-col rounded-[22px] bg-white p-8 ${focus}`}>
+      <h3 className="flex items-center gap-1.5 text-[22px] font-medium">
+        {title}
+        <svg aria-hidden viewBox="0 0 16 16" className="h-4 w-4 transition-transform group-hover:translate-x-0.5"><path d="m6 3 5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.5" /></svg>
+      </h3>
+      <p className="mt-3 text-[17px] leading-[1.5] text-[#6b6f6a]">{body}</p>
+      <div className="mt-auto h-[170px] pt-8">{children}</div>
+    </Link>
+  );
+}
+
+function Mark({ ok }: { ok: boolean }) {
+  return ok ? (
+    <svg aria-label="Yes" role="img" viewBox="0 0 16 16" className="mt-1 h-4 w-4 shrink-0 text-[#5fd49a]"><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>
+  ) : (
+    <svg aria-label="No" role="img" viewBox="0 0 16 16" className="mt-1 h-4 w-4 shrink-0 text-[#b4b8b3]"><path d="m4 4 8 8m0-8-8 8" fill="none" stroke="currentColor" strokeWidth="1.6" /></svg>
+  );
+}
+
+function Plan({ name, price, note, items, cta, featured = false }: { name: string; price: string; note: string; items: string[]; cta: string; featured?: boolean }) {
+  return (
+    <div className={`flex flex-col rounded-[22px] p-8 ${featured ? "bg-[#121212] text-white" : "bg-white"}`}>
+      <h3 className={`text-[18px] font-medium ${featured ? "text-white" : "text-[#121212]"}`}>{name}</h3>
+      <p className="mt-4 flex items-baseline gap-2">
+        <span className={`${display} text-[56px] leading-none`}>{price}</span>
+        <span className={`text-[14px] ${featured ? "text-white/60" : "text-[#6b6f6a]"}`}>{note}</span>
+      </p>
+      <ul className="mt-6 space-y-2.5 text-[15px]">
+        {items.map((item) => <li key={item} className="flex gap-2.5"><Mark ok />{item}</li>)}
+      </ul>
+      <Link href="/login" className={`mt-8 rounded-[10px] px-5 py-3 text-center text-[15px] font-medium ${featured ? "bg-white text-[#121212] hover:bg-[#e7e9e6]" : "bg-[#3b5bdb] text-white hover:bg-[#2f4cc4]"} ${focus}`}>{cta}</Link>
     </div>
   );
 }

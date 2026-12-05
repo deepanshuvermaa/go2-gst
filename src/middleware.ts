@@ -1,13 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const PUBLIC_PATHS = ["/", "/login", "/api/auth/session", "/api/telegram", "/manifest.json", "/sw.js"];
+const PUBLIC_PATHS = ["/", "/login", "/tools", "/legal/privacy", "/legal/terms", "/legal/refunds", "/api/auth/session", "/api/auth/logout", "/api/health", "/api/ready", "/api/telegram", "/api/itr/reminders", "/api/billing/webhook", "/manifest.json", "/sw.js"];
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  if (pathname.startsWith("/api/") && !["GET", "HEAD", "OPTIONS"].includes(req.method)) {
+    const site = req.headers.get("sec-fetch-site");
+    if (site === "cross-site" || site === "same-site") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+  }
 
   // Local testing only: DISABLE_AUTH bypasses auth. Hard-gated to non-production
   // so it can NEVER disable auth on a production deploy, even if the flag leaks.
-  if (process.env.DISABLE_AUTH === "true" && process.env.NODE_ENV !== "production") {
+  if (process.env.DISABLE_AUTH === "true" && process.env.NODE_ENV === "development") {
     return NextResponse.next();
   }
 
@@ -15,8 +21,7 @@ export function middleware(req: NextRequest) {
   if (
     PUBLIC_PATHS.some((p) => pathname === p) ||
     pathname.startsWith("/_next") ||
-    pathname.startsWith("/api/auth") ||
-    pathname.match(/\.(ico|png|jpg|svg|woff2?)$/)
+    (!pathname.startsWith("/api/") && pathname.match(/\.(ico|png|jpg|svg|woff2?)$/))
   ) {
     return NextResponse.next();
   }
@@ -26,10 +31,14 @@ export function middleware(req: NextRequest) {
     if (pathname.startsWith("/api/")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    return NextResponse.redirect(new URL("/login", req.url));
+    const login = new URL("/login", req.url);
+    if (pathname === "/ca") login.searchParams.set("flow", "accountant");
+    return NextResponse.redirect(login);
   }
 
-  return NextResponse.next();
+  const response = NextResponse.next();
+  response.headers.set("Cache-Control", "private, no-store");
+  return response;
 }
 
 export const config = {

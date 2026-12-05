@@ -9,7 +9,7 @@ export * from "./rates";
 export { computeITR } from "./engine";
 export { computeAdvanceTax } from "./advance-tax";
 export type { AdvanceTaxSchedule, AdvanceTaxInstallment } from "./advance-tax";
-export { reconcileFromGST, financialYearRange, fyForAY } from "./reconcile";
+// reconcile.ts touches the database; import it directly so this barrel stays client-safe.
 export type { ReconciledIncome, HeadSource } from "./reconcile";
 export { computePresumptive } from "./presumptive";
 export type { PresumptiveInput, PresumptiveResult, PresumptiveScheme } from "./presumptive";

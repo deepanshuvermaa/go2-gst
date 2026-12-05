@@ -6,61 +6,23 @@
  * Stage 4: Decide (ITC eligibility, supply type, confidence)
  */
 
-const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
-const MODEL = "meta-llama/llama-4-scout-17b-16e-instruct";
+import { AIUnavailableError, completeForAccount, VISION_MODEL } from "./ai-provider";
 
-function getGroqKeys(): string[] {
-  const keys = (process.env.GROQ_API_KEYS || process.env.GROQ_API_KEY || "").split(",").map(k => k.trim()).filter(Boolean);
-  return keys;
-}
-
-let keyIndex = 0;
-
-function getNextKey(): string {
-  const keys = getGroqKeys();
-  if (keys.length === 0) throw new Error("No GROQ API keys configured");
-  const key = keys[keyIndex % keys.length];
-  keyIndex++;
-  return key;
-}
-
-async function callGroq(systemPrompt: string, userContent: string | object[], temperature = 0.1) {
-  const messages: any[] = [{ role: "system", content: systemPrompt }];
-  if (typeof userContent === "string") {
-    messages.push({ role: "user", content: userContent });
-  } else {
-    messages.push({ role: "user", content: userContent });
+async function callGroq(userId: string, systemPrompt: string, content: string | object[]) {
+  const result = await completeForAccount(userId, {
+    model: VISION_MODEL,
+    messages: [{ role: "system", content: systemPrompt }, { role: "user", content }],
+    temperature: 0.1,
+    maxTokens: 4500,
+    json: true,
+  });
+  try {
+    const data: unknown = JSON.parse(result);
+    if (data && typeof data === "object" && !Array.isArray(data)) return data as Record<string, unknown>;
+  } catch {
+    // Fall through to local processing when the provider response is invalid.
   }
-
-  const keys = getGroqKeys();
-  let lastError: Error | null = null;
-
-  // Try each key on rate limit (429)
-  for (let attempt = 0; attempt < keys.length; attempt++) {
-    const key = getNextKey();
-    const res = await fetch(GROQ_URL, {
-      method: "POST",
-      headers: {
-        Authorization: `Bearer ${key}`,
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ model: MODEL, messages, temperature, response_format: { type: "json_object" } }),
-    });
-
-    if (res.ok) {
-      const data = await res.json();
-      return JSON.parse(data.choices[0].message.content);
-    }
-
-    if (res.status === 429) {
-      lastError = new Error(`Rate limited on key ${attempt + 1}, rotating...`);
-      continue; // try next key
-    }
-
-    throw new Error(`Groq API error: ${res.status}`);
-  }
-
-  throw lastError || new Error("All Groq API keys rate limited");
+  throw new AIUnavailableError("AI provider returned an invalid document result");
 }
 
 // ─── Stage 1: Classify ──────────────────────────────────────────────────────
@@ -69,12 +31,17 @@ const CLASSIFY_PROMPT = `You classify Indian business documents. Given the docum
 {"document_type": "tax_invoice"|"bill_of_supply"|"credit_note"|"debit_note"|"receipt"|"upi_screenshot"|"bank_statement"|"salary_slip"|"proforma"|"delivery_challan"|"unknown", "language": "en"|"hi"|"ta"|"te"|"mr"|"gu"|"kn"|"bn"|"other", "confidence": 0.0-1.0}
 Only output JSON.`;
 
-export async function classifyDocument(content: string | object[]): Promise<{
+async function classifyDocument(userId: string, content: string | object[]): Promise<{
   document_type: string;
   language: string;
   confidence: number;
 }> {
-  return callGroq(CLASSIFY_PROMPT, content);
+  const { document_type, language, confidence } = await callGroq(userId, CLASSIFY_PROMPT, content);
+  if (typeof document_type !== "string" || typeof language !== "string" ||
+    typeof confidence !== "number" || confidence < 0 || confidence > 1) {
+    throw new AIUnavailableError("AI provider returned an invalid classification");
+  }
+  return { document_type, language, confidence };
 }
 
 // ─── Stage 2: Extract ───────────────────────────────────────────────────────
@@ -106,8 +73,12 @@ OUTPUT JSON:
   "suggested_category":null
 }`;
 
-export async function extractFields(content: string | object[]): Promise<any> {
-  return callGroq(EXTRACT_PROMPT, content);
+async function extractFields(userId: string, content: string | object[]): Promise<any> {
+  const fields = await callGroq(userId, EXTRACT_PROMPT, content);
+  if (fields.line_items != null && !Array.isArray(fields.line_items)) {
+    throw new AIUnavailableError("AI provider returned invalid line items");
+  }
+  return fields;
 }
 
 // ─── Stage 3: Validate ──────────────────────────────────────────────────────
@@ -184,7 +155,7 @@ export interface PipelineDecision {
   itc_eligible: boolean;
   itc_type: string | null;
   itc_blocked_reason: string | null;
-  supply_type: string;
+  supply_type: "INTER_STATE" | "INTRA_STATE";
   confidence: number;
   amounts_match: boolean;
 }
@@ -253,12 +224,12 @@ export interface PipelineResult {
   decision: PipelineDecision;
 }
 
-export async function runExtractionPipeline(content: string | object[]): Promise<PipelineResult> {
+export async function runExtractionPipeline(userId: string, content: string | object[]): Promise<PipelineResult> {
   // Stage 1
-  const classification = await classifyDocument(content);
+  const classification = await classifyDocument(userId, content);
 
   // Stage 2
-  const extraction = await extractFields(content);
+  const extraction = await extractFields(userId, content);
 
   // Stage 3
   const validation = validateExtraction(extraction, classification.document_type);

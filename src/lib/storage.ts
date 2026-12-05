@@ -1,27 +1,61 @@
-import { initializeApp, getApps, cert } from "firebase-admin/app";
+import { randomUUID } from "node:crypto";
 import { getStorage } from "firebase-admin/storage";
+import { getAdminApp } from "./firebase-admin";
 
-function getFirebaseStorage() {
-  if (getApps().length === 0) {
-    initializeApp({
-      credential: cert({
-        projectId: process.env.FIREBASE_PROJECT_ID!,
-        clientEmail: process.env.FIREBASE_CLIENT_EMAIL!,
-        privateKey: process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, "\n"),
-      }),
-      storageBucket: `${process.env.FIREBASE_PROJECT_ID}.firebasestorage.app`,
-    });
-  }
-  return getStorage().bucket();
+export function documentPrefix(userId: string, organizationId: string | null) {
+  return `private/${organizationId ? `orgs/${organizationId}` : "personal"}/users/${userId}/`;
 }
 
-export async function uploadFile(buffer: Buffer, fileName: string, contentType: string): Promise<string> {
-  const bucket = getFirebaseStorage();
-  const path = `uploads/${Date.now()}_${fileName}`;
-  const file = bucket.file(path);
+let lastBucketCheck: { name: string; until: number } | undefined;
 
-  await file.save(buffer, { metadata: { contentType }, public: true });
-  await file.makePublic();
+export async function privateDocumentBucket() {
+  const name = process.env.FIREBASE_STORAGE_BUCKET;
+  if (!name) throw new Error("Document storage is not configured");
+  const bucket = getStorage(getAdminApp()).bucket(name);
+  if (lastBucketCheck?.name === name && lastBucketCheck.until > Date.now()) return bucket;
 
-  return `https://storage.googleapis.com/${bucket.name}/${path}`;
+  const [metadata] = await bucket.getMetadata();
+  if (metadata.iamConfiguration?.publicAccessPrevention !== "enforced" ||
+      metadata.iamConfiguration.uniformBucketLevelAccess?.enabled !== true) {
+    throw new Error("Document bucket requires public access prevention and uniform bucket-level access");
+  }
+  lastBucketCheck = { name, until: Date.now() + 300_000 };
+  return bucket;
+}
+
+export function isDocumentPath(path: string, userId: string, organizationId: string | null) {
+  const prefix = documentPrefix(userId, organizationId);
+  return path.startsWith(prefix) && /^[a-f\d]{8}(?:-[a-f\d]{4}){3}-[a-f\d]{12}$/.test(path.slice(prefix.length));
+}
+
+export async function uploadDocument(buffer: Buffer, contentType: string, userId: string, organizationId: string | null) {
+  const path = `${documentPrefix(userId, organizationId)}${randomUUID()}`;
+  const bucket = await privateDocumentBucket();
+  await bucket.file(path).save(buffer, {
+    resumable: false,
+    preconditionOpts: { ifGenerationMatch: 0 },
+    metadata: {
+      contentType,
+      cacheControl: "private, no-store",
+      contentDisposition: "attachment",
+    },
+  });
+  return path;
+}
+
+export async function deleteDocument(path: string) {
+  const bucket = await privateDocumentBucket();
+  await bucket.file(path).delete({ ignoreNotFound: true });
+}
+
+export async function signDocument(path: string, userId: string, organizationId: string | null) {
+  if (!isDocumentPath(path, userId, organizationId)) return null;
+  const bucket = await privateDocumentBucket();
+  const [url] = await bucket.file(path).getSignedUrl({
+    version: "v4",
+    action: "read",
+    expires: Date.now() + 60_000,
+    responseDisposition: "attachment",
+  });
+  return url;
 }

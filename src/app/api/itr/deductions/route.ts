@@ -1,12 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { checklistForRegime } from "@/lib/itr";
 
 /** GET /api/itr/deductions?ay=2026-27&regime=old — checklist + saved proofs. */
 export async function GET(req: NextRequest) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireUser();
+  if (auth.response) return auth.response;
+  const { user } = auth;
 
   const ay = req.nextUrl.searchParams.get("ay");
   const regime = (req.nextUrl.searchParams.get("regime") as "old" | "new") || "old";
@@ -26,8 +27,9 @@ export async function GET(req: NextRequest) {
 
 /** POST /api/itr/deductions — add a deduction proof to a saved computation. */
 export async function POST(req: NextRequest) {
-  const user = await getCurrentUser();
-  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const auth = await requireUser();
+  if (auth.response) return auth.response;
+  const { user } = auth;
 
   const body = await req.json().catch(() => ({}));
   const { assessmentYear, section, amount, description, documentUrl } = body;
