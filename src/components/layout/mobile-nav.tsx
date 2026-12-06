@@ -28,7 +28,7 @@ export function MobileNav({ me }: { me: Me }) {
           <div
             role="dialog"
             aria-label="All sections"
-            className="absolute inset-x-0 bottom-[68px] max-h-[70vh] space-y-4 overflow-y-auto rounded-t-[20px] bg-white p-4"
+            className="absolute inset-x-0 bottom-[calc(68px+env(safe-area-inset-bottom))] max-h-[70vh] space-y-4 overflow-y-auto rounded-t-[20px] bg-white p-4"
             onClick={(e) => e.stopPropagation()}
           >
             {visibleGroups(me).map((group) => (
@@ -49,8 +49,8 @@ export function MobileNav({ me }: { me: Me }) {
         </div>
       )}
 
-      <nav className="fixed inset-x-0 bottom-0 z-50 h-[68px] border-t border-[#e4e6e3] bg-white/95 backdrop-blur md:hidden" aria-label="Mobile">
-        <div className="flex h-full items-center justify-around px-2">
+      <nav className="fixed inset-x-0 bottom-0 z-50 border-t pb-[env(safe-area-inset-bottom)] border-[#e4e6e3] bg-white/95 backdrop-blur md:hidden" aria-label="Mobile">
+        <div className="flex h-[68px] items-center justify-around px-2">
           {tabs.map(({ href, label, icon }) => (
             <Link key={href} href={href} className={`flex min-h-[44px] min-w-[52px] flex-col items-center justify-center gap-0.5 ${pathname === href ? "text-[#3b5bdb]" : "text-[#7c817b]"}`}>
               <Icon name={icon} size={20} />

@@ -363,6 +363,13 @@ test("landing experiment events accept only known headlines and events", async (
   assert.equal(await db.experimentEvent.count({ where: { variant: "leaks", event: "view" } }) >= 1, true);
 });
 
+test("admins use accountant access as business owners", async () => {
+  const admin = await actor({ label: `Admin-${prefix}`, role: "ADMIN" });
+  assert.equal((await json("GET", "ca", admin)).role, "CLIENT");
+  // Reaching month validation (400) instead of 403 proves the admin passed the role check.
+  await json("GET", "return-reviews", admin, undefined, 400);
+});
+
 test("feedback is recorded for the signed-in account only", async () => {
   await json("POST", "feedback", primary, { userId: other.id, message: "Scan page is slow", page: "/scan" }, 201);
   const saved = await db.feedback.findFirst({ where: { message: "Scan page is slow" }, orderBy: { createdAt: "desc" } });

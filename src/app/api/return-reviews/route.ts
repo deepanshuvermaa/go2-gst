@@ -5,6 +5,9 @@ import { parseReportingMonth } from "@/lib/reporting-period";
 import { decideReturnReview, listReturnReviews, readReturnReview, ReturnReviewError, submitReturnReview } from "@/lib/return-reviews";
 import { readLimitedBody, UploadError, uploadErrorResponse } from "@/lib/uploads";
 
+// Admins run their own business on Go2GST too, so they work with accountants as owners.
+const isOwner = (role: string) => role === "CLIENT" || role === "ADMIN";
+
 const privateHeaders = { "Cache-Control": "private, no-store" };
 const validId = (value: unknown): value is string => typeof value === "string" && /^[a-z0-9_-]{1,80}$/i.test(value);
 
@@ -16,7 +19,7 @@ export async function GET(req: NextRequest) {
   const auth = await requireUser();
   if (auth.response) return auth.response;
   const { user } = auth;
-  const scope = user.role === "CLIENT" ? { userId: user.id }
+  const scope = isOwner(user.role) ? { userId: user.id }
     : user.role === "CA" && user.organizationId ? { accountantOrganizationId: user.organizationId } : null;
   if (!scope) return fail("Review access is unavailable", 403);
 
@@ -54,7 +57,7 @@ export async function POST(req: NextRequest) {
     const data = JSON.parse((await readLimitedBody(req, 4096)).toString("utf8"));
     const limited = await enforceLimit("return-review-write", user.id, 30);
     if (limited) return limited;
-    if (user.role === "CLIENT" && data?.action === "submit") {
+    if (isOwner(user.role) && data?.action === "submit") {
       const month = parseReportingMonth(data.period);
       if (!month || !validId(data.organizationId)) return fail("Select a month and an accountant", 400);
       const review = await submitReturnReview(user.id, data.organizationId, month);

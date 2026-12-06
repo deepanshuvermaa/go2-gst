@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const PUBLIC_PATHS = ["/", "/login", "/tools", "/legal/privacy", "/legal/terms", "/legal/refunds", "/api/auth/session", "/api/auth/logout", "/api/experiment", "/api/health", "/api/ready", "/api/telegram", "/api/itr/reminders", "/api/billing/webhook", "/manifest.json", "/sw.js"];
+const PUBLIC_PATHS = ["/", "/login", "/tools", "/legal/privacy", "/legal/terms", "/legal/refunds", "/api/auth/session", "/api/auth/logout", "/api/experiment", "/api/health", "/api/ready", "/api/telegram", "/api/itr/reminders", "/api/billing/webhook", "/manifest.json", "/sw.js", "/offline.html"];
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;

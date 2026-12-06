@@ -31,13 +31,14 @@ export const metadata: Metadata = {
   description: "Snap a bill, get it filed. AI-powered GST extraction, validation, and GSTR export for Indian businesses.",
   manifest: "/manifest.json",
   appleWebApp: { capable: true, statusBarStyle: "default", title: "Go2GST" },
+  icons: { icon: "/favicon.ico", apple: "/icons/apple-touch-icon.png" },
 };
 
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  maximumScale: 1,
-  themeColor: "#ffffff",
+  viewportFit: "cover",
+  themeColor: "#f4f5f3",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

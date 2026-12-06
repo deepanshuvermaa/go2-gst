@@ -5,6 +5,9 @@ import { acceptClientInvitation, getBulkReconciliation, getCAClients, getClientI
 import { enforceLimit } from "@/lib/rate-limit";
 import { readLimitedBody, UploadError, uploadErrorResponse } from "@/lib/uploads";
 
+// Admins run their own business on Go2GST too, so they work with accountants as owners.
+const isOwner = (role: string) => role === "CLIENT" || role === "ADMIN";
+
 export const dynamic = "force-dynamic";
 const privateHeaders = { "Cache-Control": "private, no-store" };
 
@@ -12,8 +15,8 @@ export async function GET(req: NextRequest) {
   const auth = await requireUser();
   if (auth.response) return auth.response;
   const { user } = auth;
-  if (user.role === "CLIENT") {
-    return NextResponse.json({ role: user.role, invitations: await getClientInvitations(user.phone, user.id) }, { headers: privateHeaders });
+  if (isOwner(user.role)) {
+    return NextResponse.json({ role: "CLIENT", invitations: await getClientInvitations(user.phone, user.id) }, { headers: privateHeaders });
   }
   if (user.role === "CA") {
     const period = req.nextUrl.searchParams.get("period");
@@ -39,7 +42,7 @@ export async function POST(req: NextRequest) {
   }
   if (!data || typeof data !== "object") return NextResponse.json({ error: "Invalid request" }, { status: 400 });
 
-  if (user.role === "CLIENT") {
+  if (isOwner(user.role)) {
     if (typeof data.organizationId !== "string" || !["accept", "revoke"].includes(data.action)) {
       return NextResponse.json({ error: "Invalid invitation action" }, { status: 400 });
     }

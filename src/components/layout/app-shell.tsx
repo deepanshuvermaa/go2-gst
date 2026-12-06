@@ -13,7 +13,7 @@ export function AppShell({ me, children, overlay }: { me: Me; children: React.Re
           {(me.name || "U")[0].toUpperCase()}
         </Link>
       </header>
-      <main className="pb-[96px] md:ml-[248px] md:pb-10">
+      <main className="pb-[calc(96px+env(safe-area-inset-bottom))] md:ml-[248px] md:pb-10">
         <div className="mx-auto max-w-[1080px] px-5 py-6 md:px-10 md:py-10">{children}</div>
       </main>
       <MobileNav me={me} />

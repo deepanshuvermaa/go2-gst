@@ -76,7 +76,7 @@ export function TaxAssistant({ name }: { name: string | null }) {
         <section
           role="dialog"
           aria-label="Tax assistant"
-          className="fixed inset-x-3 bottom-[84px] z-[70] flex max-h-[min(640px,calc(100vh-110px))] flex-col overflow-hidden rounded-[20px] border border-[#e4e6e3] bg-white shadow-[0_24px_60px_rgba(18,18,18,0.18)] md:inset-x-auto md:bottom-24 md:right-6 md:w-[400px]"
+          className="fixed inset-x-3 bottom-[calc(84px+env(safe-area-inset-bottom))] z-[70] flex max-h-[min(640px,calc(100dvh-110px))] flex-col overflow-hidden rounded-[20px] border border-[#e4e6e3] bg-white shadow-[0_24px_60px_rgba(18,18,18,0.18)] md:inset-x-auto md:bottom-24 md:right-6 md:w-[400px]"
         >
           <header className="flex items-center gap-3 bg-[#121212] px-4 py-3 text-white">
             <BotMark size={34} />
@@ -144,7 +144,7 @@ export function TaxAssistant({ name }: { name: string | null }) {
         onClick={() => setOpen(!open)}
         aria-label={open ? "Close tax assistant" : "Open tax assistant"}
         aria-expanded={open}
-        className="fixed bottom-[84px] right-4 z-[70] rounded-full transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#3b5bdb] md:bottom-6 md:right-6"
+        className="fixed bottom-[calc(84px+env(safe-area-inset-bottom))] right-4 z-[70] rounded-full transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#3b5bdb] md:bottom-6 md:right-6"
       >
         <BotMark size={58} />
       </button>
