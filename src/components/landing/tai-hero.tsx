@@ -43,9 +43,9 @@ export function TaiHero() {
 
   return (
     <section ref={section} aria-label="Go2GST" className="relative -mt-14 h-[230vh]" style={{ background: MUSTARD }}>
-      <div className="sticky top-0 h-[100svh] overflow-hidden">
+      <div className="sticky top-0 flex h-[100svh] flex-col overflow-hidden lg:block">
         {/* Headline column. On large screens it takes the left half; on phones it sits above the art. */}
-        <div className="pointer-events-none relative z-20 mx-auto flex h-full max-w-[1180px] flex-col px-5 pt-[84px] lg:justify-center lg:pt-14">
+        <div className="pointer-events-none relative z-20 mx-auto flex w-full max-w-[1180px] flex-col px-5 pt-[80px] lg:h-full lg:justify-center lg:pt-14">
           <div className="pointer-events-auto lg:w-1/2 lg:pr-8" aria-live="polite">
             <h1 className={`text-[#121212] transition-opacity duration-150 ${fading ? "opacity-0" : "opacity-100"}`}>
               <span className="block text-[clamp(27px,3.6vw,54px)] font-semibold leading-[1.04] tracking-[-0.03em]">{variant.lead}</span>
@@ -67,8 +67,9 @@ export function TaiHero() {
         </div>
 
         {/* The art is anchored so her face sits at the centre of the right half (large
-            screens) or of the screen (phones), whatever the window size. */}
-        <div className="absolute bottom-[-4%] left-1/2 h-[min(44svh,88vw)] lg:left-[calc(50%+min(295px,25vw))] lg:h-[min(80svh,calc(100svh-110px))]"
+            screens) or of the screen (phones). On phones it fills the space under the buttons. */}
+        <div className="relative min-h-0 flex-1 lg:static">
+        <div className="absolute bottom-[-4%] left-1/2 h-[min(104%,118vw)] lg:left-[calc(50%+min(295px,25vw))] lg:h-[min(80svh,calc(100svh-110px))]"
           style={{ transform: `translateX(-${FACE_X}%)` }}>
           <TaiArt glasses={stage(progress, 0.12, 0.45)} rain={rain} scroll={progress} priority sizes="(min-width: 1024px) 80vh, 160vw">
             <div className="absolute bottom-[22%] w-[260px] rounded-[14px] border-2 border-[#121212] bg-[#121212] p-3 text-white shadow-[3px_3px_0_#fff6df] lg:bottom-[24%]"
@@ -85,6 +86,7 @@ export function TaiHero() {
               </svg>
             </button>
           </TaiArt>
+        </div>
         </div>
       </div>
     </section>
