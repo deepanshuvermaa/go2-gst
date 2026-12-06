@@ -209,7 +209,7 @@ export function buildWorksheetHtml(input: ITRInput, result: ITRComputationResult
   ${assumptionItems ? `<h2 style="font-size:16px;margin-top:24px;">Assumptions & notes</h2><ul style="color:#555;font-size:14px;padding-left:20px;">${assumptionItems}</ul>` : ""}
 
   <p style="margin-top:24px;padding:12px;background:#fff3cd;border-radius:8px;font-size:13px;color:#664d03;">
-    ⚠️ This is an automated computation, not professional tax advice. Reconcile every figure against Form 26AS / AIS / TIS
+    This is an automated computation, not professional tax advice. Reconcile every figure against Form 26AS / AIS / TIS
     and your source documents. You remain responsible for the return you file. Verify the portal's final figures match this
     sheet to the rupee before submitting.
   </p>

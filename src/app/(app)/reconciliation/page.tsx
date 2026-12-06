@@ -141,7 +141,7 @@ export default function ReconciliationPage() {
       )}
       {report && (
         <>
-          <section className="grid gap-4 rounded-xl bg-[#eef2fb] p-5 sm:grid-cols-[1fr_2fr]">
+          <section className="grid gap-4 rounded-xl bg-[#eef1fb] p-5 sm:grid-cols-[1fr_2fr]">
             <div>
               <h2 className="text-sm font-medium">Estimated ITC exposure</h2>
               <p className="mt-1 text-3xl font-semibold tabular-nums">{report.excluded.length ? "Review required" : money.format(report.estimatedExposure / 100)}</p>

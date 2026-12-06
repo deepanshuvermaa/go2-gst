@@ -64,7 +64,7 @@ export default function ReportsPage() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-[22px] font-semibold text-[#1a1a2e]">GST Returns</h1>
+      <h1 className="text-[22px] font-semibold text-[#121212]">GST Returns</h1>
 
       <p className="text-sm text-slate-600">Review these drafts against your records and the GST portal before filing.</p>
       <Link className="inline-block text-sm underline" href="/ca">Send a monthly draft to your accountant</Link>
@@ -72,10 +72,10 @@ export default function ReportsPage() {
 
       {/* Period Selector */}
       <div className="flex items-center gap-2">
-        <select value={month} onChange={(e) => setMonth(Number(e.target.value))} className="h-[36px] px-3 border border-[#e2e8f0] rounded-[8px] text-[13px] bg-[#fcfcfc]">
+        <select value={month} onChange={(e) => setMonth(Number(e.target.value))} className="h-[36px] px-3 border border-[#e4e6e3] rounded-[8px] text-[13px] bg-[#ffffff]">
           {months.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
         </select>
-        <select value={year} onChange={(e) => setYear(Number(e.target.value))} className="h-[36px] px-3 border border-[#e2e8f0] rounded-[8px] text-[13px] bg-[#fcfcfc]">
+        <select value={year} onChange={(e) => setYear(Number(e.target.value))} className="h-[36px] px-3 border border-[#e4e6e3] rounded-[8px] text-[13px] bg-[#ffffff]">
           {[2024, 2025, 2026].map(y => <option key={y} value={y}>{y}</option>)}
         </select>
         <Button onClick={generate} disabled={loading}>{loading ? "Loading..." : "Generate Summary"}</Button>
@@ -83,44 +83,44 @@ export default function ReportsPage() {
 
       {/* GSTR-3B Readable Summary */}
       {summary && report && (
-        <div className="bg-[#fcfcfc] border border-[#e2e8f0] rounded-[12px] p-4 space-y-4">
-          <h2 className="text-[15px] font-semibold text-[#1a1a2e]">GSTR-3B Summary — {months[report.month - 1]} {report.year}</h2>
+        <div className="bg-[#ffffff] border border-[#e4e6e3] rounded-[12px] p-4 space-y-4">
+          <h2 className="text-[15px] font-semibold text-[#121212]">GSTR-3B Summary — {months[report.month - 1]} {report.year}</h2>
 
           {/* Outward Supplies */}
           <div>
-            <p className="text-[11px] font-medium text-[#94a3b8] uppercase mb-1">Your Sales (Outward Supplies)</p>
-            <div className="bg-[#eef2fb] rounded-[8px] p-3 grid grid-cols-4 gap-2 text-center">
-              <div><p className="text-[10px] text-[#94a3b8]">Taxable</p><p className="text-[13px] font-semibold tabular-nums">{fmt(summary.outputTax.taxableValue)}</p></div>
-              <div><p className="text-[10px] text-[#94a3b8]">CGST</p><p className="text-[13px] font-semibold tabular-nums">{fmt(summary.outputTax.total.cgst)}</p></div>
-              <div><p className="text-[10px] text-[#94a3b8]">SGST</p><p className="text-[13px] font-semibold tabular-nums">{fmt(summary.outputTax.total.sgst)}</p></div>
-              <div><p className="text-[10px] text-[#94a3b8]">IGST</p><p className="text-[13px] font-semibold tabular-nums">{fmt(summary.outputTax.total.igst)}</p></div>
+            <p className="text-[11px] font-medium text-[#7c817b] uppercase mb-1">Your Sales (Outward Supplies)</p>
+            <div className="bg-[#eef1fb] rounded-[8px] p-3 grid grid-cols-4 gap-2 text-center">
+              <div><p className="text-[10px] text-[#7c817b]">Taxable</p><p className="text-[13px] font-semibold tabular-nums">{fmt(summary.outputTax.taxableValue)}</p></div>
+              <div><p className="text-[10px] text-[#7c817b]">CGST</p><p className="text-[13px] font-semibold tabular-nums">{fmt(summary.outputTax.total.cgst)}</p></div>
+              <div><p className="text-[10px] text-[#7c817b]">SGST</p><p className="text-[13px] font-semibold tabular-nums">{fmt(summary.outputTax.total.sgst)}</p></div>
+              <div><p className="text-[10px] text-[#7c817b]">IGST</p><p className="text-[13px] font-semibold tabular-nums">{fmt(summary.outputTax.total.igst)}</p></div>
             </div>
           </div>
 
           {/* ITC Available */}
           <div>
-            <p className="text-[11px] font-medium text-[#22c55e] uppercase mb-1">Estimated Net Input Tax Credit</p>
-            <div className="bg-[#22c55e]/5 border border-[#22c55e]/10 rounded-[8px] p-3 grid grid-cols-3 gap-2 text-center">
-              <div><p className="text-[10px] text-[#94a3b8]">CGST</p><p className="text-[13px] font-semibold text-[#22c55e] tabular-nums">{fmt(summary.netITC.cgst)}</p></div>
-              <div><p className="text-[10px] text-[#94a3b8]">SGST</p><p className="text-[13px] font-semibold text-[#22c55e] tabular-nums">{fmt(summary.netITC.sgst)}</p></div>
-              <div><p className="text-[10px] text-[#94a3b8]">IGST</p><p className="text-[13px] font-semibold text-[#22c55e] tabular-nums">{fmt(summary.netITC.igst)}</p></div>
+            <p className="text-[11px] font-medium text-[#1e7f4f] uppercase mb-1">Estimated Net Input Tax Credit</p>
+            <div className="bg-[#1e7f4f]/5 border border-[#1e7f4f]/10 rounded-[8px] p-3 grid grid-cols-3 gap-2 text-center">
+              <div><p className="text-[10px] text-[#7c817b]">CGST</p><p className="text-[13px] font-semibold text-[#1e7f4f] tabular-nums">{fmt(summary.netITC.cgst)}</p></div>
+              <div><p className="text-[10px] text-[#7c817b]">SGST</p><p className="text-[13px] font-semibold text-[#1e7f4f] tabular-nums">{fmt(summary.netITC.sgst)}</p></div>
+              <div><p className="text-[10px] text-[#7c817b]">IGST</p><p className="text-[13px] font-semibold text-[#1e7f4f] tabular-nums">{fmt(summary.netITC.igst)}</p></div>
             </div>
           </div>
 
           {/* Net Payable */}
           <div>
-            <p className="text-[11px] font-medium text-[#ef4444] uppercase mb-1">Estimated Tax Balance</p>
-            <div className="bg-[#fde8e8]/30 border border-[#ef4444]/10 rounded-[8px] p-3">
+            <p className="text-[11px] font-medium text-[#c2410c] uppercase mb-1">Estimated Tax Balance</p>
+            <div className="bg-[#fde8e8]/30 border border-[#c2410c]/10 rounded-[8px] p-3">
               <div className="grid grid-cols-3 gap-2 text-center">
-                <div><p className="text-[10px] text-[#94a3b8]">CGST</p><p className="text-[13px] font-semibold text-[#ef4444] tabular-nums">{fmt(summary.netPayable.cgst)}</p></div>
-                <div><p className="text-[10px] text-[#94a3b8]">SGST</p><p className="text-[13px] font-semibold text-[#ef4444] tabular-nums">{fmt(summary.netPayable.sgst)}</p></div>
-                <div><p className="text-[10px] text-[#94a3b8]">IGST</p><p className="text-[13px] font-semibold text-[#ef4444] tabular-nums">{fmt(summary.netPayable.igst)}</p></div>
+                <div><p className="text-[10px] text-[#7c817b]">CGST</p><p className="text-[13px] font-semibold text-[#c2410c] tabular-nums">{fmt(summary.netPayable.cgst)}</p></div>
+                <div><p className="text-[10px] text-[#7c817b]">SGST</p><p className="text-[13px] font-semibold text-[#c2410c] tabular-nums">{fmt(summary.netPayable.sgst)}</p></div>
+                <div><p className="text-[10px] text-[#7c817b]">IGST</p><p className="text-[13px] font-semibold text-[#c2410c] tabular-nums">{fmt(summary.netPayable.igst)}</p></div>
               </div>
-              <div className="border-t border-[#ef4444]/10 mt-2 pt-2 text-center">
-                <p className="text-[10px] text-[#94a3b8]">Estimated total</p>
-                <p className="text-[18px] font-bold text-[#ef4444] tabular-nums">{fmt(Object.values(summary.netPayable).reduce((total, amount) => total + amount, 0))}</p>
+              <div className="border-t border-[#c2410c]/10 mt-2 pt-2 text-center">
+                <p className="text-[10px] text-[#7c817b]">Estimated total</p>
+                <p className="text-[18px] font-bold text-[#c2410c] tabular-nums">{fmt(Object.values(summary.netPayable).reduce((total, amount) => total + amount, 0))}</p>
                 {summary.reverseChargeTax && Object.values(summary.reverseChargeTax).some(Boolean) && (
-                  <p className="text-[11px] text-[#94a3b8] mt-1">Includes {fmt(Object.values(summary.reverseChargeTax).reduce((total, amount) => total + amount, 0))} reverse-charge tax, payable in cash</p>
+                  <p className="text-[11px] text-[#7c817b] mt-1">Includes {fmt(Object.values(summary.reverseChargeTax).reduce((total, amount) => total + amount, 0))} reverse-charge tax, payable in cash</p>
                 )}
               </div>
             </div>
@@ -131,25 +131,25 @@ export default function ReportsPage() {
 
       {/* Download Buttons */}
       <div className="grid grid-cols-2 gap-3">
-        <button onClick={() => downloadJSON("gstr1")} disabled={!!downloading} className="bg-[#fcfcfc] border border-[#e2e8f0] rounded-[10px] p-3 text-left hover:bg-[#eef2fb] transition-colors">
-          <p className="text-[13px] font-semibold text-[#1a1a2e]">GSTR-1</p>
-          <p className="text-[11px] text-[#94a3b8]">Outward supplies JSON</p>
+        <button onClick={() => downloadJSON("gstr1")} disabled={!!downloading} className="bg-[#ffffff] border border-[#e4e6e3] rounded-[10px] p-3 text-left hover:bg-[#eef1fb] transition-colors">
+          <p className="text-[13px] font-semibold text-[#121212]">GSTR-1</p>
+          <p className="text-[11px] text-[#7c817b]">Outward supplies JSON</p>
         </button>
-        <button onClick={() => downloadJSON("gstr3b")} disabled={!!downloading} className="bg-[#fcfcfc] border border-[#e2e8f0] rounded-[10px] p-3 text-left hover:bg-[#eef2fb] transition-colors">
-          <p className="text-[13px] font-semibold text-[#1a1a2e]">GSTR-3B</p>
-          <p className="text-[11px] text-[#94a3b8]">Draft calculation JSON</p>
+        <button onClick={() => downloadJSON("gstr3b")} disabled={!!downloading} className="bg-[#ffffff] border border-[#e4e6e3] rounded-[10px] p-3 text-left hover:bg-[#eef1fb] transition-colors">
+          <p className="text-[13px] font-semibold text-[#121212]">GSTR-3B</p>
+          <p className="text-[11px] text-[#7c817b]">Draft calculation JSON</p>
         </button>
       </div>
 
       {/* Export All Data */}
-      <div className="bg-[#eef2fb] rounded-[12px] p-4">
-        <p className="text-[13px] font-semibold text-[#1a1a2e] mb-2">Export All Data</p>
+      <div className="bg-[#eef1fb] rounded-[12px] p-4">
+        <p className="text-[13px] font-semibold text-[#121212] mb-2">Export All Data</p>
         <div className="flex gap-2">
-          <a href="/api/export?format=csv" download className="flex-1 h-[36px] bg-[#fcfcfc] border border-[#e2e8f0] text-[#1a1a2e] text-[12px] font-medium rounded-[8px] inline-flex items-center justify-center hover:bg-white">
-            📊 Download Excel (CSV)
+          <a href="/api/export?format=csv" download className="flex-1 h-[36px] bg-[#ffffff] border border-[#e4e6e3] text-[#121212] text-[12px] font-medium rounded-[8px] inline-flex items-center justify-center hover:bg-white">
+            Download Excel (CSV)
           </a>
-          <a href="/api/export?format=json" download className="flex-1 h-[36px] bg-[#fcfcfc] border border-[#e2e8f0] text-[#1a1a2e] text-[12px] font-medium rounded-[8px] inline-flex items-center justify-center hover:bg-white">
-            📄 Download JSON
+          <a href="/api/export?format=json" download className="flex-1 h-[36px] bg-[#ffffff] border border-[#e4e6e3] text-[#121212] text-[12px] font-medium rounded-[8px] inline-flex items-center justify-center hover:bg-white">
+            Download JSON
           </a>
         </div>
       </div>

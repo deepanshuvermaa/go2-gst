@@ -105,19 +105,19 @@ export default function HowItWorksPage() {
   return (
     <div className="space-y-10">
       <div>
-        <h1 className="font-[var(--font-heading)] text-[24px] font-semibold text-[#1a1a2e]">How It Works</h1>
-        <p className="text-[14px] text-[#4a5568] mt-2 max-w-[560px]">
+        <h1 className="font-[family-name:var(--font-serif-display)] font-normal text-[24px] font-semibold text-[#121212]">How It Works</h1>
+        <p className="text-[14px] text-[#5f635e] mt-2 max-w-[560px]">
           A complete walkthrough of every feature in Go2GST — from scanning your first bill to filing your GST return.
         </p>
       </div>
 
       {/* Flow overview */}
-      <div className="rounded-[14px] bg-[#eef2fb] border border-[#d6e4ff] p-6">
+      <div className="rounded-[14px] bg-[#eef1fb] border border-[#d6e4ff] p-6">
         <p className="text-[12px] font-medium text-[#3b5bdb] uppercase tracking-[0.04em] mb-3">The Complete Flow</p>
         <div className="flex flex-wrap items-center gap-2">
           {["Upload/Email/Telegram", "→", "OCR (free)", "→", "AI Extract", "→", "Validate", "→", "Classify", "→", "Save", "→", "Export GSTR"].map((s, i) => (
-            s === "→" ? <span key={i} className="text-[#94a3b8] text-[14px]">→</span> :
-            <span key={i} className="px-3 py-1.5 rounded-[8px] bg-[#fcfcfc] border border-[#d6e4ff] text-[12px] font-medium text-[#1a1a2e]">{s}</span>
+            s === "→" ? <span key={i} className="text-[#7c817b] text-[14px]">→</span> :
+            <span key={i} className="px-3 py-1.5 rounded-[8px] bg-[#ffffff] border border-[#d6e4ff] text-[12px] font-medium text-[#121212]">{s}</span>
           ))}
         </div>
       </div>
@@ -125,30 +125,30 @@ export default function HowItWorksPage() {
       {/* Feature sections */}
       <div className="space-y-6">
         {FEATURES.map((feature, idx) => (
-          <div key={feature.id} className="rounded-[14px] border border-[#e2e8f0] overflow-hidden hover:border-[#d6e4ff] transition-colors">
-            <div className="px-6 py-4 bg-[#fcfcfc] border-b border-[#e2e8f0] flex items-center gap-3">
+          <div key={feature.id} className="rounded-[14px] border border-[#e4e6e3] overflow-hidden hover:border-[#d6e4ff] transition-colors">
+            <div className="px-6 py-4 bg-[#ffffff] border-b border-[#e4e6e3] flex items-center gap-3">
               <span className="w-7 h-7 rounded-[8px] bg-[#3b5bdb] text-white text-[12px] font-semibold inline-flex items-center justify-center">{idx + 1}</span>
               <div>
-                <h2 className="font-[var(--font-heading)] text-[15px] font-semibold text-[#1a1a2e]">{feature.title}</h2>
-                <p className="text-[12px] text-[#94a3b8]">{feature.subtitle}</p>
+                <h2 className="font-[family-name:var(--font-serif-display)] font-normal text-[15px] font-semibold text-[#121212]">{feature.title}</h2>
+                <p className="text-[12px] text-[#7c817b]">{feature.subtitle}</p>
               </div>
             </div>
             <div className="px-6 py-5">
-              <p className="text-[13px] text-[#4a5568] leading-[1.6]">{feature.description}</p>
+              <p className="text-[13px] text-[#5f635e] leading-[1.6]">{feature.description}</p>
 
               <div className="mt-4 space-y-2">
-                <p className="text-[11px] font-medium text-[#94a3b8] uppercase tracking-[0.04em]">How it works</p>
+                <p className="text-[11px] font-medium text-[#7c817b] uppercase tracking-[0.04em]">How it works</p>
                 {feature.steps.map((step, i) => (
                   <div key={i} className="flex items-start gap-2.5">
-                    <span className="w-5 h-5 rounded-full bg-[#eef2fb] text-[#3b5bdb] text-[10px] font-semibold inline-flex items-center justify-center shrink-0 mt-0.5">{i + 1}</span>
-                    <p className="text-[13px] text-[#1a1a2e]">{step}</p>
+                    <span className="w-5 h-5 rounded-full bg-[#eef1fb] text-[#3b5bdb] text-[10px] font-semibold inline-flex items-center justify-center shrink-0 mt-0.5">{i + 1}</span>
+                    <p className="text-[13px] text-[#121212]">{step}</p>
                   </div>
                 ))}
               </div>
 
-              <div className="mt-4 rounded-[10px] bg-[#eef2fb] border border-[#d6e4ff] p-3">
+              <div className="mt-4 rounded-[10px] bg-[#eef1fb] border border-[#d6e4ff] p-3">
                 <p className="text-[11px] font-medium text-[#3b5bdb] mb-1">Output</p>
-                <p className="text-[12px] text-[#4a5568] leading-[1.5]">{feature.output}</p>
+                <p className="text-[12px] text-[#5f635e] leading-[1.5]">{feature.output}</p>
               </div>
             </div>
           </div>
@@ -156,10 +156,10 @@ export default function HowItWorksPage() {
       </div>
 
       {/* CTA */}
-      <div className="rounded-[14px] bg-[#eef2fb] border border-[#d6e4ff] p-8 text-center">
-        <h2 className="font-[var(--font-heading)] text-[20px] font-semibold text-[#1a1a2e]">Ready to start?</h2>
-        <p className="text-[14px] text-[#4a5568] mt-2">Scan your first bill and see the magic in action.</p>
-        <Link href="/scan" className="inline-flex items-center h-[44px] px-6 bg-[#3b5bdb] text-white text-[14px] font-medium rounded-[10px] mt-5 hover:bg-[#4c6ef5] transition-colors">
+      <div className="rounded-[14px] bg-[#eef1fb] border border-[#d6e4ff] p-8 text-center">
+        <h2 className="font-[family-name:var(--font-serif-display)] font-normal text-[20px] font-semibold text-[#121212]">Ready to start?</h2>
+        <p className="text-[14px] text-[#5f635e] mt-2">Scan your first bill and see the magic in action.</p>
+        <Link href="/scan" className="inline-flex items-center h-[44px] px-6 bg-[#3b5bdb] text-white text-[14px] font-medium rounded-[10px] mt-5 hover:bg-[#2f4cc4] transition-colors">
           Scan Your First Bill →
         </Link>
       </div>

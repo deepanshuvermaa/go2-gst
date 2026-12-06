@@ -93,8 +93,8 @@ export default function BillsPage() {
   if (loading) {
     return (
       <div className="space-y-6">
-        <h1 className="text-[22px] font-semibold text-[#1a1a2e]">Bills</h1>
-        <div className="space-y-3">{[1, 2, 3, 4].map((i) => <div key={i} className="h-[60px] rounded-[10px] bg-[#eef2fb] animate-pulse" />)}</div>
+        <h1 className="text-[22px] font-semibold text-[#121212]">Bills</h1>
+        <div className="space-y-3">{[1, 2, 3, 4].map((i) => <div key={i} className="h-[60px] rounded-[10px] bg-[#eef1fb] animate-pulse" />)}</div>
       </div>
     );
   }
@@ -102,20 +102,20 @@ export default function BillsPage() {
   return (
     <div className="space-y-6">
       <div className="flex items-end justify-between">
-        <h1 className="text-[22px] font-semibold text-[#1a1a2e]">Bills</h1>
-        <Link href="/scan" className="h-[34px] px-4 bg-[#3b5bdb] text-white text-[13px] font-medium rounded-[8px] inline-flex items-center hover:bg-[#4c6ef5] transition-colors">
+        <h1 className="text-[22px] font-semibold text-[#121212]">Bills</h1>
+        <Link href="/scan" className="h-[34px] px-4 bg-[#3b5bdb] text-white text-[13px] font-medium rounded-[8px] inline-flex items-center hover:bg-[#2f4cc4] transition-colors">
           + Scan
         </Link>
       </div>
 
       {/* Filter bar */}
-      <div className="bg-[#fcfcfc] border border-[#e2e8f0] rounded-[10px] p-3 space-y-2">
+      <div className="bg-[#ffffff] border border-[#e4e6e3] rounded-[10px] p-3 space-y-2">
         <div className="flex items-center justify-between">
-          <span className="text-[12px] font-medium text-[#4a5568]">Filters</span>
+          <span className="text-[12px] font-medium text-[#5f635e]">Filters</span>
           {activeFilters > 0 && (
             <button
               onClick={() => { setFilterState(""); setFilterSupply(""); setFilterProduct(""); }}
-              className="text-[11px] text-[#ef4444] hover:underline"
+              className="text-[11px] text-[#c2410c] hover:underline"
             >
               Clear all ({activeFilters})
             </button>
@@ -126,7 +126,7 @@ export default function BillsPage() {
           <select
             value={filterState}
             onChange={(e) => setFilterState(e.target.value)}
-            className="text-[12px] border border-[#e2e8f0] rounded-[6px] px-2 py-1.5 bg-white text-[#1a1a2e] focus:outline-none focus:border-[#3b5bdb]"
+            className="text-[12px] border border-[#e4e6e3] rounded-[6px] px-2 py-1.5 bg-white text-[#121212] focus:outline-none focus:border-[#3b5bdb]"
           >
             <option value="">All States</option>
             {stateOptions.map((s) => (
@@ -138,7 +138,7 @@ export default function BillsPage() {
           <select
             value={filterSupply}
             onChange={(e) => setFilterSupply(e.target.value)}
-            className="text-[12px] border border-[#e2e8f0] rounded-[6px] px-2 py-1.5 bg-white text-[#1a1a2e] focus:outline-none focus:border-[#3b5bdb]"
+            className="text-[12px] border border-[#e4e6e3] rounded-[6px] px-2 py-1.5 bg-white text-[#121212] focus:outline-none focus:border-[#3b5bdb]"
           >
             <option value="">All Supply Types</option>
             {SUPPLY_TYPES.map((s) => (
@@ -150,7 +150,7 @@ export default function BillsPage() {
           <select
             value={filterProduct}
             onChange={(e) => setFilterProduct(e.target.value)}
-            className="text-[12px] border border-[#e2e8f0] rounded-[6px] px-2 py-1.5 bg-white text-[#1a1a2e] focus:outline-none focus:border-[#3b5bdb]"
+            className="text-[12px] border border-[#e4e6e3] rounded-[6px] px-2 py-1.5 bg-white text-[#121212] focus:outline-none focus:border-[#3b5bdb]"
           >
             <option value="">Goods & Services</option>
             <option value="GOODS">Goods only</option>
@@ -160,62 +160,62 @@ export default function BillsPage() {
       </div>
 
       {bills.length === 0 ? (
-        <div className="bg-[#eef2fb] rounded-[12px] p-8 text-center">
-          <p className="text-[14px] text-[#4a5568]">{activeFilters ? "No bills match the current filters." : "No bills scanned yet."}</p>
+        <div className="bg-[#eef1fb] rounded-[12px] p-8 text-center">
+          <p className="text-[14px] text-[#5f635e]">{activeFilters ? "No bills match the current filters." : "No bills scanned yet."}</p>
           {!activeFilters && <Link href="/scan" className="mt-3 inline-block text-[13px] font-medium text-[#3b5bdb]">Scan your first bill →</Link>}
         </div>
       ) : (
         <>
-          <p className="text-[12px] text-[#94a3b8]">{bills.length} bill{bills.length !== 1 ? "s" : ""}{activeFilters ? " (filtered)" : ""}</p>
+          <p className="text-[12px] text-[#7c817b]">{bills.length} bill{bills.length !== 1 ? "s" : ""}{activeFilters ? " (filtered)" : ""}</p>
           <div className="space-y-2">
             {bills.map((bill) => (
-              <div key={bill.id} className="bg-[#fcfcfc] border border-[#e2e8f0] rounded-[10px] overflow-hidden">
+              <div key={bill.id} className="bg-[#ffffff] border border-[#e4e6e3] rounded-[10px] overflow-hidden">
                 <button
                   onClick={() => setExpanded(expanded === bill.id ? null : bill.id)}
                   className="w-full p-3 flex items-center justify-between text-left"
                 >
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <p className="text-[13px] font-medium text-[#1a1a2e] truncate">{bill.sellerName || "Unknown"}</p>
+                      <p className="text-[13px] font-medium text-[#121212] truncate">{bill.sellerName || "Unknown"}</p>
                       {bill.itcEligible && <Badge variant="success">ITC</Badge>}
                       {!bill.sellerGstin && <Badge variant="danger">No GSTIN</Badge>}
                     </div>
                     <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-                      <span className="text-[11px] text-[#94a3b8]">{bill.invoiceNumber || "—"}</span>
-                      <span className="text-[11px] text-[#94a3b8]">
+                      <span className="text-[11px] text-[#7c817b]">{bill.invoiceNumber || "—"}</span>
+                      <span className="text-[11px] text-[#7c817b]">
                         {bill.invoiceDate ? new Date(bill.invoiceDate).toLocaleDateString("en-IN") : ""}
                       </span>
-                      {bill.sellerState && <span className="text-[10px] bg-[#eef2fb] text-[#3b5bdb] px-1.5 py-0.5 rounded font-medium">{bill.sellerState}</span>}
-                      {bill.supplyType && <span className="text-[10px] text-[#94a3b8]">{bill.supplyType.replace(/_/g, " ")}</span>}
+                      {bill.sellerState && <span className="text-[10px] bg-[#eef1fb] text-[#3b5bdb] px-1.5 py-0.5 rounded font-medium">{bill.sellerState}</span>}
+                      {bill.supplyType && <span className="text-[10px] text-[#7c817b]">{bill.supplyType.replace(/_/g, " ")}</span>}
                       {bill.category && <Badge variant="muted">{bill.category}</Badge>}
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className="text-[13px] font-semibold text-[#1a1a2e] tabular-nums">
+                    <p className="text-[13px] font-semibold text-[#121212] tabular-nums">
                       {bill.grandTotal ? fmt(Number(bill.grandTotal)) : "—"}
                     </p>
-                    <p className="text-[11px] text-[#94a3b8]">
+                    <p className="text-[11px] text-[#7c817b]">
                       GST: {fmt(Number(bill.totalCgst || 0) + Number(bill.totalSgst || 0) + Number(bill.totalIgst || 0))}
                     </p>
                   </div>
                 </button>
 
                 {expanded === bill.id && (
-                  <div className="border-t border-[#e2e8f0] p-3 bg-[#eef2fb]/30">
+                  <div className="border-t border-[#e4e6e3] p-3 bg-[#eef1fb]/30">
                     {bill.hasOriginal && (
                       <a href={`/api/documents/${encodeURIComponent(bill.id)}/download`} className="mb-3 inline-block text-xs font-medium text-[#3b5bdb] underline">
                         Download original
                       </a>
                     )}
                     <div className="grid grid-cols-2 gap-2 text-[12px] mb-3">
-                      <div><span className="text-[#94a3b8]">GSTIN:</span> <span className="text-[#1a1a2e] font-mono">{bill.sellerGstin || "—"}</span></div>
-                      <div><span className="text-[#94a3b8]">Supply:</span> <span className="text-[#1a1a2e]">{bill.supplyType?.replace(/_/g, " ") || "—"}</span></div>
-                      <div><span className="text-[#94a3b8]">State:</span> <span className="text-[#1a1a2e]">{bill.sellerState || "—"}</span></div>
+                      <div><span className="text-[#7c817b]">GSTIN:</span> <span className="text-[#121212] font-mono">{bill.sellerGstin || "—"}</span></div>
+                      <div><span className="text-[#7c817b]">Supply:</span> <span className="text-[#121212]">{bill.supplyType?.replace(/_/g, " ") || "—"}</span></div>
+                      <div><span className="text-[#7c817b]">State:</span> <span className="text-[#121212]">{bill.sellerState || "—"}</span></div>
                     </div>
                     {bill.lineItems.length > 0 && (
                       <table className="w-full text-[11px]">
                         <thead>
-                          <tr className="text-[#94a3b8] border-b border-[#e2e8f0]">
+                          <tr className="text-[#7c817b] border-b border-[#e4e6e3]">
                             <th className="text-left py-1">Item</th>
                             <th className="text-right">HSN</th>
                             <th className="text-right">Taxable</th>
@@ -224,13 +224,13 @@ export default function BillsPage() {
                         </thead>
                         <tbody>
                           {bill.lineItems.map((li) => (
-                            <tr key={li.id} className="border-b border-[#e2e8f0]/50">
-                              <td className="py-1 text-[#1a1a2e] max-w-[150px] truncate">{li.description || "—"}</td>
-                              <td className="text-right text-[#4a5568] font-mono">{li.hsnCode || "—"}</td>
-                              <td className="text-right text-[#1a1a2e] tabular-nums">
+                            <tr key={li.id} className="border-b border-[#e4e6e3]/50">
+                              <td className="py-1 text-[#121212] max-w-[150px] truncate">{li.description || "—"}</td>
+                              <td className="text-right text-[#5f635e] font-mono">{li.hsnCode || "—"}</td>
+                              <td className="text-right text-[#121212] tabular-nums">
                                 {li.taxableValue ? fmt(Number(li.taxableValue)) : "—"}
                               </td>
-                              <td className="text-right text-[#1a1a2e] tabular-nums">
+                              <td className="text-right text-[#121212] tabular-nums">
                                 {fmt(Number(li.cgstAmount || 0) + Number(li.sgstAmount || 0) + Number(li.igstAmount || 0))}
                               </td>
                             </tr>

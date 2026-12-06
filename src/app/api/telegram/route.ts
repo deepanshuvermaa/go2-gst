@@ -49,8 +49,8 @@ export async function POST(req: NextRequest) {
 
       if (text === "/start") {
         await sendMessage(chatId,
-          `👋 Welcome to Go2GST!\n\n` +
-          `📸 Send me any bill photo — I'll extract all GST data and save it automatically.\n\n` +
+          `Welcome to Go2GST!\n\n` +
+          `Send me any bill photo — I'll extract all GST data and save it automatically.\n\n` +
           `To link your Go2GST account:\n` +
           `1. Open Go2GST app → Settings\n` +
           `2. Copy your Telegram Link Token\n` +
@@ -66,10 +66,10 @@ export async function POST(req: NextRequest) {
 
       if (text === "/help") {
         await sendMessage(chatId,
-          `📋 <b>Go2GST Bot Commands</b>\n\n` +
-          `📸 <b>Send a photo</b> — Auto-extract & save GST data\n` +
-          `📎 <b>Send a PDF/doc</b> — Same as photo\n` +
-          `🖼 <b>Send multiple photos</b> — All processed together\n\n` +
+          `<b>Go2GST Bot Commands</b>\n\n` +
+          `<b>Send a photo</b> — Auto-extract & save GST data\n` +
+          `<b>Send a PDF/doc</b> — Same as photo\n` +
+          `<b>Send multiple photos</b> — All processed together\n\n` +
           `/link &lt;token&gt; — Link your account (get token from Settings)\n` +
           `/report — Monthly expense & ITC summary\n` +
           `/itc — ITC claimable this month\n` +
@@ -89,14 +89,14 @@ export async function POST(req: NextRequest) {
         });
 
         if (!count) {
-          await sendMessage(chatId, "❌ Invalid or expired token. Get a fresh one from Go2GST Settings.");
+          await sendMessage(chatId, "Invalid or expired token. Get a fresh one from Go2GST Settings.");
           return NextResponse.json({ ok: true });
         }
 
         await sendMessage(chatId,
-          `✅ <b>Account linked!</b>\n\n` +
+          `<b>Account linked!</b>\n\n` +
           `Your Go2GST account is now connected.\n\n` +
-          `Just send me photos of bills and I'll save them automatically. 📸`
+          `Just send me photos of bills and I'll save them automatically.`
         );
         return NextResponse.json({ ok: true });
       }
@@ -104,9 +104,9 @@ export async function POST(req: NextRequest) {
       if (text === "/status") {
         const user = await db.user.findUnique({ where: { telegramChatId: chatIdStr } });
         if (user) {
-          await sendMessage(chatId, `✅ Linked to account: ${escapeHtml(user.name || user.phone)}`);
+          await sendMessage(chatId, `Linked to account: ${escapeHtml(user.name || user.phone)}`);
         } else {
-          await sendMessage(chatId, "❌ Not linked. Use /link <token> to connect your account.");
+          await sendMessage(chatId, "Not linked. Use /link <token> to connect your account.");
         }
         return NextResponse.json({ ok: true });
       }
@@ -114,7 +114,7 @@ export async function POST(req: NextRequest) {
       if (text === "/report" || text === "/itc") {
         const user = await db.user.findUnique({ where: { telegramChatId: chatIdStr } });
         if (!user) {
-          await sendMessage(chatId, "⚠️ Please link your account first. Use /link <token>");
+          await sendMessage(chatId, "Please link your account first. Use /link <token>");
           return NextResponse.json({ ok: true });
         }
 
@@ -141,7 +141,7 @@ export async function POST(req: NextRequest) {
 
         if (text === "/itc") {
           await sendMessage(chatId,
-            `💰 <b>ITC Summary — ${month}</b>\n\n` +
+            `<b>ITC Summary — ${month}</b>\n\n` +
             `Bills scanned: ${summary._count}\n` +
             `GST paid: ₹${Math.round(gst).toLocaleString("en-IN")}\n` +
             `ITC claimable: <b>₹${Math.round(itc).toLocaleString("en-IN")}</b>\n` +
@@ -149,7 +149,7 @@ export async function POST(req: NextRequest) {
           );
         } else {
           await sendMessage(chatId,
-            `📊 <b>Report — ${month}</b>\n\n` +
+            `<b>Report — ${month}</b>\n\n` +
             `Bills: ${summary._count}\n` +
             `Total spend: ₹${Math.round(total).toLocaleString("en-IN")}\n` +
             `GST paid: ₹${Math.round(gst).toLocaleString("en-IN")}\n` +
@@ -162,7 +162,7 @@ export async function POST(req: NextRequest) {
       if (text === "/itr") {
         const user = await db.user.findUnique({ where: { telegramChatId: chatIdStr } });
         if (!user) {
-          await sendMessage(chatId, "⚠️ Please link your account first. Use /link <token>");
+          await sendMessage(chatId, "Please link your account first. Use /link <token>");
           return NextResponse.json({ ok: true });
         }
         const itr = await db.iTRComputation.findFirst({
@@ -170,7 +170,7 @@ export async function POST(req: NextRequest) {
           orderBy: { assessmentYear: "desc" },
         });
         if (!itr) {
-          await sendMessage(chatId, `📄 No ITR computed yet.\n\nOpen Go2GST → ITR to compute your tax for AY ${new Date().getFullYear() + 1 - (new Date().getMonth() < 3 ? 1 : 0)}-…`);
+          await sendMessage(chatId, `No ITR computed yet.\n\nOpen Go2GST → ITR to compute your tax for AY ${new Date().getFullYear() + 1 - (new Date().getMonth() < 3 ? 1 : 0)}-…`);
           return NextResponse.json({ ok: true });
         }
         const rec = (itr.recommendedRegime === "old" ? itr.oldRegimeResult : itr.newRegimeResult) as {
@@ -178,7 +178,7 @@ export async function POST(req: NextRequest) {
         } | null;
         const balance = Number(rec?.balanceDue || 0);
         await sendMessage(chatId,
-          `📄 <b>ITR — AY ${itr.assessmentYear}</b>\n\n` +
+          `<b>ITR — AY ${itr.assessmentYear}</b>\n\n` +
           `Regime: <b>${itr.recommendedRegime}</b>\n` +
           `Form: <b>${itr.selectedForm || "TBD"}</b>${itr.presumptiveScheme ? ` (${itr.presumptiveScheme})` : ""}\n` +
           `Total tax: ₹${Number(rec?.totalWithInterest || 0).toLocaleString("en-IN")}\n` +
@@ -188,7 +188,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ ok: true });
       }
 
-      await sendMessage(chatId, "📸 Send me a photo of a bill or invoice to get started.");
+      await sendMessage(chatId, "Send me a photo of a bill or invoice to get started.");
       return NextResponse.json({ ok: true });
     }
 
@@ -200,7 +200,7 @@ export async function POST(req: NextRequest) {
     );
 
     if (!hasPhoto && !hasDocument) {
-      await sendMessage(chatId, "📸 Please send a photo or PDF of your bill.");
+      await sendMessage(chatId, "Please send a photo or PDF of your bill.");
       return NextResponse.json({ ok: true });
     }
 
@@ -208,7 +208,7 @@ export async function POST(req: NextRequest) {
     const user = await db.user.findUnique({ where: { telegramChatId: chatIdStr }, include: { ownedOrganization: true } });
     if (!user) {
       await sendMessage(chatId,
-        "⚠️ <b>Account not linked.</b>\n\n" +
+        "<b>Account not linked.</b>\n\n" +
         "1. Open Go2GST → Settings\n" +
         "2. Copy your Telegram Link Token\n" +
         "3. Send: /link <your-token>"
@@ -271,22 +271,22 @@ export async function POST(req: NextRequest) {
     const gstin = tx.sellerGstin || "No GSTIN";
     const grandTotal = tx.grandTotal ? `₹${Number(tx.grandTotal).toLocaleString("en-IN")}` : "—";
     const gstAmt = (Number(tx.totalCgst || 0) + Number(tx.totalSgst || 0) + Number(tx.totalIgst || 0));
-    const itcStatus = decision?.itc_eligible ? "✅ ITC Eligible" : `❌ ITC Blocked${decision?.itc_blocked_reason ? ` (${escapeHtml(decision.itc_blocked_reason)})` : ""}`;
+    const itcStatus = decision?.itc_eligible ? "ITC Eligible" : `ITC Blocked${decision?.itc_blocked_reason ? ` (${escapeHtml(decision.itc_blocked_reason)})` : ""}`;
     const invoiceDate = tx.invoiceDate ? new Date(tx.invoiceDate).toLocaleDateString("en-IN") : "—";
     const category = tx.category || "Uncategorized";
     const warnings = result.pipeline?.validation?.warnings || [];
 
     let reply =
-      `✅ <b>Bill Saved!</b>\n\n` +
-      `🏪 <b>${escapeHtml(sellerName)}</b>\n` +
-      `📋 GSTIN: <code>${escapeHtml(gstin)}</code>${tx.sellerGstinValid === false ? " ⚠️" : tx.sellerGstin ? " ✅" : ""}\n` +
-      `💰 ${grandTotal} (GST ₹${Math.round(gstAmt).toLocaleString("en-IN")})\n` +
-      `📅 ${invoiceDate}\n` +
-      `📁 ${escapeHtml(category)}\n` +
+      `<b>Bill Saved!</b>\n\n` +
+      `<b>${escapeHtml(sellerName)}</b>\n` +
+      `GSTIN: <code>${escapeHtml(gstin)}</code>${tx.sellerGstinValid === false ? " (invalid)" : tx.sellerGstin ? " (valid)" : ""}\n` +
+      `Total: ${grandTotal} (GST ₹${Math.round(gstAmt).toLocaleString("en-IN")})\n` +
+      `Date: ${invoiceDate}\n` +
+      `Category: ${escapeHtml(category)}\n` +
       `${itcStatus}`;
 
     if (warnings.length > 0) {
-      reply += `\n\n⚠️ ${escapeHtml(warnings[0])}${warnings.length > 1 ? ` (+${warnings.length - 1} more)` : ""}`;
+      reply += `\n\n${escapeHtml(warnings[0])}${warnings.length > 1 ? ` (+${warnings.length - 1} more)` : ""}`;
     }
 
     reply += `\n\n<a href="${APP_URL}/bills">View all bills →</a>`;

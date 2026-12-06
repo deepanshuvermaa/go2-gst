@@ -2,8 +2,8 @@
  * Statutory rates for Assessment Year 2026-27 (Financial Year 2025-26).
  * Basis: Finance Act 2025 (post Budget 2025) + Finance (No.2) Act 2024 capital-gains changes.
  *
- * ⚠️ SINGLE SOURCE OF TRUTH. Do not hardcode any of these numbers in engine.ts.
- * ⚠️ RE-VERIFY every value against the Finance Act before each filing season.
+ * SINGLE SOURCE OF TRUTH. Do not hardcode any of these numbers in engine.ts.
+ * RE-VERIFY every value against the Finance Act before each filing season.
  *
  * Confidence: moderate-high. The capital-gains regime changed on 23-Jul-2024
  * (STCG 111A 15%→20%, LTCG 112A 10%→12.5% with ₹1.25L exemption, LTCG-other

@@ -1,9 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { Badge } from "@/components/ui";
-import { Icon } from "@/components/ui/icon";
+import { useSearchParams } from "next/navigation";
+import { Icon3D, type Tone } from "@/components/ui/icon-3d";
+import type { IconName } from "@/components/ui/icon";
+import { askAssistant } from "@/components/tax-assistant";
 
 interface Transaction {
   id: string;
@@ -11,215 +13,265 @@ interface Transaction {
   sellerGstin: string | null;
   grandTotal: string | null;
   invoiceDate: string | null;
-  category: string | null;
   itcEligible: boolean | null;
-  documentType: string;
+}
+interface Summary { totalExpenses: number; totalGST: number; itcClaimable: number; billCount: number }
+interface Insight { severity: string; title: string; action: string; savingsAmount: number }
+interface InsightsData { summary: { totalAtRisk: number; totalLost: number; topInsights: Insight[] } }
+interface Onboarding {
+  name: string | null;
+  role: string;
+  disabledFeatures: string[];
+  steps: { business: boolean; firstBill: boolean; gstr2b: boolean; accountant: boolean; itr: boolean; assistant: boolean };
 }
 
-interface Summary { totalExpenses: number; totalGST: number; itcClaimable: number; billCount: number }
+const fmt = (n: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(n);
 
-interface Insight { type: string; severity: string; title: string; explanation: string; action: string; savingsAmount: number }
+type Step = { key: keyof Onboarding["steps"]; title: string; why: string; cta: string; href?: string; ask?: string; icon: IconName; tone: Tone; feature?: string };
 
-interface InsightsData {
-  summary: { totalSaved: number; totalAtRisk: number; totalLost: number; topInsights: Insight[] };
-  scheme: { recommendedScheme: string; annualSavings: number; reason: string } | null;
-  perBill: { txId: string; insights: Insight[] }[];
+// The order a new business owner gets value fastest: one scanned bill shows the
+// credit they can claim; everything else builds on that.
+const STEPS: Step[] = [
+  { key: "business", title: "Add your GSTIN", why: "Fills your returns and checks that bills are addressed to you.", cta: "Add business details", href: "/settings", icon: "settings", tone: "slate" },
+  { key: "firstBill", title: "Scan your first purchase bill", why: "See exactly how much input tax credit one bill gives back.", cta: "Scan a bill", href: "/scan", icon: "scan", tone: "green", feature: "scan" },
+  { key: "gstr2b", title: "Match against GSTR-2B", why: "Find credit you are owed but your suppliers have not reported.", cta: "Upload GSTR-2B", href: "/reconciliation", icon: "reconciliation", tone: "violet", feature: "reconciliation" },
+  { key: "assistant", title: "Ask the tax assistant", why: "Get answers grounded in GST law and your own bills.", cta: "Ask a question", ask: "How much input tax credit can I claim this month?", icon: "ai", tone: "blue", feature: "assistant" },
+  { key: "accountant", title: "Connect your CA", why: "Share drafts for review instead of sending photos on WhatsApp.", cta: "Set up access", href: "/ca", icon: "handshake", tone: "teal", feature: "accountant" },
+  { key: "itr", title: "Prepare your income tax return", why: "Carry business income from your GST books into your ITR.", cta: "Start ITR", href: "/itr", icon: "itr", tone: "pink", feature: "itr" },
+];
+
+const QUICK: { href: string; title: string; body: string; icon: IconName; tone: Tone; feature: string }[] = [
+  { href: "/scan", title: "Scan a bill", body: "Photo or PDF", icon: "scan", tone: "green", feature: "scan" },
+  { href: "/reports", title: "Prepare returns", body: "GSTR-1 and 3B", icon: "reports", tone: "blue", feature: "returns" },
+  { href: "/reconciliation", title: "Match 2B", body: "Find missing credit", icon: "reconciliation", tone: "violet", feature: "reconciliation" },
+  { href: "/import", title: "Import data", body: "Tally, CSV, JSON", icon: "import", tone: "teal", feature: "scan" },
+];
+
+function nextDue(day: number) {
+  const now = new Date();
+  const due = new Date(now.getFullYear(), now.getMonth(), day);
+  if (due < new Date(now.getFullYear(), now.getMonth(), now.getDate())) due.setMonth(due.getMonth() + 1);
+  return { date: due, days: Math.round((due.getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86_400_000) };
 }
 
 export default function DashboardPage() {
+  const unavailable = useSearchParams().get("unavailable");
   const [bills, setBills] = useState<Transaction[]>([]);
-  const [summary, setSummary] = useState<Summary>({ totalExpenses: 0, totalGST: 0, itcClaimable: 0, billCount: 0 });
+  const [summary, setSummary] = useState<Summary | null>(null);
   const [insights, setInsights] = useState<InsightsData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [onboarding, setOnboarding] = useState<Onboarding | null>(null);
+  const [hideGuide, setHideGuide] = useState(false);
 
   useEffect(() => {
-    Promise.all([fetch(`/api/transactions?limit=5`), fetch(`/api/insights`)])
-      .then(async ([txRes, insRes]) => {
-        if (txRes.ok) { const d = await txRes.json(); setBills(d.transactions || []); if (d.summary) setSummary(d.summary); }
-        if (insRes.ok) setInsights(await insRes.json());
+    setHideGuide(localStorage.getItem("go2gst:guide-hidden") === "1");
+    Promise.all([fetch("/api/transactions?limit=5"), fetch("/api/insights"), fetch("/api/onboarding")])
+      .then(async ([tx, ins, onb]) => {
+        if (tx.ok) { const d = await tx.json(); setBills(d.transactions ?? []); setSummary(d.summary ?? null); }
+        else setSummary({ totalExpenses: 0, totalGST: 0, itcClaimable: 0, billCount: 0 });
+        if (ins.ok) setInsights(await ins.json());
+        if (onb.ok) setOnboarding(await onb.json());
       })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+      .catch(() => setSummary({ totalExpenses: 0, totalGST: 0, itcClaimable: 0, billCount: 0 }));
   }, []);
 
-  const fmt = (n: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(n);
-
-  // Filing deadlines
-  const now = new Date();
-  const currentMonth = now.getMonth(); // 0-indexed
-  const currentYear = now.getFullYear();
-  const gstr3bDue = new Date(currentYear, currentMonth, 20);
-  const gstr1Due = new Date(currentYear, currentMonth, 11);
-  if (gstr3bDue < now) gstr3bDue.setMonth(gstr3bDue.getMonth() + 1);
-  if (gstr1Due < now) gstr1Due.setMonth(gstr1Due.getMonth() + 1);
-  const daysTo3B = Math.ceil((gstr3bDue.getTime() - now.getTime()) / 86400000);
-  const daysTo1 = Math.ceil((gstr1Due.getTime() - now.getTime()) / 86400000);
-
-  // ITC expiry check
-  const fy = now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1;
-  const itcDeadline = new Date(fy + 1, 10, 30);
-  const daysToExpiry = Math.ceil((itcDeadline.getTime() - now.getTime()) / 86400000);
-
-  if (loading) {
-    return (
-      <div className="space-y-6">
-        <h1 className="flex items-center gap-2 text-[22px] font-semibold text-[#1a1a2e]"><Icon name="dashboard" size={22} className="text-[#3b5bdb]" />Dashboard</h1>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-          {[1, 2, 3, 4].map((i) => <div key={i} className="h-[80px] rounded-[12px] bg-[#eef2fb] animate-pulse" />)}
-        </div>
-      </div>
-    );
-  }
+  const steps = STEPS.filter((s) => !s.feature || !onboarding?.disabledFeatures.includes(s.feature));
+  const done = onboarding ? steps.filter((s) => onboarding.steps[s.key]).length : 0;
+  const nextStep = onboarding ? steps.find((s) => !onboarding.steps[s.key]) : undefined;
+  const firstName = onboarding?.name?.split(" ")[0];
+  const gstr1 = nextDue(11);
+  const gstr3b = nextDue(20);
+  const quick = QUICK.filter((q) => !onboarding?.disabledFeatures.includes(q.feature));
+  const loading = !summary || !onboarding;
 
   return (
-    <div className="space-y-5">
-      <div className="flex items-end justify-between">
-        <h1 className="flex items-center gap-2 text-[22px] font-semibold text-[#1a1a2e]"><Icon name="dashboard" size={22} className="text-[#3b5bdb]" />Dashboard</h1>
-        <Link href="/scan" className="h-[34px] px-4 bg-[#3b5bdb] text-white text-[13px] font-medium rounded-[8px] inline-flex items-center hover:bg-[#4c6ef5] transition-colors">+ Scan Bill</Link>
-      </div>
-
-      {/* Money Saved Banner */}
-      {summary.itcClaimable > 0 && (
-        <div className="bg-gradient-to-r from-[#22c55e]/10 to-[#22c55e]/5 border border-[#22c55e]/20 rounded-[12px] p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-[11px] font-medium text-[#22c55e] uppercase tracking-wide">Money Saved with Go2GST</p>
-              <p className="text-[24px] font-bold text-[#22c55e] tabular-nums mt-0.5">{fmt(summary.itcClaimable)}</p>
-              <p className="text-[12px] text-[#4a5568] mt-0.5">ITC correctly tracked & claimed</p>
-            </div>
-            <div className="text-right">
-              <p className="text-[10px] text-[#94a3b8] uppercase">Without Go2GST</p>
-              <p className="text-[14px] font-semibold text-[#ef4444] line-through tabular-nums">{fmt(summary.itcClaimable + (insights?.summary.totalLost || 0))}</p>
-              <p className="text-[10px] text-[#94a3b8]">would be lost</p>
-            </div>
-          </div>
-        </div>
+    <div className="space-y-6">
+      {unavailable && (
+        <p role="status" className="rounded-[12px] border border-[#f2c9a8] bg-[#fff6ee] px-4 py-3 text-[14px] text-[#9a3412]">
+          That section is turned off for your account. Contact your administrator if you need it.
+        </p>
       )}
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="bg-[#fcfcfc] border border-[#e2e8f0] rounded-[12px] p-3">
-          <p className="text-[10px] font-medium text-[#94a3b8] uppercase">Expenses</p>
-          <p className="text-[18px] font-semibold text-[#1a1a2e] mt-0.5 tabular-nums">{fmt(summary.totalExpenses)}</p>
+      <header className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p className="text-[14px] text-[#5f635e]">{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}</p>
+          <h1 className="mt-1 font-[family-name:var(--font-serif-display)] text-[40px] font-normal leading-none md:text-[48px]">
+            {firstName ? `Good to see you, ${firstName}` : "Welcome to Go2GST"}
+          </h1>
         </div>
-        <div className="bg-[#fcfcfc] border border-[#e2e8f0] rounded-[12px] p-3">
-          <p className="text-[10px] font-medium text-[#94a3b8] uppercase">GST Paid</p>
-          <p className="text-[18px] font-semibold text-[#1a1a2e] mt-0.5 tabular-nums">{fmt(summary.totalGST)}</p>
-        </div>
-        <div className="bg-[#fcfcfc] border border-[#e2e8f0] rounded-[12px] p-3">
-          <p className="text-[10px] font-medium text-[#22c55e] uppercase">ITC Claimed</p>
-          <p className="text-[18px] font-semibold text-[#22c55e] mt-0.5 tabular-nums">{fmt(summary.itcClaimable)}</p>
-        </div>
-        <div className="bg-[#fcfcfc] border border-[#e2e8f0] rounded-[12px] p-3">
-          <p className="text-[10px] font-medium text-[#94a3b8] uppercase">Bills</p>
-          <p className="text-[18px] font-semibold text-[#1a1a2e] mt-0.5 tabular-nums">{summary.billCount}</p>
-        </div>
-      </div>
-
-      {/* Filing Deadlines */}
-      <div className="bg-[#fcfcfc] border border-[#e2e8f0] rounded-[12px] p-4">
-        <h2 className="text-[13px] font-semibold text-[#1a1a2e] mb-2">📅 Filing Deadlines</h2>
-        <div className="space-y-2">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className={`w-2 h-2 rounded-full ${daysTo1 <= 3 ? "bg-[#ef4444]" : daysTo1 <= 7 ? "bg-[#f59e0b]" : "bg-[#22c55e]"}`} />
-              <span className="text-[12px] text-[#4a5568]">GSTR-1 (Outward supplies)</span>
-            </div>
-            <div className="text-right">
-              <span className={`text-[12px] font-semibold ${daysTo1 <= 3 ? "text-[#ef4444]" : "text-[#1a1a2e]"}`}>{daysTo1} days</span>
-              <span className="text-[10px] text-[#94a3b8] ml-1">({gstr1Due.toLocaleDateString("en-IN", { day: "numeric", month: "short" })})</span>
-            </div>
-          </div>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className={`w-2 h-2 rounded-full ${daysTo3B <= 3 ? "bg-[#ef4444]" : daysTo3B <= 7 ? "bg-[#f59e0b]" : "bg-[#22c55e]"}`} />
-              <span className="text-[12px] text-[#4a5568]">GSTR-3B (Monthly return)</span>
-            </div>
-            <div className="text-right">
-              <span className={`text-[12px] font-semibold ${daysTo3B <= 3 ? "text-[#ef4444]" : "text-[#1a1a2e]"}`}>{daysTo3B} days</span>
-              <span className="text-[10px] text-[#94a3b8] ml-1">({gstr3bDue.toLocaleDateString("en-IN", { day: "numeric", month: "short" })})</span>
-            </div>
-          </div>
-          {daysTo3B <= 5 && summary.totalGST > 0 && (
-            <div className="bg-[#fde8e8]/50 rounded-[8px] p-2 mt-1">
-              <p className="text-[11px] text-[#ef4444] font-medium">⚠️ Late fee: ₹50/day (CGST+SGST) + 18% interest on {fmt(summary.totalGST)} tax liability</p>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* ITC Expiry Alert */}
-      {daysToExpiry <= 90 && daysToExpiry > 0 && summary.itcClaimable > 0 && (
-        <div className="bg-[#fef9c3]/50 border border-[#f59e0b]/20 rounded-[12px] p-3">
-          <p className="text-[12px] font-semibold text-[#a16207]">⏰ ITC Expiry: {daysToExpiry} days left</p>
-          <p className="text-[11px] text-[#a16207] mt-0.5">
-            Unclaimed ITC from FY {fy}-{(fy + 1).toString().slice(2)} expires on 30 Nov {fy + 1}. File before deadline or lose it forever.
-          </p>
-        </div>
-      )}
-
-      {/* Tax Intelligence */}
-      {insights && (insights.summary.totalAtRisk > 0 || insights.summary.totalLost > 0 || (insights.scheme && insights.scheme.annualSavings > 0)) && (
-        <div className="bg-gradient-to-br from-[#3b5bdb]/5 to-[#4c6ef5]/5 border border-[#3b5bdb]/20 rounded-[12px] p-4 space-y-3">
-          <h2 className="text-[13px] font-semibold text-[#3b5bdb]">💡 Tax Intelligence</h2>
-          <div className="grid grid-cols-3 gap-2">
-            {insights.summary.totalAtRisk > 0 && (
-              <div className="bg-[#fcfcfc] rounded-[8px] p-2 text-center">
-                <p className="text-[9px] text-[#ef4444] font-medium uppercase">At Risk</p>
-                <p className="text-[14px] font-bold text-[#ef4444] tabular-nums">{fmt(insights.summary.totalAtRisk)}</p>
-              </div>
-            )}
-            {insights.summary.totalLost > 0 && (
-              <div className="bg-[#fcfcfc] rounded-[8px] p-2 text-center">
-                <p className="text-[9px] text-[#94a3b8] font-medium uppercase">Lost</p>
-                <p className="text-[14px] font-bold text-[#94a3b8] tabular-nums">{fmt(insights.summary.totalLost)}</p>
-              </div>
-            )}
-            {insights.scheme && insights.scheme.annualSavings > 0 && (
-              <div className="bg-[#fcfcfc] rounded-[8px] p-2 text-center">
-                <p className="text-[9px] text-[#22c55e] font-medium uppercase">Scheme Tip</p>
-                <p className="text-[14px] font-bold text-[#22c55e] tabular-nums">{fmt(insights.scheme.annualSavings)}/yr</p>
-              </div>
-            )}
-          </div>
-          {insights.summary.topInsights.slice(0, 3).map((tip, i) => (
-            <div key={i} className="flex items-start gap-2 text-[11px]">
-              <span className={`mt-0.5 w-1.5 h-1.5 rounded-full flex-shrink-0 ${tip.severity === "high" ? "bg-[#ef4444]" : tip.severity === "medium" ? "bg-[#f59e0b]" : "bg-[#3b5bdb]"}`} />
-              <span className="text-[#4a5568]">{tip.title}</span>
-            </div>
-          ))}
-        </div>
-      )}
-
-      {/* Recent Bills */}
-      <div>
-        <div className="flex items-center justify-between mb-2">
-          <h2 className="text-[13px] font-semibold text-[#1a1a2e]">Recent Bills</h2>
-          <Link href="/bills" className="text-[11px] font-medium text-[#3b5bdb]">View all →</Link>
-        </div>
-        {bills.length === 0 ? (
-          <div className="bg-[#eef2fb] rounded-[12px] p-6 text-center">
-            <p className="text-[13px] text-[#4a5568]">No bills yet.</p>
-            <Link href="/scan" className="mt-2 inline-block text-[12px] font-medium text-[#3b5bdb]">Scan your first bill →</Link>
-          </div>
-        ) : (
-          <div className="space-y-1.5">
-            {bills.map((bill) => (
-              <div key={bill.id} className="bg-[#fcfcfc] border border-[#e2e8f0] rounded-[10px] p-2.5 flex items-center justify-between">
-                <div className="flex-1 min-w-0">
-                  <p className="text-[12px] font-medium text-[#1a1a2e] truncate">{bill.sellerName || "Unknown"}</p>
-                  <p className="text-[10px] text-[#94a3b8]">{bill.invoiceDate ? new Date(bill.invoiceDate).toLocaleDateString("en-IN") : "—"}</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  {bill.itcEligible && <span className="text-[9px] font-medium text-[#22c55e] bg-[#22c55e]/10 px-1.5 py-0.5 rounded">ITC</span>}
-                  {!bill.sellerGstin && <span className="text-[9px] font-medium text-[#ef4444] bg-[#ef4444]/10 px-1.5 py-0.5 rounded">No GSTIN</span>}
-                  <p className="text-[12px] font-semibold text-[#1a1a2e] tabular-nums">{bill.grandTotal ? fmt(Number(bill.grandTotal)) : "—"}</p>
-                </div>
-              </div>
-            ))}
-          </div>
+        {!onboarding?.disabledFeatures.includes("scan") && (
+          <Link href="/scan" className="inline-flex items-center gap-2 rounded-[12px] bg-[#3b5bdb] px-5 py-3 text-[14px] font-medium text-white shadow-[0_8px_20px_-8px_rgba(59,91,219,0.7)] hover:bg-[#2f4cc4]">
+            Scan a bill
+          </Link>
         )}
+      </header>
+
+      {/* First-run guide: always shows the single next step, and the full path. */}
+      {onboarding && done < steps.length && !hideGuide && (
+        <section aria-labelledby="guide-title" className="overflow-hidden rounded-[22px] bg-[#121212] text-white">
+          <div className="grid gap-6 p-6 md:grid-cols-[1.1fr_1fr] md:p-8">
+            <div className="flex flex-col">
+              <div className="flex items-center justify-between gap-3">
+                <h2 id="guide-title" className="text-[14px] text-white/70">Getting started · {done} of {steps.length} done</h2>
+                <button onClick={() => { localStorage.setItem("go2gst:guide-hidden", "1"); setHideGuide(true); }} className="text-[13px] text-white/60 underline hover:text-white">Hide guide</button>
+              </div>
+              <div className="mt-3 h-1.5 rounded-full bg-white/15">
+                <div className="h-full rounded-full bg-[#5fd49a] transition-[width]" style={{ width: `${(done / steps.length) * 100}%` }} />
+              </div>
+              {nextStep && (
+                <div className="mt-6 flex flex-1 flex-col">
+                  <Icon3D name={nextStep.icon} tone={nextStep.tone} size={56} />
+                  <p className="mt-4 font-[family-name:var(--font-serif-display)] text-[34px] leading-[1.05]">{nextStep.title}</p>
+                  <p className="mt-2 max-w-[420px] text-[15px] text-white/70">{nextStep.why}</p>
+                  <div className="mt-6">
+                    {nextStep.href ? (
+                      <Link href={nextStep.href} className="inline-block rounded-[12px] bg-white px-5 py-3 text-[14px] font-medium text-[#121212] hover:bg-[#e7e9e6]">{nextStep.cta}</Link>
+                    ) : (
+                      <button onClick={() => askAssistant(nextStep.ask)} className="rounded-[12px] bg-white px-5 py-3 text-[14px] font-medium text-[#121212] hover:bg-[#e7e9e6]">{nextStep.cta}</button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+            <ol className="space-y-1.5">
+              {steps.map((step, i) => {
+                const complete = onboarding.steps[step.key];
+                const current = step === nextStep;
+                const content = (
+                  <>
+                    <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[13px] font-medium ${complete ? "bg-[#5fd49a] text-[#0b3d24]" : current ? "bg-white text-[#121212]" : "bg-white/10 text-white/60"}`}>
+                      {complete ? <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" aria-hidden><path d="m3 8.5 3 3 7-7" fill="none" stroke="currentColor" strokeWidth="2" /></svg> : i + 1}
+                    </span>
+                    <span className={`text-[14px] ${complete ? "text-white/50 line-through" : "text-white"}`}>{step.title}</span>
+                    <span className="sr-only">{complete ? "(done)" : ""}</span>
+                  </>
+                );
+                const cls = `flex items-center gap-3 rounded-[12px] px-3 py-2.5 ${current ? "bg-white/10" : "hover:bg-white/5"}`;
+                return (
+                  <li key={step.key}>
+                    {step.href ? <Link href={step.href} className={cls}>{content}</Link>
+                      : <button onClick={() => askAssistant(step.ask)} className={`${cls} w-full text-left`}>{content}</button>}
+                  </li>
+                );
+              })}
+            </ol>
+          </div>
+        </section>
+      )}
+
+      {/* Money first: what the user can claim and what is at risk. */}
+      <section aria-label="This year's numbers" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat icon="savings" tone="green" label="Credit you can claim" value={summary ? fmt(summary.itcClaimable) : null} note="Eligible input tax credit" />
+        <Stat icon="coins" tone="amber" label="Credit at risk" value={insights ? fmt(insights.summary.totalAtRisk) : summary ? fmt(0) : null} note="Needs action before it lapses" />
+        <Stat icon="rupee" tone="blue" label="GST paid on purchases" value={summary ? fmt(summary.totalGST) : null} note={summary ? `${fmt(summary.totalExpenses)} spent` : ""} />
+        <Stat icon="bills" tone="violet" label="Bills recorded" value={summary ? String(summary.billCount) : null} note="All time" />
+      </section>
+
+      <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
+        <div className="space-y-6">
+          <section aria-labelledby="quick-title">
+            <h2 id="quick-title" className="mb-3 text-[16px] font-medium">Do something now</h2>
+            <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+              {quick.map((q) => (
+                <Link key={q.href} href={q.href} className="group rounded-[18px] border border-[#e4e6e3] bg-white p-4 transition-shadow hover:shadow-[0_10px_30px_-12px_rgba(18,18,18,0.18)]">
+                  <Icon3D name={q.icon} tone={q.tone} size={44} />
+                  <p className="mt-3 text-[15px] font-medium">{q.title}</p>
+                  <p className="text-[13px] text-[#7c817b]">{q.body}</p>
+                </Link>
+              ))}
+            </div>
+          </section>
+
+          <section aria-labelledby="recent-title" className="rounded-[20px] border border-[#e4e6e3] bg-white p-5">
+            <div className="mb-3 flex items-center justify-between">
+              <h2 id="recent-title" className="text-[16px] font-medium">Recent bills</h2>
+              {bills.length > 0 && <Link href="/bills" className="text-[13px] font-medium text-[#3b5bdb]">See all bills</Link>}
+            </div>
+            {loading ? (
+              <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-12 animate-pulse rounded-[10px] bg-[#f4f5f3]" />)}</div>
+            ) : bills.length === 0 ? (
+              <div className="flex flex-col items-center gap-3 py-8 text-center">
+                <Icon3D name="upload" tone="green" size={52} />
+                <p className="text-[15px] font-medium">Your bills will appear here</p>
+                <p className="max-w-[340px] text-[14px] text-[#5f635e]">Scan a purchase bill and Go2GST reads the supplier, GSTIN and tax, and tells you how much credit you can claim.</p>
+                <Link href="/scan" className="mt-1 rounded-[10px] bg-[#3b5bdb] px-4 py-2.5 text-[14px] font-medium text-white">Scan your first bill</Link>
+              </div>
+            ) : (
+              <ul className="divide-y divide-[#eceeeb]">
+                {bills.map((bill) => (
+                  <li key={bill.id} className="flex items-center justify-between gap-3 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-[14px] font-medium">{bill.sellerName || "Unknown supplier"}</p>
+                      <p className="text-[12px] text-[#7c817b]">{bill.invoiceDate ? new Date(bill.invoiceDate).toLocaleDateString("en-IN") : "No date"}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      {bill.itcEligible && <span className="rounded-full bg-[#e6f3ec] px-2 py-0.5 text-[11px] text-[#1e7f4f]">Credit eligible</span>}
+                      {!bill.sellerGstin && <span className="rounded-full bg-[#fff1e8] px-2 py-0.5 text-[11px] text-[#c2410c]">No GSTIN</span>}
+                      <span className="text-[14px] font-medium tabular-nums">{bill.grandTotal ? fmt(Number(bill.grandTotal)) : "—"}</span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+
+        <div className="space-y-6">
+          <section aria-labelledby="due-title" className="rounded-[20px] border border-[#e4e6e3] bg-white p-5">
+            <div className="mb-4 flex items-center gap-3">
+              <Icon3D name="reports" tone="coral" size={36} />
+              <h2 id="due-title" className="text-[16px] font-medium">Coming up</h2>
+            </div>
+            <ul className="space-y-3">
+              {[{ name: "GSTR-1", what: "Sales return", ...gstr1 }, { name: "GSTR-3B", what: "Tax payment and summary", ...gstr3b }].map((d) => (
+                <li key={d.name} className="flex items-center justify-between gap-3 rounded-[12px] bg-[#f6f7f5] px-3 py-2.5">
+                  <div>
+                    <p className="text-[14px] font-medium">{d.name}</p>
+                    <p className="text-[12px] text-[#7c817b]">{d.what} · due {d.date.toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</p>
+                  </div>
+                  <span className={`rounded-full px-2.5 py-1 text-[12px] font-medium ${d.days <= 3 ? "bg-[#fff1e8] text-[#c2410c]" : d.days <= 7 ? "bg-[#fff7e6] text-[#b45309]" : "bg-[#e6f3ec] text-[#1e7f4f]"}`}>
+                    {d.days === 0 ? "Today" : `${d.days} days`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-[12px] text-[#7c817b]">Monthly filer dates. QRMP filers have quarterly dates; ask the assistant for yours.</p>
+          </section>
+
+          <section aria-labelledby="tips-title" className="rounded-[20px] border border-[#e4e6e3] bg-white p-5">
+            <div className="mb-3 flex items-center gap-3">
+              <Icon3D name="ai" tone="blue" size={36} />
+              <h2 id="tips-title" className="text-[16px] font-medium">What to fix</h2>
+            </div>
+            {insights?.summary.topInsights.length ? (
+              <ul className="space-y-3">
+                {insights.summary.topInsights.slice(0, 4).map((tip, i) => (
+                  <li key={i} className="flex gap-3">
+                    <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${tip.severity === "high" ? "bg-[#c2410c]" : tip.severity === "medium" ? "bg-[#b45309]" : "bg-[#3b5bdb]"}`} />
+                    <div>
+                      <p className="text-[14px]">{tip.title}</p>
+                      {tip.action && <p className="text-[12px] text-[#7c817b]">{tip.action}</p>}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-[14px] text-[#5f635e]">Nothing needs attention yet. As you add bills, Go2GST flags blocked credit, missing GSTINs and credit close to its deadline here.</p>
+            )}
+            <button onClick={() => askAssistant("What should I fix first to protect my input tax credit?")} className="mt-4 text-[13px] font-medium text-[#3b5bdb]">Ask the assistant what to fix first</button>
+          </section>
+        </div>
       </div>
+    </div>
+  );
+}
+
+function Stat({ icon, tone, label, value, note }: { icon: IconName; tone: Tone; label: string; value: string | null; note: string }) {
+  return (
+    <div className="rounded-[18px] border border-[#e4e6e3] bg-white p-4">
+      <Icon3D name={icon} tone={tone} size={36} />
+      <p className="mt-3 text-[13px] text-[#5f635e]">{label}</p>
+      {value === null ? <div className="mt-1 h-7 w-24 animate-pulse rounded bg-[#f4f5f3]" /> : <p className="mt-0.5 text-[24px] font-semibold tabular-nums tracking-tight">{value}</p>}
+      <p className="text-[12px] text-[#7c817b]">{note}</p>
     </div>
   );
 }

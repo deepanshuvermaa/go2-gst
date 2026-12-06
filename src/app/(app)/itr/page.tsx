@@ -8,7 +8,7 @@ import { Badge } from '@/components/ui/badge'
 const AY = '2026-27'
 const inr = (n: number) => `₹${Math.round(Number(n) || 0).toLocaleString('en-IN')}`
 
-const card = { background: '#eef2fb', borderRadius: '12px', padding: '1.25rem', marginBottom: '1.25rem' } as const
+const card = { background: '#eef1fb', borderRadius: '12px', padding: '1.25rem', marginBottom: '1.25rem' } as const
 const inputStyle = { height: '42px', borderRadius: '10px' } as const
 const label = { fontSize: '0.8rem', marginBottom: '4px', display: 'block', color: '#333' } as const
 
@@ -167,7 +167,7 @@ export default function ITRPage() {
   }
 
   return (
-    <div style={{ background: '#fcfcfc', minHeight: '100vh', padding: '2rem', maxWidth: '780px' }}>
+    <div style={{ background: '#ffffff', minHeight: '100vh', padding: '2rem', maxWidth: '780px' }}>
       <h1 style={{ fontSize: '1.5rem', fontWeight: 700, marginBottom: '0.25rem' }}>ITR Preparation — AY {AY}</h1>
       <p className="text-sm text-slate-600">Review this draft against your tax records before filing on the income tax portal.</p>
       <p style={{ color: '#666', marginBottom: '1.5rem', fontSize: '0.9rem' }}>
@@ -176,7 +176,7 @@ export default function ITRPage() {
 
       {/* Disclaimer */}
       <div style={{ background: '#fff3cd', borderRadius: '10px', padding: '0.85rem 1rem', marginBottom: '1.25rem', fontSize: '0.8rem', color: '#664d03' }}>
-        ⚠️ Automated estimate, not professional tax advice. Reconcile every figure with Form 26AS / AIS before filing. You remain responsible for the return.
+        Automated estimate, not professional tax advice. Reconcile every figure with Form 26AS / AIS before filing. You remain responsible for the return.
       </div>
 
       {/* Profile */}
@@ -200,7 +200,7 @@ export default function ITRPage() {
           </div>
         </div>
         <Button onClick={autofill} disabled={reconLoading} style={{ marginTop: '1rem', background: '#0ca678', color: '#fff', borderRadius: '10px', height: '42px', width: '100%' }}>
-          {reconLoading ? 'Reading your GST data…' : '⚡ Auto-fill income from my GST data'}
+          {reconLoading ? 'Reading your GST data…' : 'Auto-fill income from my GST data'}
         </Button>
       </div>
 
@@ -222,7 +222,7 @@ export default function ITRPage() {
             </div>
           )}
           {reconciled.warnings.map((w) => (
-            <p key={w} style={{ fontSize: '0.78rem', color: '#c92a2a', marginTop: '6px' }}>⚠️ {w}</p>
+            <p key={w} style={{ fontSize: '0.78rem', color: '#c92a2a', marginTop: '6px' }}>{w}</p>
           ))}
         </div>
       )}
@@ -319,7 +319,7 @@ export default function ITRPage() {
             })}
           </div>
           <p style={{ fontSize: '0.85rem', color: '#333', margin: '0.75rem 0 1.5rem', background: '#e7f5ff', padding: '0.75rem 1rem', borderRadius: '10px' }}>
-            💡 {result.recommendedReason} <strong>You save {inr(result.savingsVsOther)}.</strong>
+            {result.recommendedReason} <strong>You save {inr(result.savingsVsOther)}.</strong>
           </p>
 
           {/* Form + presumptive */}
@@ -362,8 +362,8 @@ export default function ITRPage() {
           <div style={card}>
             <p style={{ fontSize: '0.85rem', marginBottom: '0.75rem' }}>
               {result.reconciled
-                ? '✅ Engine and export totals reconcile to the rupee.'
-                : '⛔ Cross-check failed — do NOT file. Recompute.'}
+                ? 'Engine and export totals reconcile to the rupee.'
+                : 'Cross-check failed — do NOT file. Recompute.'}
             </p>
             <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
               <a href={`/api/itr/export?ay=${AY}&format=worksheet`} target="_blank" rel="noreferrer">

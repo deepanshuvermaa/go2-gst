@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const PUBLIC_PATHS = ["/", "/login", "/tools", "/legal/privacy", "/legal/terms", "/legal/refunds", "/api/auth/session", "/api/auth/logout", "/api/health", "/api/ready", "/api/telegram", "/api/itr/reminders", "/api/billing/webhook", "/manifest.json", "/sw.js"];
+const PUBLIC_PATHS = ["/", "/login", "/tools", "/legal/privacy", "/legal/terms", "/legal/refunds", "/api/auth/session", "/api/auth/logout", "/api/experiment", "/api/health", "/api/ready", "/api/telegram", "/api/itr/reminders", "/api/billing/webhook", "/manifest.json", "/sw.js"];
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
@@ -36,7 +36,11 @@ export function middleware(req: NextRequest) {
     return NextResponse.redirect(login);
   }
 
-  const response = NextResponse.next();
+  // Routes read this to enforce per-account feature switches. Always overwrite
+  // any client-supplied value.
+  const forwarded = new Headers(req.headers);
+  forwarded.set("x-go2gst-path", pathname);
+  const response = NextResponse.next({ request: { headers: forwarded } });
   response.headers.set("Cache-Control", "private, no-store");
   return response;
 }

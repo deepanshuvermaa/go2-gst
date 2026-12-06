@@ -30,7 +30,7 @@ interface Result {
   summary: { totalDebit: number; totalCredit: number; transactionCount: number; interestIncome: number; tdsDebits: number }
 }
 
-const card = { background: '#eef2fb', borderRadius: 14, padding: 20, marginBottom: 20 } as const
+const card = { background: '#eef1fb', borderRadius: 14, padding: 20, marginBottom: 20 } as const
 
 export default function BankStatementsPage() {
   const [file, setFile] = useState<File | null>(null)
@@ -71,7 +71,7 @@ export default function BankStatementsPage() {
   const rc = result?.reconciliation
 
   return (
-    <div style={{ background: '#fcfcfc', minHeight: '100vh', padding: 32, maxWidth: 860 }}>
+    <div style={{ background: '#ffffff', minHeight: '100vh', padding: 32, maxWidth: 860 }}>
       <h1 style={{ fontSize: 24, fontWeight: 700, marginBottom: 4 }}>Bank Statement</h1>
       <p style={{ color: '#666', marginBottom: 20, fontSize: 14 }}>
         Upload the same statement your CA asks for at ITR time. We read it, verify every line against the running balance, and pull out your interest income & TDS for your return.
@@ -79,7 +79,7 @@ export default function BankStatementsPage() {
 
       {/* What you need to provide */}
       <div style={{ ...card, background: '#e7f5ff' }}>
-        <strong style={{ fontSize: 15 }}>📋 What you need to provide</strong>
+        <strong style={{ fontSize: 15 }}>What you need to provide</strong>
         <ol style={{ margin: '10px 0 0', paddingLeft: 20, fontSize: 13.5, color: '#333', lineHeight: 1.7 }}>
           <li>Your bank's <strong>statement for the financial year</strong> (1 April – 31 March) — the account where your business income lands.</li>
           <li>Use the <strong>digital e-statement PDF</strong> downloaded from net-banking (or a <strong>CSV export</strong>). <span style={{ color: '#c92a2a' }}>Not a photo or scan</span> — those have no text to read.</li>
@@ -87,7 +87,7 @@ export default function BankStatementsPage() {
           <li>Tick <strong>“Save to my account”</strong> so the interest & TDS flow straight into your ITR.</li>
         </ol>
         <p style={{ fontSize: 12.5, color: '#555', marginTop: 10 }}>
-          ✅ Supported: text-based PDF, CSV &nbsp;·&nbsp; We show you a <strong>balance-reconciliation check</strong> so you can trust the numbers before filing.
+          Supported: text-based PDF, CSV &nbsp;·&nbsp; We show you a <strong>balance-reconciliation check</strong> so you can trust the numbers before filing.
         </p>
       </div>
 
@@ -97,10 +97,10 @@ export default function BankStatementsPage() {
         onDragLeave={() => setDragging(false)}
         onDrop={onDrop}
         onClick={() => inputRef.current?.click()}
-        style={{ background: dragging ? '#eef2fb' : '#fff', border: `2px dashed ${dragging ? '#3b5bdb' : '#ccc'}`, borderRadius: 14, padding: 40, textAlign: 'center', cursor: 'pointer', marginBottom: 16 }}
+        style={{ background: dragging ? '#eef1fb' : '#fff', border: `2px dashed ${dragging ? '#3b5bdb' : '#ccc'}`, borderRadius: 14, padding: 40, textAlign: 'center', cursor: 'pointer', marginBottom: 16 }}
       >
         <input ref={inputRef} type="file" accept=".pdf,.csv" hidden onChange={(e) => { setFile(e.target.files?.[0] ?? null); setResult(null) }} />
-        <p style={{ color: '#555', margin: 0 }}>{file ? `📄 ${file.name}` : 'Drag & drop your statement here, or click to browse (PDF / CSV)'}</p>
+        <p style={{ color: '#555', margin: 0 }}>{file ? `${file.name}` : 'Drag & drop your statement here, or click to browse (PDF / CSV)'}</p>
       </div>
 
       {askPassword && (
@@ -121,11 +121,11 @@ export default function BankStatementsPage() {
       </div>
 
       {notice && (
-        <div style={{ ...card, background: '#fff3cd', color: '#664d03', fontSize: 13.5 }}>⚠️ {notice}</div>
+        <div style={{ ...card, background: '#fff3cd', color: '#664d03', fontSize: 13.5 }}>{notice}</div>
       )}
 
       {result && result.ok && result.saveWarning && (
-        <div style={{ ...card, background: '#fff3cd', color: '#664d03', fontSize: 13 }}>⚠️ {result.saveWarning}</div>
+        <div style={{ ...card, background: '#fff3cd', color: '#664d03', fontSize: 13 }}>{result.saveWarning}</div>
       )}
 
       {result && result.ok && rc && (
@@ -133,7 +133,7 @@ export default function BankStatementsPage() {
           {/* Reconciliation verdict */}
           <div style={{ ...card, background: rc.statementBalanced ? '#ebfbee' : '#fff4e6', border: `1.5px solid ${rc.statementBalanced ? '#40c057' : '#ff922b'}` }}>
             <strong style={{ fontSize: 15 }}>
-              {rc.statementBalanced ? '✅ Statement reconciled — the numbers add up' : '⚠️ Reconciliation mismatch — review before using'}
+              {rc.statementBalanced ? 'Statement reconciled — the numbers add up' : 'Reconciliation mismatch — review before using'}
             </strong>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))', gap: 12, marginTop: 12, fontSize: 13 }}>
               <div><div style={{ color: '#888' }}>Opening</div><strong>{inr(rc.openingBalance)}</strong></div>
@@ -158,7 +158,7 @@ export default function BankStatementsPage() {
               { label: 'TDS Detected', value: inr(result.summary.tdsDebits), color: '#7048e8', note: '→ 26AS check' },
               { label: 'Transactions', value: String(result.summary.transactionCount), color: '#333' },
             ].map((s) => (
-              <div key={s.label} style={{ background: '#eef2fb', borderRadius: 12, padding: 14 }}>
+              <div key={s.label} style={{ background: '#eef1fb', borderRadius: 12, padding: 14 }}>
                 <div style={{ fontSize: 12, color: '#888' }}>{s.label}</div>
                 <div style={{ fontSize: 18, fontWeight: 700, color: s.color }}>{s.value}</div>
                 {s.note && <div style={{ fontSize: 11, color: '#999' }}>{s.note}</div>}
@@ -168,13 +168,13 @@ export default function BankStatementsPage() {
 
           {result.saved && (result.summary.interestIncome > 0 || result.summary.tdsDebits > 0) && (
             <div style={{ ...card, background: '#e7f5ff', fontSize: 13.5 }}>
-              💡 Saved. Your <strong>interest income</strong> and <strong>TDS</strong> will auto-fill when you compute your return.{' '}
+              Saved. Your <strong>interest income</strong> and <strong>TDS</strong> will auto-fill when you compute your return.{' '}
               <a href="/itr" style={{ color: '#3b5bdb', fontWeight: 600 }}>Go to ITR →</a>
             </div>
           )}
 
           {/* Transactions */}
-          <div style={{ background: '#eef2fb', borderRadius: 14, overflow: 'auto' }}>
+          <div style={{ background: '#eef1fb', borderRadius: 14, overflow: 'auto' }}>
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid #ddd', textAlign: 'left' }}>
@@ -187,7 +187,7 @@ export default function BankStatementsPage() {
                 {result.transactions.map((t, i) => (
                   <tr key={i} style={{ borderBottom: '1px solid #eee', background: t.balanceVerified ? undefined : '#fff4e6' }}>
                     <td style={{ padding: 10 }} title={t.balanceVerified ? 'Verified against running balance' : 'Amount did not match balance movement — check this row'}>
-                      {t.balanceVerified ? '✅' : '⚠️'}
+                      {t.balanceVerified ? 'Verified' : 'Check'}
                     </td>
                     <td style={{ padding: 10, whiteSpace: 'nowrap' }}>{t.date}</td>
                     <td style={{ padding: 10 }}>{t.description}</td>

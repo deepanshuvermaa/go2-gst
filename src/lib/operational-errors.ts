@@ -10,7 +10,7 @@ type ErrorEvent =
   | "billing_webhook_failed"
   | "telegram_update_failed";
 
-type Details = { route?: string; method?: string };
+type Details = { route?: string; method?: string; userId?: string };
 
 const recentExports = new Map<string, number>();
 
@@ -29,6 +29,7 @@ export async function reportOperationalError(event: ErrorEvent, details: Details
   const route = details.route && /^\/[a-z0-9/_.[\]()\-]{0,159}$/i.test(details.route) ? details.route : undefined;
   const method = details.method && /^(GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS)$/.test(details.method) ? details.method : undefined;
   console.error(JSON.stringify({ event, route, method }));
+  await recordForAdmins(event, route, method, details.userId);
 
   const endpoint = exportEndpoint();
   if (!endpoint) return;
@@ -73,5 +74,17 @@ export async function reportOperationalError(event: ErrorEvent, details: Details
     if (!response.ok) throw new Error("Monitoring collector rejected log");
   } catch {
     console.error(JSON.stringify({ event: "monitoring_export_failed" }));
+  }
+}
+
+// Keeps a copy in the database so admins can see which real users hit which
+// failures. Best effort: a database outage must not hide the original error.
+async function recordForAdmins(event: string, route?: string, method?: string, userId?: string) {
+  if (!process.env.DATABASE_URL) return;
+  try {
+    const { db } = await import("./db");
+    await db.errorEvent.create({ data: { event, route, method, userId: userId && /^[\w-]{1,64}$/.test(userId) ? userId : undefined } });
+  } catch {
+    console.error(JSON.stringify({ event: "error_record_failed" }));
   }
 }

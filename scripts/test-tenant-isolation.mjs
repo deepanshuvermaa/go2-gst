@@ -166,6 +166,7 @@ after(async () => {
 
 const protectedRoutes = {
   "account/deletion": ["POST"], "account/export": ["GET"],
+  "admin/users": ["GET", "POST", "PATCH"], "admin/activity": ["GET", "PATCH"], feedback: ["POST"], onboarding: ["GET"],
   audit: ["GET"], "auth/profile": ["GET", "PUT"], "bank-statement": ["POST"], billing: ["GET", "POST"],
   "billing/invoices/[id]": ["GET"], "billing/trial": ["POST"],
   ca: ["GET", "POST"], "ca-report": ["GET"], chat: ["POST"],
@@ -183,7 +184,7 @@ const protectedRoutes = {
 };
 const serviceRoutes = {
   "auth/session": ["POST"], "auth/logout": ["POST"], health: ["GET"], ready: ["GET"],
-  "itr/reminders": ["GET"], telegram: ["POST"], "billing/webhook": ["POST"],
+  "itr/reminders": ["GET"], telegram: ["POST"], "billing/webhook": ["POST"], experiment: ["POST"],
 };
 
 test("every API handler has an authentication test or a service test", async () => {
@@ -344,6 +345,28 @@ test("local GSTIN validation, untrusted invoice text and unsafe uploads", async 
     form.set("file", new Blob(["not an image"], { type: "image/png" }), "bill.png");
     await expectStatus(await request("POST", route, primary, { body: form }), 415);
   }
+});
+
+test("admin routes refuse non-admin accounts", async () => {
+  await json("GET", "admin/users", primary, undefined, 403);
+  await json("POST", "admin/users", primary, { phone: "+919000000001" }, 403);
+  await json("PATCH", "admin/users", primary, { userId: other.id, action: "revokeAccess" }, 403);
+  await json("GET", "admin/activity", primary, undefined, 403);
+  await json("PATCH", "admin/activity", primary, { feedbackId: "x" }, 403);
+  assert.equal((await db.user.findUnique({ where: { id: other.id } })).suspendedAt, null);
+});
+
+test("landing experiment events accept only known headlines and events", async () => {
+  await expectStatus(await request("POST", "experiment", null, { json: { experiment: "hero-2026-12", variant: "leaks", event: "view" } }), 204);
+  await expectStatus(await request("POST", "experiment", null, { json: { experiment: "hero-2026-12", variant: "made-up", event: "view" } }), 400);
+  await expectStatus(await request("POST", "experiment", null, { json: { experiment: "hero-2026-12", variant: "leaks", event: "signup" } }), 400);
+  assert.equal(await db.experimentEvent.count({ where: { variant: "leaks", event: "view" } }) >= 1, true);
+});
+
+test("feedback is recorded for the signed-in account only", async () => {
+  await json("POST", "feedback", primary, { userId: other.id, message: "Scan page is slow", page: "/scan" }, 201);
+  const saved = await db.feedback.findFirst({ where: { message: "Scan page is slow" }, orderBy: { createdAt: "desc" } });
+  assert.equal(saved.userId, primary.id);
 });
 
 test("chat context and rate limits are scoped by the authenticated account", async () => {

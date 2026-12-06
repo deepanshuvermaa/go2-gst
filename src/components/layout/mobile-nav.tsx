@@ -3,64 +3,63 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { Icon, type IconName } from "@/components/ui/icon";
+import { Icon } from "@/components/ui/icon";
+import { Icon3D } from "@/components/ui/icon-3d";
+import { FeedbackButton } from "@/components/feedback-button";
+import { visibleGroups, type Me } from "./nav";
 
-const mainTabs: { href: string; label: string; icon: IconName }[] = [
+const TABS = [
   { href: "/dashboard", label: "Home", icon: "dashboard" },
-  { href: "/scan", label: "Scan", icon: "scan" },
-  { href: "/chat", label: "Ask AI", icon: "chat" },
-  { href: "/bills", label: "Bills", icon: "bills" },
-];
+  { href: "/scan", label: "Scan", icon: "scan", feature: "scan" },
+  { href: "/bills", label: "Bills", icon: "bills", feature: "bills" },
+  { href: "/reports", label: "Returns", icon: "reports", feature: "returns" },
+] as const;
 
-const moreItems: { href: string; label: string; icon: IconName }[] = [
-  { href: "/import", label: "Import Data", icon: "import" },
-  { href: "/vendors", label: "Vendors", icon: "vendors" },
-  { href: "/bank-statements", label: "Bank Statement", icon: "bank" },
-  { href: "/itr", label: "ITR Filing", icon: "itr" },
-  { href: "/financials", label: "P&L / Balance Sheet", icon: "financials" },
-  { href: "/reports", label: "GST Returns", icon: "reports" },
-  { href: "/ca-report", label: "CA Report", icon: "ca-report" },
-  { href: "/ca", label: "Accountant access", icon: "ca-report" },
-  { href: "/reconciliation", label: "Reconciliation", icon: "reconciliation" },
-  { href: "/segregation", label: "Segregation", icon: "segregation" },
-  { href: "/audit", label: "Audit", icon: "audit" },
-  { href: "/settings", label: "Settings", icon: "settings" },
-];
-
-export function MobileNav() {
+export function MobileNav({ me }: { me: Me }) {
   const pathname = usePathname();
-  const [showMore, setShowMore] = useState(false);
+  const [open, setOpen] = useState(false);
+  const tabs = TABS.filter((tab) => !("feature" in tab) || !me.disabledFeatures.includes(tab.feature));
 
   return (
     <>
-      {showMore && (
-        <div className="md:hidden fixed inset-0 z-[60]" onClick={() => setShowMore(false)}>
+      {open && (
+        <div className="fixed inset-0 z-[60] md:hidden" onClick={() => setOpen(false)}>
           <div className="absolute inset-0 bg-black/30" />
-          <div className="absolute bottom-[68px] left-0 right-0 bg-[#fcfcfc] border-t border-[#e2e8f0] rounded-t-[16px] p-4 space-y-1" onClick={e => e.stopPropagation()}>
-            {moreItems.map(({ href, label, icon }) => (
-              <Link key={href} href={href} onClick={() => setShowMore(false)} className={`flex items-center gap-2.5 px-3 py-2.5 rounded-[8px] text-[13px] font-medium ${pathname === href ? "bg-[#eef2fb] text-[#3b5bdb]" : "text-[#4a5568]"}`}>
-                <Icon name={icon} size={16} />
-                {label}
-              </Link>
+          <div
+            role="dialog"
+            aria-label="All sections"
+            className="absolute inset-x-0 bottom-[68px] max-h-[70vh] space-y-4 overflow-y-auto rounded-t-[20px] bg-white p-4"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {visibleGroups(me).map((group) => (
+              <div key={group.title}>
+                <p className="px-1 pb-2 text-[12px] font-medium text-[#7c817b]">{group.title}</p>
+                <div className="grid grid-cols-3 gap-2">
+                  {group.items.map(({ href, label, icon, tone }) => (
+                    <Link key={href} href={href} onClick={() => setOpen(false)} className="flex flex-col items-center gap-1.5 rounded-[12px] p-2 text-center text-[12px] text-[#121212] hover:bg-[#f6f7f5]">
+                      <Icon3D name={icon} tone={tone} size={38} />
+                      {label}
+                    </Link>
+                  ))}
+                </div>
+              </div>
             ))}
+            <FeedbackButton className="h-11 w-full" />
           </div>
         </div>
       )}
 
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-50 h-[68px] bg-[rgba(252,252,252,0.92)] backdrop-blur-[16px] border-t border-[#e2e8f0]" aria-label="Mobile">
-        <div className="flex items-center justify-around h-full px-2">
-          {mainTabs.map(({ href, label, icon }) => {
-            const active = pathname === href;
-            return (
-              <Link key={href} href={href} className={`flex flex-col items-center gap-0.5 min-w-[44px] min-h-[44px] justify-center ${active ? "text-[#3b5bdb]" : "text-[#94a3b8]"}`}>
-                <Icon name={icon} size={20} />
-                <span className="text-[10px] font-medium">{label}</span>
-              </Link>
-            );
-          })}
-          <button onClick={() => setShowMore(!showMore)} className={`flex flex-col items-center gap-0.5 min-w-[44px] min-h-[44px] justify-center ${showMore ? "text-[#3b5bdb]" : "text-[#94a3b8]"}`}>
-            <svg className="w-[20px] h-[20px]" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><circle cx="9" cy="3" r="1.5"/><circle cx="9" cy="9" r="1.5"/><circle cx="9" cy="15" r="1.5"/></svg>
-            <span className="text-[10px] font-medium">More</span>
+      <nav className="fixed inset-x-0 bottom-0 z-50 h-[68px] border-t border-[#e4e6e3] bg-white/95 backdrop-blur md:hidden" aria-label="Mobile">
+        <div className="flex h-full items-center justify-around px-2">
+          {tabs.map(({ href, label, icon }) => (
+            <Link key={href} href={href} className={`flex min-h-[44px] min-w-[52px] flex-col items-center justify-center gap-0.5 ${pathname === href ? "text-[#3b5bdb]" : "text-[#7c817b]"}`}>
+              <Icon name={icon} size={20} />
+              <span className="text-[11px] font-medium">{label}</span>
+            </Link>
+          ))}
+          <button onClick={() => setOpen(!open)} aria-expanded={open} className={`flex min-h-[44px] min-w-[52px] flex-col items-center justify-center gap-0.5 ${open ? "text-[#3b5bdb]" : "text-[#7c817b]"}`}>
+            <svg className="h-5 w-5" viewBox="0 0 18 18" fill="currentColor" aria-hidden><circle cx="3" cy="9" r="1.6" /><circle cx="9" cy="9" r="1.6" /><circle cx="15" cy="9" r="1.6" /></svg>
+            <span className="text-[11px] font-medium">More</span>
           </button>
         </div>
       </nav>

@@ -104,7 +104,7 @@ export default async function LegalPage({ params }: { params: Promise<{ doc: str
               {body.map((line) => <p key={line}>{line}</p>)}
             </section>
           ))}
-          <section className="space-y-2 rounded-xl bg-[#eef2fb] p-5">
+          <section className="space-y-2 rounded-xl bg-[#eef1fb] p-5">
             <h2 className="text-lg font-semibold">Contact and grievances</h2>
             <p>Support: <a className="underline" href={`mailto:${operator.email}`}>{operator.email}</a></p>
             <p>

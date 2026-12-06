@@ -18,7 +18,7 @@ export default function ToolsPage() {
       <h1 className="text-3xl font-semibold">GST and income tax tools</h1>
       <GstTools />
       <SalaryTaxEstimator />
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#eef2fb] p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#eef1fb] p-5">
         <p className="text-sm">Scan a purchase bill and check it against your own records.</p>
         <Link href="/scan" className="rounded-md bg-[#3b5bdb] px-4 py-2 text-sm text-white">Scan a bill</Link>
       </div>

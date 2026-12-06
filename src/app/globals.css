@@ -2,16 +2,16 @@
 
 @theme {
   /* Surface Language */
-  --color-canvas: #fcfcfc;
+  --color-canvas: #f4f5f3;
   --color-surface: #eef2fb;
   --color-surface-active: #d6e4ff;
-  --color-border: #e2e8f0;
+  --color-border: #e4e6e3;
   --color-border-hover: #94a3b8;
 
   /* Text */
-  --color-text-primary: #1a1a2e;
-  --color-text-secondary: #4a5568;
-  --color-text-muted: #94a3b8;
+  --color-text-primary: #121212;
+  --color-text-secondary: #5f635e;
+  --color-text-muted: #7c817b;
 
   /* Brand */
   --color-primary: #3b5bdb;
@@ -61,7 +61,7 @@
   }
 
   body {
-    font-family: var(--font-body);
+    font-family: var(--font-geist), var(--font-body), ui-sans-serif, system-ui, sans-serif;
     background-color: var(--color-canvas);
     color: var(--color-text-primary);
     font-size: 14px;
@@ -70,7 +70,7 @@
   }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: var(--font-heading);
+    font-family: var(--font-geist), var(--font-heading), ui-sans-serif, system-ui, sans-serif;
     color: var(--color-text-primary);
     line-height: 1.1;
     font-weight: 600;
@@ -110,3 +110,14 @@
 }
 
 .animate-spin { animation: spin 1s linear infinite; }
+
+/* Landing hero: notes and coins falling past the illustration, and the lens glint. */
+@keyframes money-fall {
+  0% { transform: translate3d(-8px, -60px, 0) rotate(-15deg); opacity: 0; }
+  12%, 88% { opacity: 1; }
+  100% { transform: translate3d(14px, 640px, 0) rotate(210deg); opacity: 0; }
+}
+@keyframes glint {
+  0%, 72%, 100% { opacity: 0; transform: translateX(-14px); }
+  84% { opacity: 0.95; transform: translateX(12px); }
+}

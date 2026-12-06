@@ -6,6 +6,8 @@ import { hashToken } from "@/lib/service-auth";
 import { readLimitedBody, UploadError, uploadErrorResponse } from "@/lib/uploads";
 import { reportOperationalError } from "@/lib/operational-errors";
 import { LEGAL_VERSION } from "@/lib/legal";
+import { isSuperAdminPhone } from "@/lib/features";
+import { HERO_COOKIE, HERO_EXPERIMENT, isHeroVariant } from "@/lib/hero-variants";
 
 export const dynamic = "force-dynamic";
 
@@ -42,7 +44,7 @@ export async function POST(req: NextRequest) {
     const user = await db.$transaction(async (transaction) => {
       // Claim a legacy phone-only account once. A Firebase identity cannot be
       // replaced through the session endpoint, even when the phone was recycled.
-      const [account] = await transaction.$queryRaw<{ id: string; phone: string; name: string | null }[]>`
+      const [account] = await transaction.$queryRaw<{ id: string; phone: string; name: string | null; suspendedAt: Date | null; inserted: boolean }[]>`
         INSERT INTO "User" ("id", "phone", "firebaseUid", "termsVersion", "termsAcceptedAt", "updatedAt")
         VALUES (${crypto.randomUUID()}, ${phone}, ${decoded.uid}, ${LEGAL_VERSION}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
         ON CONFLICT ("phone") DO UPDATE
@@ -52,9 +54,24 @@ export async function POST(req: NextRequest) {
                 THEN EXCLUDED."termsAcceptedAt" ELSE "User"."termsAcceptedAt" END
           WHERE "User"."deletionRequestedAt" IS NULL
             AND ("User"."firebaseUid" IS NULL OR "User"."firebaseUid" = EXCLUDED."firebaseUid")
-        RETURNING "id", "phone", "name"
+        RETURNING "id", "phone", "name", "suspendedAt", (xmax = 0) AS "inserted"
       `;
       if (!account) return null;
+      // Credit a new sign-up to the landing headline this visitor was shown.
+      const heroVariant = req.cookies.get(HERO_COOKIE)?.value;
+      if (account.inserted && isHeroVariant(heroVariant)) {
+        await transaction.experimentEvent.create({ data: { experiment: HERO_EXPERIMENT, variant: heroVariant, event: "signup" } });
+      }
+      if (isSuperAdminPhone(phone)) {
+        await transaction.user.update({ where: { id: account.id }, data: { role: "ADMIN", suspendedAt: null, suspendReason: null } });
+      } else if (process.env.SIGNUP_REQUIRES_APPROVAL === "true" && account.inserted) {
+        // New accounts wait for an admin when approval mode is on.
+        await transaction.user.update({ where: { id: account.id }, data: { suspendedAt: new Date(), suspendReason: "PENDING_APPROVAL" } });
+        return { ...account, suspendedAt: new Date(), suspendReason: "PENDING_APPROVAL" };
+      } else if (account.suspendedAt) {
+        const { suspendReason } = await transaction.user.findUniqueOrThrow({ where: { id: account.id }, select: { suspendReason: true } });
+        return { ...account, suspendReason };
+      }
 
       await transaction.session.create({
         data: {
@@ -63,9 +80,16 @@ export async function POST(req: NextRequest) {
           expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
         },
       });
-      return account;
+      return { ...account, suspendReason: null as string | null };
     });
     if (!user) return NextResponse.json({ error: "This sign-in needs account recovery" }, { status: 409 });
+    if (user.suspendedAt) {
+      return NextResponse.json({
+        error: user.suspendReason === "PENDING_APPROVAL"
+          ? "Your account is waiting for an admin to approve it. Try signing in again later."
+          : "Your access has been revoked. Contact support if you think this is a mistake.",
+      }, { status: 403 });
+    }
 
     const res = NextResponse.json({ success: true, user: { id: user.id, phone: user.phone, name: user.name } });
     res.cookies.set("session", token, {

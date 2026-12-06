@@ -76,8 +76,8 @@ export default function CreateInvoicePage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="font-[var(--font-heading)] text-[24px] font-semibold text-[#1a1a2e]">Create Invoice</h1>
-          <p className="text-[13px] text-[#94a3b8] mt-1">Generate GST-compliant tax invoices</p>
+          <h1 className="font-[family-name:var(--font-serif-display)] font-normal text-[24px] font-semibold text-[#121212]">Create Invoice</h1>
+          <p className="text-[13px] text-[#7c817b] mt-1">Generate GST-compliant tax invoices</p>
         </div>
         {company?.name && <Badge variant="success">Profile: {company.name}</Badge>}
         {!company?.name && <Badge variant="error">Set up profile in Settings first</Badge>}
@@ -90,8 +90,8 @@ export default function CreateInvoicePage() {
       </div>
 
       {/* Buyer Details */}
-      <div className="rounded-[14px] border border-[#e2e8f0] p-5 space-y-3">
-        <h2 className="font-[var(--font-heading)] text-[14px] font-semibold text-[#1a1a2e]">Bill To</h2>
+      <div className="rounded-[14px] border border-[#e4e6e3] p-5 space-y-3">
+        <h2 className="font-[family-name:var(--font-serif-display)] font-normal text-[14px] font-semibold text-[#121212]">Bill To</h2>
         <div className="grid grid-cols-2 gap-3">
           <Input label="Name" value={buyer.name} onChange={(e) => setBuyer({ ...buyer, name: e.target.value })} placeholder="Customer name" />
           <Input label="GSTIN" value={buyer.gstin} onChange={(e) => setBuyer({ ...buyer, gstin: e.target.value })} placeholder="Optional" />
@@ -104,12 +104,12 @@ export default function CreateInvoicePage() {
       </div>
 
       {/* Line Items */}
-      <div className="rounded-[14px] border border-[#e2e8f0] overflow-hidden">
-        <div className="px-5 py-3 bg-[#fcfcfc] border-b border-[#e2e8f0] flex items-center justify-between">
-          <h2 className="font-[var(--font-heading)] text-[14px] font-semibold text-[#1a1a2e]">Items</h2>
+      <div className="rounded-[14px] border border-[#e4e6e3] overflow-hidden">
+        <div className="px-5 py-3 bg-[#ffffff] border-b border-[#e4e6e3] flex items-center justify-between">
+          <h2 className="font-[family-name:var(--font-serif-display)] font-normal text-[14px] font-semibold text-[#121212]">Items</h2>
           <button onClick={addItem} className="text-[12px] font-medium text-[#3b5bdb] hover:underline">+ Add Item</button>
         </div>
-        <div className="divide-y divide-[#e2e8f0]">
+        <div className="divide-y divide-[#e4e6e3]">
           {items.map((item, idx) => (
             <div key={idx} className="px-5 py-3 grid grid-cols-[1fr_100px_60px_80px_60px_30px] gap-2 items-end">
               <Input label={idx === 0 ? "Description" : undefined} value={item.description} onChange={(e) => updateItem(idx, "description", e.target.value)} placeholder="Item name" />
@@ -117,17 +117,17 @@ export default function CreateInvoicePage() {
               <Input label={idx === 0 ? "Qty" : undefined} value={item.quantity} onChange={(e) => updateItem(idx, "quantity", e.target.value)} placeholder="1" />
               <Input label={idx === 0 ? "Rate (₹)" : undefined} value={item.rate} onChange={(e) => updateItem(idx, "rate", e.target.value)} placeholder="0" />
               <Input label={idx === 0 ? "GST%" : undefined} value={item.gstRate} onChange={(e) => updateItem(idx, "gstRate", e.target.value)} placeholder="18" />
-              <button onClick={() => removeItem(idx)} className="h-[44px] text-[#ef4444] text-[16px] hover:bg-[#ef4444]/5 rounded-[8px]">×</button>
+              <button onClick={() => removeItem(idx)} className="h-[44px] text-[#c2410c] text-[16px] hover:bg-[#c2410c]/5 rounded-[8px]">×</button>
             </div>
           ))}
         </div>
       </div>
 
       {/* Totals */}
-      <div className="rounded-[14px] border border-[#e2e8f0] p-5 max-w-[300px] ml-auto space-y-2">
-        <div className="flex justify-between text-[13px]"><span className="text-[#94a3b8]">Subtotal</span><span className="text-[#1a1a2e] tabular-nums">₹{subtotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
-        <div className="flex justify-between text-[13px]"><span className="text-[#94a3b8]">{isInterState ? "IGST" : "CGST + SGST"}</span><span className="text-[#1a1a2e] tabular-nums">₹{totalGst.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
-        <div className="border-t border-[#e2e8f0] pt-2 flex justify-between"><span className="text-[14px] font-semibold text-[#1a1a2e]">Grand Total</span><span className="text-[14px] font-semibold text-[#1a1a2e] tabular-nums">₹{grandTotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+      <div className="rounded-[14px] border border-[#e4e6e3] p-5 max-w-[300px] ml-auto space-y-2">
+        <div className="flex justify-between text-[13px]"><span className="text-[#7c817b]">Subtotal</span><span className="text-[#121212] tabular-nums">₹{subtotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+        <div className="flex justify-between text-[13px]"><span className="text-[#7c817b]">{isInterState ? "IGST" : "CGST + SGST"}</span><span className="text-[#121212] tabular-nums">₹{totalGst.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
+        <div className="border-t border-[#e4e6e3] pt-2 flex justify-between"><span className="text-[14px] font-semibold text-[#121212]">Grand Total</span><span className="text-[14px] font-semibold text-[#121212] tabular-nums">₹{grandTotal.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span></div>
       </div>
 
       <Button variant="primary" size="lg" onClick={generate} loading={generating}>Generate Invoice →</Button>

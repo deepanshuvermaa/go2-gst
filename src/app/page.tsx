@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
+import { TaiHero } from "@/components/landing/tai-hero";
 
 
 const display = "font-[family-name:var(--font-serif-display)] font-normal tracking-[-0.01em]";
@@ -50,8 +51,9 @@ export default function Home() {
       </header>
 
       <main>
+        <TaiHero />
         <section className="mx-auto max-w-[1180px] px-5 pb-20 pt-24 text-center md:pt-32">
-          <h1 className={`${display} text-[clamp(46px,8.4vw,116px)] leading-[0.98]`}>
+          <h2 className={`${display} text-[clamp(46px,8.4vw,116px)] leading-[0.98]`}>
             Snap the bill{" "}
             <span aria-hidden className="inline-block h-[0.82em] w-[0.62em] -rotate-6 rounded-[6px] border border-[#d9dcd8] bg-white p-[0.08em] align-[-0.06em] shadow-[0_8px_24px_rgba(18,18,18,0.08)]">
               <span className="block h-[0.05em] w-3/4 rounded bg-[#121212]" />
@@ -65,7 +67,7 @@ export default function Home() {
               +₹4,320
             </span>
             , and hand it to your CA.
-          </h1>
+          </h2>
           <p className="mx-auto mt-8 max-w-[600px] text-[18px] leading-[1.55] text-[#5f635e]">
             Go2GST reads your purchase bills, checks them against GSTR-2B, and prepares GSTR-1, GSTR-3B and income tax
             drafts for you and your accountant to review.

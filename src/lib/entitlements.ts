@@ -12,8 +12,13 @@ export class QuotaExceededError extends Error {
 
 function entitlement(userId: string) {
   return Prisma.sql`
-    SELECT p.*, date_trunc('month', timezone('Asia/Kolkata', CURRENT_TIMESTAMP))::date AS "periodStart"
+    -- An admin override on the account replaces the plan's limit.
+    SELECT p.id, p.name, p."monthlyPricePaise",
+      COALESCE(o."captureLimitOverride", p."captureLimit") AS "captureLimit",
+      COALESCE(o."aiRequestLimitOverride", p."aiRequestLimit") AS "aiRequestLimit",
+      date_trunc('month', timezone('Asia/Kolkata', CURRENT_TIMESTAMP))::date AS "periodStart"
     FROM "Plan" p
+    LEFT JOIN "User" o ON o.id = ${userId}
     WHERE p.id = COALESCE((
       SELECT s."planId" FROM "Subscription" s
       WHERE s."userId" = ${userId} AND s.status IN ('ACTIVE', 'PAST_DUE', 'ENDED')

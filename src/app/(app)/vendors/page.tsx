@@ -104,20 +104,20 @@ export default function VendorsPage() {
   const fmt = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
   const gradeColor = (g: string) =>
     g === "A"
-      ? "text-[#22c55e] bg-[#22c55e]/10"
+      ? "text-[#1e7f4f] bg-[#1e7f4f]/10"
       : g === "B"
       ? "text-[#3b82f6] bg-[#3b82f6]/10"
       : g === "C"
-      ? "text-[#f59e0b] bg-[#f59e0b]/10"
-      : "text-[#ef4444] bg-[#ef4444]/10";
+      ? "text-[#b45309] bg-[#b45309]/10"
+      : "text-[#c2410c] bg-[#c2410c]/10";
 
   if (loading)
     return (
       <div className="space-y-6">
-        <h1 className="text-[22px] font-semibold text-[#1a1a2e]">Vendor Report Card</h1>
+        <h1 className="text-[22px] font-semibold text-[#121212]">Vendor Report Card</h1>
         <div className="space-y-3">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-[70px] rounded-[10px] bg-[#eef2fb] animate-pulse" />
+            <div key={i} className="h-[70px] rounded-[10px] bg-[#eef1fb] animate-pulse" />
           ))}
         </div>
       </div>
@@ -126,20 +126,20 @@ export default function VendorsPage() {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-[22px] font-semibold text-[#1a1a2e]">Vendor Report Card</h1>
-        <p className="text-[12px] text-[#94a3b8] mt-0.5">
+        <h1 className="text-[22px] font-semibold text-[#121212]">Vendor Report Card</h1>
+        <p className="text-[12px] text-[#7c817b] mt-0.5">
           Grade A = full ITC, F = losing money. Tap a vendor to see product breakdown.
         </p>
       </div>
 
       {vendors.length === 0 ? (
-        <div className="bg-[#eef2fb] rounded-[12px] p-6 text-center">
-          <p className="text-[13px] text-[#4a5568]">Scan some bills to see vendor analysis.</p>
+        <div className="bg-[#eef1fb] rounded-[12px] p-6 text-center">
+          <p className="text-[13px] text-[#5f635e]">Scan some bills to see vendor analysis.</p>
         </div>
       ) : (
         <div className="space-y-2">
           {vendors.map((v) => (
-            <div key={v.id} className="bg-[#fcfcfc] border border-[#e2e8f0] rounded-[10px] overflow-hidden">
+            <div key={v.id} className="bg-[#ffffff] border border-[#e4e6e3] rounded-[10px] overflow-hidden">
               {/* Vendor row */}
               <button
                 className="w-full p-3 text-left"
@@ -151,36 +151,36 @@ export default function VendorsPage() {
                       <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded ${gradeColor(v.grade)}`}>
                         {v.grade}
                       </span>
-                      <p className="text-[13px] font-medium text-[#1a1a2e] truncate">{v.name}</p>
+                      <p className="text-[13px] font-medium text-[#121212] truncate">{v.name}</p>
                       {v.products.length > 0 && (
-                        <span className="text-[10px] text-[#94a3b8]">{v.products.length} product{v.products.length !== 1 ? "s" : ""}</span>
+                        <span className="text-[10px] text-[#7c817b]">{v.products.length} product{v.products.length !== 1 ? "s" : ""}</span>
                       )}
                     </div>
                     <div className="flex items-center gap-2 mt-0.5">
-                      <p className="text-[10px] text-[#94a3b8] font-mono">{v.gstin}</p>
+                      <p className="text-[10px] text-[#7c817b] font-mono">{v.gstin}</p>
                       {v.state && <span className="text-[10px] text-[#3b5bdb]">{v.state}</span>}
                     </div>
                   </div>
                   <div className="text-right">
                     {v.itcLost > 0 && (
-                      <p className="text-[12px] font-semibold text-[#ef4444]">-{fmt(v.itcLost)} lost</p>
+                      <p className="text-[12px] font-semibold text-[#c2410c]">-{fmt(v.itcLost)} lost</p>
                     )}
                     {v.itcEarned > 0 && (
-                      <p className="text-[11px] text-[#22c55e]">+{fmt(v.itcEarned)} earned</p>
+                      <p className="text-[11px] text-[#1e7f4f]">+{fmt(v.itcEarned)} earned</p>
                     )}
                     {v.totalSpend && (
-                      <p className="text-[10px] text-[#94a3b8]">{fmt(Number(v.totalSpend))} total</p>
+                      <p className="text-[10px] text-[#7c817b]">{fmt(Number(v.totalSpend))} total</p>
                     )}
                   </div>
                 </div>
 
                 {v.grade === "F" && v.gstin === "—" && (
-                  <p className="text-[11px] text-[#ef4444] mt-1.5 bg-[#fde8e8]/50 rounded p-1.5 text-left">
+                  <p className="text-[11px] text-[#c2410c] mt-1.5 bg-[#fde8e8]/50 rounded p-1.5 text-left">
                     Switch to registered vendors (Amazon Business, Flipkart Wholesale) to claim ITC.
                   </p>
                 )}
                 {v.grade === "F" && v.gstin !== "—" && (
-                  <p className="text-[11px] text-[#ef4444] mt-1.5 bg-[#fde8e8]/50 rounded p-1.5 text-left">
+                  <p className="text-[11px] text-[#c2410c] mt-1.5 bg-[#fde8e8]/50 rounded p-1.5 text-left">
                     Check if this vendor is filing GSTR-1 — denied ITC means lost money.
                   </p>
                 )}
@@ -188,27 +188,27 @@ export default function VendorsPage() {
 
               {/* Product breakdown (expandable) */}
               {expanded === v.id && v.products.length > 0 && (
-                <div className="border-t border-[#e2e8f0] bg-[#eef2fb]/20 p-3">
-                  <p className="text-[11px] font-medium text-[#4a5568] mb-2">Products / Services purchased</p>
+                <div className="border-t border-[#e4e6e3] bg-[#eef1fb]/20 p-3">
+                  <p className="text-[11px] font-medium text-[#5f635e] mb-2">Products / Services purchased</p>
                   <div className="space-y-1.5">
                     {v.products.map((p, i) => (
                       <div key={i} className="flex items-center justify-between text-[12px]">
                         <div className="flex-1 min-w-0">
-                          <span className="text-[#1a1a2e] truncate block max-w-[200px]">{p.description}</span>
+                          <span className="text-[#121212] truncate block max-w-[200px]">{p.description}</span>
                           <div className="flex items-center gap-1.5 mt-0.5">
                             <span className={`text-[10px] px-1 py-0.5 rounded ${p.productType === "SERVICES" ? "bg-[#ede9fe] text-[#7c3aed]" : "bg-[#dcfce7] text-[#16a34a]"}`}>
                               {p.productType}
                             </span>
                             {p.hsnCode && (
-                              <span className="text-[10px] text-[#94a3b8] font-mono">HSN {p.hsnCode}</span>
+                              <span className="text-[10px] text-[#7c817b] font-mono">HSN {p.hsnCode}</span>
                             )}
-                            <span className="text-[10px] text-[#94a3b8]">{p.count}×</span>
+                            <span className="text-[10px] text-[#7c817b]">{p.count}×</span>
                           </div>
                         </div>
                         <div className="text-right ml-3 shrink-0">
-                          <p className="text-[12px] font-medium text-[#1a1a2e]">{fmt(p.totalSpend)}</p>
+                          <p className="text-[12px] font-medium text-[#121212]">{fmt(p.totalSpend)}</p>
                           {p.totalTax > 0 && (
-                            <p className="text-[10px] text-[#94a3b8]">+{fmt(p.totalTax)} tax</p>
+                            <p className="text-[10px] text-[#7c817b]">+{fmt(p.totalTax)} tax</p>
                           )}
                         </div>
                       </div>
@@ -218,8 +218,8 @@ export default function VendorsPage() {
               )}
 
               {expanded === v.id && v.products.length === 0 && v.gstin !== "—" && (
-                <div className="border-t border-[#e2e8f0] bg-[#eef2fb]/20 p-3">
-                  <p className="text-[11px] text-[#94a3b8]">No line item data available for this vendor.</p>
+                <div className="border-t border-[#e4e6e3] bg-[#eef1fb]/20 p-3">
+                  <p className="text-[11px] text-[#7c817b]">No line item data available for this vendor.</p>
                 </div>
               )}
             </div>

@@ -74,7 +74,7 @@ export async function GET(req: NextRequest) {
     }
 
     const msg =
-      `⏰ <b>Advance Tax Reminder — AY ${c.assessmentYear}</b>\n\n` +
+      `<b>Advance Tax Reminder — AY ${c.assessmentYear}</b>\n\n` +
       `Installment <b>${schedule.nextDue.label}</b> is due on <b>${schedule.nextDue.dueDateLabel}</b> (${daysUntil} day${daysUntil === 1 ? "" : "s"} left).\n\n` +
       `Amount to pay: <b>₹${Math.round(schedule.nextDue.amount).toLocaleString("en-IN")}</b>\n\n` +
       `Pay via e-Pay Tax on the income-tax portal (minor head: <i>Advance Tax (100)</i>). ` +

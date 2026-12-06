@@ -1,8 +1,9 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { NextResponse } from "next/server";
 import type { User, Organization } from "@prisma/client";
 import { db } from "./db";
 import { hashToken } from "./service-auth";
+import { featureForPath, isSuperAdminPhone } from "./features";
 
 type UserWithOrg = User & { organization: Organization | null };
 
@@ -15,7 +16,7 @@ export async function getCurrentUser() {
       where: { token: hashToken(token) },
       include: { user: { include: { ownedOrganization: true } } },
     });
-    if (session?.user.deletionRequestedAt) return null;
+    if (session?.user.deletionRequestedAt || session?.user.suspendedAt) return null;
     if (session && session.expiresAt > new Date()) return withOwnedOrganization(session.user);
   }
 
@@ -56,6 +57,7 @@ async function getDevUser(): Promise<UserWithOrg> {
       trialStartedAt: null,
       deletionRequestedAt: null,
       deletionLeaseUntil: null, termsVersion: null, termsAcceptedAt: null,
+      suspendedAt: null, suspendReason: null, disabledFeatures: [], captureLimitOverride: null, aiRequestLimitOverride: null,
       name: "Local Dev",
       email: null,
       role: "CLIENT",
@@ -88,5 +90,15 @@ export async function requireUser(role?: AuthUser["role"]) {
   if (role && user.role !== role) {
     return { response: NextResponse.json({ error: "Forbidden" }, { status: 403 }) } as const;
   }
+  // Middleware passes the request path so a feature an admin switched off is
+  // refused here, not just hidden from the menu.
+  const feature = featureForPath((await headers()).get("x-go2gst-path") ?? "");
+  if (feature && user.disabledFeatures.includes(feature)) {
+    return { response: NextResponse.json({ error: "This feature is turned off for your account" }, { status: 403 }) } as const;
+  }
   return { user } as const;
+}
+
+export function isSuperAdmin(user: { role: string; phone: string }) {
+  return user.role === "ADMIN" && isSuperAdminPhone(user.phone);
 }

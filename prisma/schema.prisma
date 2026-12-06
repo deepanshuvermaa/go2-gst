@@ -15,6 +15,11 @@ model User {
   deletionLeaseUntil DateTime?
   termsVersion    String?
   termsAcceptedAt DateTime?
+  suspendedAt     DateTime?
+  suspendReason   String?
+  disabledFeatures String[]      @default([])
+  captureLimitOverride   Int?
+  aiRequestLimitOverride Int?
   name            String?
   email           String?        @unique
   role            Role           @default(CLIENT)
@@ -648,4 +653,56 @@ model EvalRun {
   ranAt         DateTime @default(now())
 
   @@index([orgId])
+}
+
+// ─── Admin console ───────────────────────────────────────────────────────────
+
+model AdminAuditLog {
+  id           String   @id @default(cuid())
+  actorId      String?
+  targetUserId String?
+  action       String
+  details      Json     @default("{}")
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+// Failures real users hit. Holds route templates and internal ids, never
+// request bodies or document contents.
+model ErrorEvent {
+  id        String   @id @default(cuid())
+  event     String
+  source    String   @default("server")
+  route     String?
+  method    String?
+  userId    String?
+  message   String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model Feedback {
+  id         String    @id @default(cuid())
+  userId     String?
+  page       String?
+  rating     Int?
+  message    String
+  resolvedAt DateTime?
+  createdAt  DateTime  @default(now())
+
+  @@index([createdAt])
+}
+
+// Anonymous landing-page experiment events. No user id, IP or cookie value is
+// stored; sign-ups are counted against the variant the visitor was shown.
+model ExperimentEvent {
+  id         String   @id @default(cuid())
+  experiment String
+  variant    String
+  event      String
+  createdAt  DateTime @default(now())
+
+  @@index([experiment, variant, event])
 }
