@@ -56,12 +56,12 @@ export function MobileNav({ me }: { me: Me }) {
       <nav className="fixed inset-x-0 bottom-0 z-50 border-t pb-[env(safe-area-inset-bottom)] border-[#e4e6e3] bg-white/95 backdrop-blur md:hidden" aria-label="Mobile">
         <div className="flex h-[68px] items-center justify-around px-2">
           {tabs.map(({ href, label, icon }) => (
-            <Link key={href} href={href} className={`flex min-h-[44px] min-w-[52px] flex-col items-center justify-center gap-0.5 ${pathname === href ? "text-[#3b5bdb]" : "text-[#7c817b]"}`}>
+            <Link key={href} href={href} className={`flex min-h-[44px] min-w-[52px] flex-col items-center justify-center gap-0.5 ${pathname === href ? "text-[#8a5a00]" : "text-[#7c817b]"}`}>
               <Icon name={icon} size={20} />
               <span className="text-[11px] font-medium">{label}</span>
             </Link>
           ))}
-          <button onClick={() => setOpen(!open)} aria-expanded={open} className={`flex min-h-[44px] min-w-[52px] flex-col items-center justify-center gap-0.5 ${open ? "text-[#3b5bdb]" : "text-[#7c817b]"}`}>
+          <button onClick={() => setOpen(!open)} aria-expanded={open} className={`flex min-h-[44px] min-w-[52px] flex-col items-center justify-center gap-0.5 ${open ? "text-[#8a5a00]" : "text-[#7c817b]"}`}>
             <svg className="h-5 w-5" viewBox="0 0 18 18" fill="currentColor" aria-hidden><circle cx="3" cy="9" r="1.6" /><circle cx="9" cy="9" r="1.6" /><circle cx="15" cy="9" r="1.6" /></svg>
             <span className="text-[11px] font-medium">More</span>
           </button>

@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { Badge, Button } from "@/components/ui";
+import { PageIntro } from "@/components/page-intro";
 
 interface LineItem {
   id: string;
@@ -93,20 +94,27 @@ export default function BillsPage() {
   if (loading) {
     return (
       <div className="space-y-6">
-        <h1 className="text-[22px] font-semibold text-[#121212]">Bills</h1>
-        <div className="space-y-3">{[1, 2, 3, 4].map((i) => <div key={i} className="h-[60px] rounded-[10px] bg-[#eef1fb] animate-pulse" />)}</div>
+        <PageIntro
+        id="bills"
+        title="Bills"
+        summary="Every purchase bill you have scanned or imported. Tap a bill to check what we read. If anything is wrong, it changes your GST, so fix it here."
+        question="Which bills can I claim GST back on?"
+        action={<Link href="/scan" className="inline-flex h-10 items-center rounded-[10px] bg-[#F6B02A] px-4 text-[14px] font-semibold text-[#121212] hover:bg-[#e8a01c]">Scan a bill</Link>}
+      />
+        <div className="space-y-3">{[1, 2, 3, 4].map((i) => <div key={i} className="h-[60px] rounded-[10px] bg-[#fff6df] animate-pulse" />)}</div>
       </div>
     );
   }
 
   return (
     <div className="space-y-6">
-      <div className="flex items-end justify-between">
-        <h1 className="text-[22px] font-semibold text-[#121212]">Bills</h1>
-        <Link href="/scan" className="h-[34px] px-4 bg-[#3b5bdb] text-white text-[13px] font-medium rounded-[8px] inline-flex items-center hover:bg-[#2f4cc4] transition-colors">
-          + Scan
-        </Link>
-      </div>
+      <PageIntro
+        id="bills"
+        title="Bills"
+        summary="Every purchase bill you have scanned or imported. Tap a bill to check what we read. If anything is wrong, it changes your GST, so fix it here."
+        question="Which bills can I claim GST back on?"
+        action={<Link href="/scan" className="inline-flex h-10 items-center rounded-[10px] bg-[#F6B02A] px-4 text-[14px] font-semibold text-[#121212] hover:bg-[#e8a01c]">Scan a bill</Link>}
+      />
 
       {/* Filter bar */}
       <div className="bg-[#ffffff] border border-[#e4e6e3] rounded-[10px] p-3 space-y-2">
@@ -126,9 +134,9 @@ export default function BillsPage() {
           <select
             value={filterState}
             onChange={(e) => setFilterState(e.target.value)}
-            className="text-[12px] border border-[#e4e6e3] rounded-[6px] px-2 py-1.5 bg-white text-[#121212] focus:outline-none focus:border-[#3b5bdb]"
+            className="text-[12px] border border-[#e4e6e3] rounded-[6px] px-2 py-1.5 bg-white text-[#121212] focus:outline-none focus:border-[#121212]"
           >
-            <option value="">All States</option>
+            <option value="">Every state</option>
             {stateOptions.map((s) => (
               <option key={s} value={s}>{s}</option>
             ))}
@@ -138,9 +146,9 @@ export default function BillsPage() {
           <select
             value={filterSupply}
             onChange={(e) => setFilterSupply(e.target.value)}
-            className="text-[12px] border border-[#e4e6e3] rounded-[6px] px-2 py-1.5 bg-white text-[#121212] focus:outline-none focus:border-[#3b5bdb]"
+            className="text-[12px] border border-[#e4e6e3] rounded-[6px] px-2 py-1.5 bg-white text-[#121212] focus:outline-none focus:border-[#121212]"
           >
-            <option value="">All Supply Types</option>
+            <option value="">Same and other state</option>
             {SUPPLY_TYPES.map((s) => (
               <option key={s} value={s}>{s.replace(/_/g, " ")}</option>
             ))}
@@ -150,9 +158,9 @@ export default function BillsPage() {
           <select
             value={filterProduct}
             onChange={(e) => setFilterProduct(e.target.value)}
-            className="text-[12px] border border-[#e4e6e3] rounded-[6px] px-2 py-1.5 bg-white text-[#121212] focus:outline-none focus:border-[#3b5bdb]"
+            className="text-[12px] border border-[#e4e6e3] rounded-[6px] px-2 py-1.5 bg-white text-[#121212] focus:outline-none focus:border-[#121212]"
           >
-            <option value="">Goods & Services</option>
+            <option value="">Goods and services</option>
             <option value="GOODS">Goods only</option>
             <option value="SERVICES">Services only</option>
           </select>
@@ -160,9 +168,9 @@ export default function BillsPage() {
       </div>
 
       {bills.length === 0 ? (
-        <div className="bg-[#eef1fb] rounded-[12px] p-8 text-center">
+        <div className="bg-[#fff6df] rounded-[12px] p-8 text-center">
           <p className="text-[14px] text-[#5f635e]">{activeFilters ? "No bills match the current filters." : "No bills scanned yet."}</p>
-          {!activeFilters && <Link href="/scan" className="mt-3 inline-block text-[13px] font-medium text-[#3b5bdb]">Scan your first bill →</Link>}
+          {!activeFilters && <Link href="/scan" className="mt-3 inline-block text-[13px] font-medium text-[#8a5a00]">Scan your first bill</Link>}
         </div>
       ) : (
         <>
@@ -178,14 +186,14 @@ export default function BillsPage() {
                     <div className="flex items-center gap-2">
                       <p className="text-[13px] font-medium text-[#121212] truncate">{bill.sellerName || "Unknown"}</p>
                       {bill.itcEligible && <Badge variant="success">ITC</Badge>}
-                      {!bill.sellerGstin && <Badge variant="danger">No GSTIN</Badge>}
+                      {!bill.sellerGstin && <Badge variant="danger">No GST number</Badge>}
                     </div>
                     <div className="flex items-center gap-2 mt-0.5 flex-wrap">
                       <span className="text-[11px] text-[#7c817b]">{bill.invoiceNumber || "—"}</span>
                       <span className="text-[11px] text-[#7c817b]">
                         {bill.invoiceDate ? new Date(bill.invoiceDate).toLocaleDateString("en-IN") : ""}
                       </span>
-                      {bill.sellerState && <span className="text-[10px] bg-[#eef1fb] text-[#3b5bdb] px-1.5 py-0.5 rounded font-medium">{bill.sellerState}</span>}
+                      {bill.sellerState && <span className="text-[10px] bg-[#fff6df] text-[#8a5a00] px-1.5 py-0.5 rounded font-medium">{bill.sellerState}</span>}
                       {bill.supplyType && <span className="text-[10px] text-[#7c817b]">{bill.supplyType.replace(/_/g, " ")}</span>}
                       {bill.category && <Badge variant="muted">{bill.category}</Badge>}
                     </div>
@@ -201,14 +209,14 @@ export default function BillsPage() {
                 </button>
 
                 {expanded === bill.id && (
-                  <div className="border-t border-[#e4e6e3] p-3 bg-[#eef1fb]/30">
+                  <div className="border-t border-[#e4e6e3] p-3 bg-[#fff6df]/30">
                     {bill.hasOriginal && (
-                      <a href={`/api/documents/${encodeURIComponent(bill.id)}/download`} className="mb-3 inline-block text-xs font-medium text-[#3b5bdb] underline">
+                      <a href={`/api/documents/${encodeURIComponent(bill.id)}/download`} className="mb-3 inline-block text-xs font-medium text-[#8a5a00] underline">
                         Download original
                       </a>
                     )}
                     <div className="grid grid-cols-2 gap-2 text-[12px] mb-3">
-                      <div><span className="text-[#7c817b]">GSTIN:</span> <span className="text-[#121212] font-mono">{bill.sellerGstin || "—"}</span></div>
+                      <div><span className="text-[#7c817b]">GST number:</span> <span className="text-[#121212] font-mono">{bill.sellerGstin || "—"}</span></div>
                       <div><span className="text-[#7c817b]">Supply:</span> <span className="text-[#121212]">{bill.supplyType?.replace(/_/g, " ") || "—"}</span></div>
                       <div><span className="text-[#7c817b]">State:</span> <span className="text-[#121212]">{bill.sellerState || "—"}</span></div>
                     </div>
@@ -218,7 +226,7 @@ export default function BillsPage() {
                           <tr className="text-[#7c817b] border-b border-[#e4e6e3]">
                             <th className="text-left py-1">Item</th>
                             <th className="text-right">HSN</th>
-                            <th className="text-right">Taxable</th>
+                            <th className="text-right">Price before GST</th>
                             <th className="text-right">GST</th>
                           </tr>
                         </thead>

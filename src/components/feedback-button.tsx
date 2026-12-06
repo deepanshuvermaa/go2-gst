@@ -53,18 +53,18 @@ export function FeedbackButton({ className = "" }: { className?: string }) {
                   <div className="mt-2 flex gap-2">
                     {[1, 2, 3, 4, 5].map((n) => (
                       <button key={n} type="button" aria-pressed={rating === n} onClick={() => setRating(rating === n ? null : n)}
-                        className={`h-9 w-9 rounded-[10px] border text-[14px] font-medium ${rating === n ? "border-[#3b5bdb] bg-[#eef1fb] text-[#3b5bdb]" : "border-[#e4e6e3]"}`}>{n}</button>
+                        className={`h-9 w-9 rounded-[10px] border text-[14px] font-medium ${rating === n ? "border-[#F6B02A] bg-[#fff6df] text-[#8a5a00]" : "border-[#e4e6e3]"}`}>{n}</button>
                     ))}
                     <span className="self-center text-[12px] text-[#7c817b]">1 is poor, 5 is great</span>
                   </div>
                 </fieldset>
                 <label htmlFor="feedback-message" className="mt-4 block text-[13px] text-[#5f635e]">Your message</label>
                 <textarea id="feedback-message" required rows={4} maxLength={2000} value={message} onChange={(e) => setMessage(e.target.value)}
-                  className="mt-1 w-full rounded-[12px] border border-[#e4e6e3] px-3 py-2 text-[14px] outline-none focus:border-[#3b5bdb]" />
+                  className="mt-1 w-full rounded-[12px] border border-[#e4e6e3] px-3 py-2 text-[14px] outline-none focus:border-[#121212]" />
                 {state === "error" && <p className="mt-2 text-[13px] text-[#c2410c]">Your feedback was not sent. Check your connection and try again.</p>}
                 <div className="mt-4 flex gap-2">
                   <button type="button" onClick={() => setOpen(false)} className="h-10 flex-1 rounded-[10px] border border-[#e4e6e3] text-[14px] font-medium">Cancel</button>
-                  <button disabled={state === "sending" || !message.trim()} className="h-10 flex-1 rounded-[10px] bg-[#3b5bdb] text-[14px] font-medium text-white disabled:opacity-50">
+                  <button disabled={state === "sending" || !message.trim()} className="h-10 flex-1 rounded-[10px] bg-[#F6B02A] text-[14px] font-medium text-[#121212] disabled:opacity-50">
                     {state === "sending" ? "Sending" : "Send feedback"}
                   </button>
                 </div>

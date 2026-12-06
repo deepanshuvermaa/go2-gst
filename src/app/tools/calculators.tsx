@@ -13,7 +13,7 @@ function Money({ label, hint, value, onChange }: { label: string; hint?: string;
     <label className="block">
       <span className="text-[14px] font-medium text-[#121212]">{label}</span>
       {hint && <span className="mt-0.5 block text-[13px] text-[#6b7069]">{hint}</span>}
-      <span className="mt-1.5 flex h-11 items-center rounded-[10px] border border-[#d9dcd8] bg-white focus-within:border-[#3b5bdb] focus-within:ring-2 focus-within:ring-[#3b5bdb]/15">
+      <span className="mt-1.5 flex h-11 items-center rounded-[10px] border border-[#d9dcd8] bg-white focus-within:border-[#121212] focus-within:ring-2 focus-within:ring-[#F6B02A]/15">
         <span className="pl-3 text-[15px] text-[#6b7069]">₹</span>
         <input inputMode="decimal" value={value} onChange={(e) => onChange(e.target.value.replace(/[^\d.,]/g, ""))} placeholder="0"
           className="h-full w-full rounded-[10px] bg-transparent px-2 text-[16px] tabular-nums outline-none" />

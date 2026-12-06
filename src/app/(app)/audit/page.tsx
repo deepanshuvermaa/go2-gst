@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { PageIntro } from "@/components/page-intro";
 
 interface AuditIssue {
   severity: "error" | "warning" | "info";
@@ -50,7 +51,7 @@ type Tab = "overview" | "issues" | "monthly" | "vendors";
 const severityStyle = {
   error: "bg-[#fde8e8] text-[#c2410c] border-[#fca5a5]",
   warning: "bg-[#fef9c3] text-[#d97706] border-[#fcd34d]",
-  info: "bg-[#eff6ff] text-[#3b5bdb] border-[#93c5fd]",
+  info: "bg-[#eff6ff] text-[#8a5a00] border-[#93c5fd]",
 };
 
 const severityIcon = {
@@ -81,19 +82,29 @@ export default function AuditPage() {
   const fmt = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
 
   const tabs: { key: Tab; label: string }[] = [
-    { key: "overview", label: "Overview" },
-    { key: "issues", label: "Issues" },
-    { key: "monthly", label: "Monthly" },
-    { key: "vendors", label: "Top Vendors" },
+    { key: "overview", label: "Summary" },
+    { key: "issues", label: "What to fix" },
+    { key: "monthly", label: "By month" },
+    { key: "vendors", label: "Biggest suppliers" },
   ];
 
   if (loading) {
     return (
       <div className="space-y-6">
-        <h1 className="text-[22px] font-semibold text-[#121212]">Audit</h1>
+        <PageIntro
+        id="audit"
+        title="Check my books"
+        summary="We look through every bill for mistakes that cost you money: missing GST numbers, duplicate bills, tax that does not add up, and GST you cannot claim back. Fix the red ones first."
+        steps={[
+          "Open What to fix and start with the red items.",
+          "Most fixes are on the Bills page: correct the bill, or delete a duplicate.",
+          "If a supplier has no GST number, ask them for it. Without it you cannot claim the GST back.",
+        ]}
+        question="What does my books check mean and how do I fix the problems?"
+      />
         <div className="space-y-3">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-[60px] rounded-[10px] bg-[#eef1fb] animate-pulse" />
+            <div key={i} className="h-[60px] rounded-[10px] bg-[#fff6df] animate-pulse" />
           ))}
         </div>
       </div>
@@ -103,11 +114,21 @@ export default function AuditPage() {
   if (!data || data.summary.totalTransactions === 0) {
     return (
       <div className="space-y-5">
-        <h1 className="text-[22px] font-semibold text-[#121212]">Audit</h1>
-        <div className="bg-[#eef1fb] rounded-[12px] p-8 text-center">
-          <p className="text-[14px] text-[#5f635e]">No transactions to audit yet.</p>
-          <Link href="/scan" className="mt-3 inline-block text-[13px] font-medium text-[#3b5bdb]">
-            Scan bills to begin →
+        <PageIntro
+        id="audit"
+        title="Check my books"
+        summary="We look through every bill for mistakes that cost you money: missing GST numbers, duplicate bills, tax that does not add up, and GST you cannot claim back. Fix the red ones first."
+        steps={[
+          "Open What to fix and start with the red items.",
+          "Most fixes are on the Bills page: correct the bill, or delete a duplicate.",
+          "If a supplier has no GST number, ask them for it. Without it you cannot claim the GST back.",
+        ]}
+        question="What does my books check mean and how do I fix the problems?"
+      />
+        <div className="bg-[#fff6df] rounded-[12px] p-8 text-center">
+          <p className="text-[14px] text-[#5f635e]">Add a few bills and we will check them for mistakes.</p>
+          <Link href="/scan" className="mt-3 inline-block text-[13px] font-medium text-[#8a5a00]">
+            Scan a bill
           </Link>
         </div>
       </div>
@@ -123,12 +144,18 @@ export default function AuditPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-[22px] font-semibold text-[#121212]">Audit</h1>
-        <p className="text-[12px] text-[#7c817b] mt-0.5">
-          Accounting health check across {summary.totalTransactions} transactions.
-        </p>
-      </div>
+      <PageIntro
+        id="audit"
+        title="Check my books"
+        summary="We look through every bill for mistakes that cost you money: missing GST numbers, duplicate bills, tax that does not add up, and GST you cannot claim back. Fix the red ones first."
+        steps={[
+          "Open What to fix and start with the red items.",
+          "Most fixes are on the Bills page: correct the bill, or delete a duplicate.",
+          "If a supplier has no GST number, ask them for it. Without it you cannot claim the GST back.",
+        ]}
+        question="What does my books check mean and how do I fix the problems?"
+      />
+      <p className="-mt-4 text-[13px] text-[#7c817b]">Based on {summary.totalTransactions} bills.</p>
 
       {/* Health score */}
       <div className="bg-[#ffffff] border border-[#e4e6e3] rounded-[12px] p-4 flex items-center gap-4">
@@ -139,32 +166,32 @@ export default function AuditPage() {
           {summary.healthScore}
         </div>
         <div className="flex-1">
-          <p className="text-[14px] font-semibold text-[#121212]">Health Score</p>
+          <p className="text-[14px] font-semibold text-[#121212]">Books score out of 100</p>
           <div className="flex gap-3 mt-1 text-[12px]">
             {summary.issueCount.errors > 0 && (
-              <span className="text-[#c2410c]">{summary.issueCount.errors} error{summary.issueCount.errors !== 1 ? "s" : ""}</span>
+              <span className="text-[#c2410c]">{summary.issueCount.errors} to fix now</span>
             )}
             {summary.issueCount.warnings > 0 && (
-              <span className="text-[#d97706]">{summary.issueCount.warnings} warning{summary.issueCount.warnings !== 1 ? "s" : ""}</span>
+              <span className="text-[#d97706]">{summary.issueCount.warnings} to check</span>
             )}
             {summary.issueCount.info > 0 && (
-              <span className="text-[#3b5bdb]">{summary.issueCount.info} info</span>
+              <span className="text-[#8a5a00]">{summary.issueCount.info} tips</span>
             )}
             {summary.issueCount.errors === 0 && summary.issueCount.warnings === 0 && (
-              <span className="text-[#1e7f4f]">No critical issues</span>
+              <span className="text-[#1e7f4f]">Nothing serious to fix</span>
             )}
           </div>
         </div>
       </div>
 
       {/* Tab bar */}
-      <div className="flex gap-1 bg-[#eef1fb] rounded-[10px] p-1">
+      <div className="flex gap-1 bg-[#fff6df] rounded-[10px] p-1">
         {tabs.map(({ key, label }) => (
           <button
             key={key}
             onClick={() => setTab(key)}
             className={`flex-1 text-[12px] font-medium py-1.5 rounded-[7px] transition-all ${
-              tab === key ? "bg-white text-[#3b5bdb] shadow-sm" : "text-[#5f635e]"
+              tab === key ? "bg-white text-[#8a5a00] shadow-sm" : "text-[#5f635e]"
             }`}
           >
             {label}
@@ -182,10 +209,10 @@ export default function AuditPage() {
         <div className="space-y-3">
           <div className="grid grid-cols-2 gap-2">
             {[
-              { label: "Total Expense", value: fmt(summary.totalExpense), sub: `${summary.totalTransactions} bills` },
-              { label: "GST Paid", value: fmt(summary.totalTaxPaid), sub: "across all bills" },
-              { label: "ITC Eligible", value: fmt(summary.totalITCEligible), sub: "claimable input tax" },
-              { label: "Net Tax Liability", value: fmt(Math.max(0, summary.netTaxLiability)), sub: summary.netTaxLiability < 0 ? "ITC exceeds tax" : "after ITC offset" },
+              { label: "You spent", value: fmt(summary.totalExpense), sub: `${summary.totalTransactions} bills` },
+              { label: "GST on your bills", value: fmt(summary.totalTaxPaid), sub: "across all bills" },
+              { label: "GST you can claim back", value: fmt(summary.totalITCEligible), sub: "reduces what you pay" },
+              { label: "GST you owe", value: fmt(Math.max(0, summary.netTaxLiability)), sub: summary.netTaxLiability < 0 ? "Your credit covers it" : "after your credit" },
             ].map(({ label, value, sub }) => (
               <div key={label} className="bg-[#ffffff] border border-[#e4e6e3] rounded-[10px] p-3">
                 <p className="text-[11px] text-[#7c817b]">{label}</p>
@@ -198,11 +225,11 @@ export default function AuditPage() {
           {/* ITC reconciliation bar */}
           {summary.totalTaxPaid > 0 && (
             <div className="bg-[#ffffff] border border-[#e4e6e3] rounded-[10px] p-3">
-              <p className="text-[12px] font-medium text-[#121212] mb-2">ITC Recovery Rate</p>
+              <p className="text-[12px] font-medium text-[#121212] mb-2">How much GST you get back</p>
               <div className="flex justify-between text-[11px] text-[#7c817b] mb-1">
-                <span>{fmt(summary.totalITCEligible)} eligible</span>
+                <span>{fmt(summary.totalITCEligible)} back</span>
                 <span>
-                  {Math.round((summary.totalITCEligible / summary.totalTaxPaid) * 100)}% of total GST paid
+                  {Math.round((summary.totalITCEligible / summary.totalTaxPaid) * 100)}% of the GST you paid
                 </span>
               </div>
               <div className="h-2 bg-[#e4e6e3] rounded-full overflow-hidden">
@@ -214,21 +241,21 @@ export default function AuditPage() {
                 />
               </div>
               <p className="text-[10px] text-[#7c817b] mt-1">
-                {fmt(summary.totalTaxPaid - summary.totalITCEligible)} in blocked / ineligible ITC
+                {fmt(summary.totalTaxPaid - summary.totalITCEligible)} you cannot claim (blocked by law, or the supplier has no GST number)
               </p>
             </div>
           )}
 
           {summary.totalIncome > 0 && (
             <div className="bg-[#ffffff] border border-[#e4e6e3] rounded-[10px] p-3">
-              <p className="text-[12px] font-medium text-[#121212] mb-1">Revenue vs Expense</p>
+              <p className="text-[12px] font-medium text-[#121212] mb-1">Money in and out</p>
               <div className="flex gap-4 text-[12px]">
                 <div>
-                  <span className="text-[#7c817b]">Income </span>
+                  <span className="text-[#7c817b]">In </span>
                   <span className="font-semibold text-[#1e7f4f]">{fmt(summary.totalIncome)}</span>
                 </div>
                 <div>
-                  <span className="text-[#7c817b]">Expense </span>
+                  <span className="text-[#7c817b]">Out </span>
                   <span className="font-semibold text-[#c2410c]">{fmt(summary.totalExpense)}</span>
                 </div>
               </div>
@@ -247,17 +274,17 @@ export default function AuditPage() {
                 key={f}
                 onClick={() => setIssueFilter(f)}
                 className={`text-[11px] px-2.5 py-1 rounded-[6px] font-medium transition-all ${
-                  issueFilter === f ? "bg-[#3b5bdb] text-white" : "bg-[#eef1fb] text-[#5f635e]"
+                  issueFilter === f ? "bg-[#F6B02A] text-[#121212]" : "bg-[#fff6df] text-[#5f635e]"
                 }`}
               >
-                {f === "all" ? `All (${data.issues.length})` : f === "error" ? `Errors (${summary.issueCount.errors})` : f === "warning" ? `Warnings (${summary.issueCount.warnings})` : `Info (${summary.issueCount.info})`}
+                {f === "all" ? `All (${data.issues.length})` : f === "error" ? `Fix now (${summary.issueCount.errors})` : f === "warning" ? `Check (${summary.issueCount.warnings})` : `Tips (${summary.issueCount.info})`}
               </button>
             ))}
           </div>
 
           {filteredIssues.length === 0 ? (
             <div className="bg-[#f0fdf4] border border-[#bbf7d0] rounded-[10px] p-4 text-center">
-              <p className="text-[13px] text-[#16a34a] font-medium">No issues found in this category.</p>
+              <p className="text-[13px] text-[#16a34a] font-medium">Nothing here. Well done.</p>
             </div>
           ) : (
             filteredIssues.map((issue, i) => (
@@ -294,7 +321,7 @@ export default function AuditPage() {
       {tab === "monthly" && (
         <div className="space-y-2">
           {data.monthly.length === 0 ? (
-            <p className="text-[13px] text-[#7c817b] text-center py-6">No dated transactions.</p>
+            <p className="text-[13px] text-[#7c817b] text-center py-6">No bills with dates yet.</p>
           ) : (
             data.monthly.map((row) => (
               <div key={row.month} className="bg-[#ffffff] border border-[#e4e6e3] rounded-[10px] p-3">
@@ -304,19 +331,19 @@ export default function AuditPage() {
                 </div>
                 <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[12px]">
                   <div className="flex justify-between">
-                    <span className="text-[#7c817b]">Expense</span>
+                    <span className="text-[#7c817b]">Spent</span>
                     <span className="font-medium text-[#121212]">{fmt(row.expense)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-[#7c817b]">GST paid</span>
+                    <span className="text-[#7c817b]">GST on bills</span>
                     <span className="font-medium text-[#121212]">{fmt(row.tax)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-[#7c817b]">ITC eligible</span>
+                    <span className="text-[#7c817b]">GST back</span>
                     <span className="font-medium text-[#1e7f4f]">{fmt(row.itc)}</span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-[#7c817b]">Net liability</span>
+                    <span className="text-[#7c817b]">GST owed</span>
                     <span className="font-medium text-[#c2410c]">{fmt(Math.max(0, row.tax - row.itc))}</span>
                   </div>
                 </div>
@@ -334,7 +361,7 @@ export default function AuditPage() {
               <div>
                 <p className="text-[13px] font-medium text-[#121212]">{v.name}</p>
                 <p className="text-[10px] text-[#7c817b] font-mono mt-0.5">{v.gstin}</p>
-                <p className="text-[11px] text-[#7c817b]">{v.count} transaction{v.count !== 1 ? "s" : ""}</p>
+                <p className="text-[11px] text-[#7c817b]">{v.count} bill{v.count !== 1 ? "s" : ""}</p>
               </div>
               <p className="text-[14px] font-semibold text-[#121212]">{fmt(v.total)}</p>
             </div>

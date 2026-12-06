@@ -117,7 +117,7 @@ export default function AdminPage() {
           <div className="flex flex-wrap items-center gap-3">
             <label className="sr-only" htmlFor="user-search">Search people</label>
             <input id="user-search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search by name, phone or email"
-              className="h-10 min-w-[260px] flex-1 rounded-[10px] border border-[#e4e6e3] bg-white px-3 text-[14px] outline-none focus:border-[#3b5bdb]" />
+              className="h-10 min-w-[260px] flex-1 rounded-[10px] border border-[#e4e6e3] bg-white px-3 text-[14px] outline-none focus:border-[#121212]" />
             <label className="flex items-center gap-2 text-[14px]">
               <input type="checkbox" checked={onlyPending} onChange={(e) => setOnlyPending(e.target.checked)} /> Only waiting for approval
             </label>
@@ -184,7 +184,7 @@ export default function AdminPage() {
               <div className="flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#7c817b]">
                 <span>{person(f.userId)} · {f.page ?? "No page"} · {when(f.createdAt)}{f.rating ? ` · rated ${f.rating} of 5` : ""}</span>
                 {f.resolvedAt ? <span className="text-[#1e7f4f]">Resolved</span> : (
-                  <button disabled={busy} onClick={() => call("/api/admin/activity", "PATCH", { feedbackId: f.id }, "Marked as resolved.")} className="font-medium text-[#3b5bdb]">Mark resolved</button>
+                  <button disabled={busy} onClick={() => call("/api/admin/activity", "PATCH", { feedbackId: f.id }, "Marked as resolved.")} className="font-medium text-[#8a5a00]">Mark resolved</button>
                 )}
               </div>
               <p className="mt-2 whitespace-pre-wrap text-[14px]">{f.message}</p>
@@ -266,11 +266,11 @@ function AddUser({ busy, onAdd }: { busy: boolean; onAdd: (body: { phone: string
     >
       <label className="flex flex-col gap-1 text-[12px] text-[#5f635e]">Mobile number
         <input required value={phone} onChange={(e) => setPhone(e.target.value)} placeholder="+91 98765 43210" inputMode="tel"
-          className="h-10 w-[180px] rounded-[10px] border border-[#e4e6e3] px-3 text-[14px] text-[#121212] outline-none focus:border-[#3b5bdb]" />
+          className="h-10 w-[180px] rounded-[10px] border border-[#e4e6e3] px-3 text-[14px] text-[#121212] outline-none focus:border-[#121212]" />
       </label>
       <label className="flex flex-col gap-1 text-[12px] text-[#5f635e]">Name
         <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80}
-          className="h-10 w-[200px] rounded-[10px] border border-[#e4e6e3] px-3 text-[14px] text-[#121212] outline-none focus:border-[#3b5bdb]" />
+          className="h-10 w-[200px] rounded-[10px] border border-[#e4e6e3] px-3 text-[14px] text-[#121212] outline-none focus:border-[#121212]" />
       </label>
       <label className="flex flex-col gap-1 text-[12px] text-[#5f635e]">Role
         <select value={role} onChange={(e) => setRole(e.target.value as Role)} className="h-10 rounded-[10px] border border-[#e4e6e3] bg-white px-3 text-[14px] text-[#121212]">
@@ -278,7 +278,7 @@ function AddUser({ busy, onAdd }: { busy: boolean; onAdd: (body: { phone: string
           <option value="CA">Accountant</option>
         </select>
       </label>
-      <button disabled={busy} className="h-10 rounded-[10px] bg-[#3b5bdb] px-4 text-[14px] font-medium text-white disabled:opacity-50">Add user</button>
+      <button disabled={busy} className="h-10 rounded-[10px] bg-[#F6B02A] px-4 text-[14px] font-medium text-[#121212] disabled:opacity-50">Add user</button>
     </form>
   );
 }

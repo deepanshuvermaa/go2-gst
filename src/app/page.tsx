@@ -7,7 +7,7 @@ import { TaiHero } from "@/components/landing/tai-hero";
 
 const display = "font-[family-name:var(--font-serif-display)] font-normal tracking-[-0.01em]";
 const figures = "font-[family-name:var(--font-geist-mono)] tabular-nums";
-const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#3b5bdb]";
+const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#121212]";
 
 const NAV = [
   ["Features", "#features"],
@@ -64,7 +64,7 @@ export default async function Home() {
               <span className="mt-[0.07em] block h-[0.03em] w-full rounded bg-[#d9dcd8]" />
               <span className="mt-[0.05em] block h-[0.03em] w-5/6 rounded bg-[#d9dcd8]" />
               <span className="mt-[0.05em] block h-[0.03em] w-full rounded bg-[#d9dcd8]" />
-              <span className="mt-[0.12em] ml-auto block h-[0.05em] w-1/2 rounded bg-[#3b5bdb]" />
+              <span className="mt-[0.12em] ml-auto block h-[0.05em] w-1/2 rounded bg-[#F6B02A]" />
             </span>
             , claim the credit{" "}
             <span className={`${figures} inline-block rounded-full bg-[#1e7f4f] px-[0.3em] py-[0.08em] align-[0.12em] text-[0.32em] tracking-normal text-white`}>
@@ -77,7 +77,7 @@ export default async function Home() {
             drafts for you and your accountant to review.
           </p>
           <div className="mt-9 flex flex-wrap justify-center gap-3">
-            <Link href="/login" className={`rounded-[10px] bg-[#3b5bdb] px-6 py-3.5 text-[15px] font-medium text-white hover:bg-[#2f4cc4] ${focus}`}>Scan my first bill free</Link>
+            <Link href="/login" className={`rounded-[10px] bg-[#F6B02A] px-6 py-3.5 text-[15px] font-medium text-[#121212] hover:bg-[#e8a01c] ${focus}`}>Scan my first bill free</Link>
             <Link href="/tools" className={`rounded-[10px] border border-[#cfd2ce] bg-white px-6 py-3.5 text-[15px] font-medium hover:border-[#121212] ${focus}`}>Try the free GST tools</Link>
           </div>
           <ul className={`${figures} mt-6 flex flex-wrap justify-center gap-2 text-[12px] text-[#5f635e]`}>
@@ -131,7 +131,7 @@ export default async function Home() {
                 {[34, 46, 58, 70, 82].map((y, i) => <line key={y} x1="90" x2={i % 2 ? 140 : 150} y1={y} y2={y} stroke="#dfe1de" strokeWidth="3" strokeLinecap="round" />)}
                 <line x1="110" x2="150" y1="112" y2="112" stroke="#121212" strokeWidth="3" strokeLinecap="round" />
                 <path d="M66 26V10h16M174 26V10h-16M66 124v16h16M174 124v16h-16" fill="none" stroke="#121212" strokeWidth="1.5" />
-                <line x1="62" x2="178" y1="92" y2="92" stroke="#3b5bdb" strokeWidth="1.5" strokeDasharray="3 3" />
+                <line x1="62" x2="178" y1="92" y2="92" stroke="#121212" strokeWidth="1.5" strokeDasharray="3 3" />
               </svg>
             </FeatureCard>
             <FeatureCard title="Match against GSTR-2B" body="Upload your 2B and see matched, missing and mismatched credit in rupees, supplier by supplier." href="/login">
@@ -267,7 +267,7 @@ function Plan({ name, price, note, items, cta, featured = false }: { name: strin
       <ul className="mt-6 space-y-2.5 text-[15px]">
         {items.map((item) => <li key={item} className="flex gap-2.5"><Mark ok />{item}</li>)}
       </ul>
-      <Link href="/login" className={`mt-8 rounded-[10px] px-5 py-3 text-center text-[15px] font-medium ${featured ? "bg-white text-[#121212] hover:bg-[#e7e9e6]" : "bg-[#3b5bdb] text-white hover:bg-[#2f4cc4]"} ${focus}`}>{cta}</Link>
+      <Link href="/login" className={`mt-8 rounded-[10px] px-5 py-3 text-center text-[15px] font-medium ${featured ? "bg-white text-[#121212] hover:bg-[#e7e9e6]" : "bg-[#F6B02A] text-[#121212] hover:bg-[#e8a01c]"} ${focus}`}>{cta}</Link>
     </div>
   );
 }

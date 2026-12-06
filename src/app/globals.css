@@ -3,8 +3,8 @@
 @theme {
   /* Surface Language */
   --color-canvas: #f4f5f3;
-  --color-surface: #eef2fb;
-  --color-surface-active: #d6e4ff;
+  --color-surface: #fff6df;
+  --color-surface-active: #fde7b8;
   --color-border: #e4e6e3;
   --color-border-hover: #94a3b8;
 
@@ -14,11 +14,11 @@
   --color-text-muted: #7c817b;
 
   /* Brand */
-  --color-primary: #3b5bdb;
-  --color-primary-hover: #4c6ef5;
-  --color-primary-light: #d6e4ff;
-  --color-primary-subtle: #eef2fb;
-  --color-primary-ghost: rgba(59, 91, 219, 0.08);
+  --color-primary: #F6B02A;
+  --color-primary-hover: #e8a01c;
+  --color-primary-light: #fde7b8;
+  --color-primary-subtle: #fff6df;
+  --color-primary-ghost: rgba(246, 176, 42, 0.08);
 
   /* Status */
   --color-success: #22c55e;

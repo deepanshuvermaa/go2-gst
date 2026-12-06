@@ -24,7 +24,7 @@ export function GstTools() {
             onChange={(event) => { setGSTIN(event.target.value); setGSTINResult(undefined); }}
             className="rounded-md border border-slate-300 px-3 py-2 font-mono uppercase" />
         </label>
-        <button type="submit" disabled={!gstin.trim()} className="rounded-md bg-[#3b5bdb] px-4 py-2 text-sm text-white disabled:opacity-50">Check GSTIN</button>
+        <button type="submit" disabled={!gstin.trim()} className="rounded-md bg-[#F6B02A] px-4 py-2 text-sm text-[#121212] disabled:opacity-50">Check GSTIN</button>
         {gstinResult && (
           <p role="status" className="text-sm">
             {gstinResult.valid

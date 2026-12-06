@@ -6,7 +6,7 @@ export function IconTile({ name, size = 40, accent = false, className = "" }: { 
   return (
     <span
       aria-hidden
-      className={`inline-flex shrink-0 items-center justify-center rounded-[10px] border ${accent ? "border-[#3b5bdb] bg-[#3b5bdb] text-white" : "border-[#e4e6e3] bg-[#f6f7f5] text-[#121212]"} ${className}`}
+      className={`inline-flex shrink-0 items-center justify-center rounded-[10px] border ${accent ? "border-[#F6B02A] bg-[#F6B02A] text-[#121212]" : "border-[#e4e6e3] bg-[#f6f7f5] text-[#121212]"} ${className}`}
       style={{ width: size, height: size }}
     >
       <Icon name={name} size={Math.round(size * 0.5)} />

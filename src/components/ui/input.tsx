@@ -26,7 +26,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             placeholder:text-[#7c817b] placeholder:font-normal
             transition-all duration-200 ease-out
             hover:border-[#7c817b]
-            focus:border-[#3b5bdb] focus:border-2 focus:shadow-[0_0_0_4px_rgba(59,91,219,0.08)] focus:outline-none
+            focus:border-[#121212] focus:border-2 focus:shadow-[0_0_0_4px_rgba(246,176,42,0.08)] focus:outline-none
             disabled:opacity-50
             ${error ? "border-[#c2410c] focus:border-[#c2410c] focus:shadow-[0_0_0_4px_rgba(239,68,68,0.08)]" : ""}
             ${className}

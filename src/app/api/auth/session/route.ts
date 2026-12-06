@@ -11,6 +11,8 @@ import { EXPERIMENTS, isVariantOf } from "@/lib/experiments";
 
 export const dynamic = "force-dynamic";
 
+class PasswordWithoutPhone extends Error {}
+
 export async function POST(req: NextRequest) {
   if (req.headers.get("content-type")?.split(";")[0].trim() !== "application/json") {
     return NextResponse.json({ error: "Expected JSON" }, { status: 415 });
@@ -29,11 +31,15 @@ export async function POST(req: NextRequest) {
     }
 
     const decoded = await getAdminAuth().verifyIdToken(idToken, true).catch(() => null);
-    if (!decoded || decoded.firebase.sign_in_provider !== "phone" || Date.now() / 1000 - decoded.auth_time > 300) {
+    // Email and password only work after the person has verified their phone once
+    // and linked the password to that same Firebase identity.
+    const provider = decoded?.firebase.sign_in_provider;
+    if (!decoded || (provider !== "phone" && provider !== "password") || Date.now() / 1000 - decoded.auth_time > 300) {
       return NextResponse.json({ error: "Sign in again with your phone" }, { status: 401 });
     }
     const phone = decoded.phone_number;
     if (!phone) {
+      if (provider === "password") return NextResponse.json({ error: "Sign in with your phone OTP first, then add a password" }, { status: 401 });
       return NextResponse.json({ error: "No phone in token" }, { status: 400 });
     }
 
@@ -57,6 +63,7 @@ export async function POST(req: NextRequest) {
         RETURNING "id", "phone", "name", "suspendedAt", (xmax = 0) AS "inserted"
       `;
       if (!account) return null;
+      if (account.inserted && provider !== "phone") throw new PasswordWithoutPhone();
       // Credit a new sign-up to the headlines this visitor was shown.
       if (account.inserted) {
         for (const experiment of Object.values(EXPERIMENTS)) {
@@ -107,6 +114,9 @@ export async function POST(req: NextRequest) {
     return res;
   } catch (error) {
     if (error instanceof UploadError) return uploadErrorResponse(error);
+    if (error instanceof PasswordWithoutPhone) {
+      return NextResponse.json({ error: "Sign in with your phone OTP first, then add a password" }, { status: 401 });
+    }
     await reportOperationalError("session_creation_failed", { route: "/api/auth/session", method: "POST" });
     return NextResponse.json({ error: "Sign-in temporarily unavailable" }, { status: 503 });
   }

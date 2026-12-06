@@ -9,7 +9,7 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   { title: "Start", items: [
     { href: "/dashboard", label: "Home", icon: "dashboard" },
     { href: "/scan", label: "Scan a bill", icon: "scan", feature: "scan" },
-    { href: "/import", label: "Import old records", icon: "import", feature: "scan" },
+    { href: "/import", label: "Bring in old records", icon: "import", feature: "scan" },
   ] },
   { title: "Your records", items: [
     { href: "/bills", label: "Bills", icon: "bills", feature: "bills" },
@@ -23,15 +23,16 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     { href: "/financials", label: "Profit and loss", icon: "financials", feature: "financials" },
   ] },
   { title: "Your accountant", items: [
-    { href: "/ca", label: "Share with accountant", icon: "handshake", feature: "accountant" },
-    { href: "/ca-report", label: "Summary for accountant", icon: "ca-report", feature: "financials" },
-    { href: "/audit", label: "Mistake checker", icon: "audit", feature: "audit" },
-    { href: "/segregation", label: "Spending by category", icon: "segregation", feature: "audit" },
+    { href: "/ca", label: "Work with an accountant", icon: "handshake", feature: "accountant" },
+    { href: "/ca-report", label: "Monthly summary", icon: "ca-report", feature: "financials" },
+    { href: "/audit", label: "Check my books", icon: "audit", feature: "audit" },
+    { href: "/segregation", label: "Where you buy from", icon: "segregation", feature: "audit" },
   ] },
   { title: "Account", items: [
     { href: "/tools", label: "Free calculators", icon: "calculator" },
     { href: "/how-it-works", label: "How Go2GST works", icon: "guide" },
-    { href: "/billing", label: "Plan and usage", icon: "wallet" },
+    { href: "/billing", label: "Your plan", icon: "wallet" },
+    { href: "/account", label: "Your account", icon: "users" },
     { href: "/settings", label: "Settings", icon: "settings" },
   ] },
 ];

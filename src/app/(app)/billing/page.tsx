@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui";
+import { PageIntro } from "@/components/page-intro";
 
 type Billing = {
   id: string;
@@ -74,7 +75,11 @@ export default function BillingPage() {
   const trialActive = !!billing?.trial.endsAt && new Date(billing.trial.endsAt) > new Date() && !billing.subscription;
   return (
     <main className="mx-auto max-w-2xl space-y-6">
-      <h1 className="text-2xl font-semibold">Plan and usage</h1>
+      <PageIntro
+        id="billing"
+        title="Your plan"
+        summary="How many bills you can scan this month, and what each plan costs. The free plan is enough to try everything."
+      />
       {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
       {!billing && !error && <p role="status">Loading billing details…</p>}
       {billing && (

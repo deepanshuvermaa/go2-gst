@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui";
+import { PageIntro } from "@/components/page-intro";
 
 import type { computeGSTR3B } from "@/lib/gstr3b";
 
@@ -60,99 +61,110 @@ export default function ReportsPage() {
   };
 
   const fmt = (n: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(n);
-  const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+
+  const sum = (o: { cgst: number; sgst: number; igst: number; cess?: number }) => o.cgst + o.sgst + o.igst + (o.cess ?? 0);
+  const collected = summary ? sum(summary.outputTax.total) : 0;
+  const credit = summary ? sum(summary.netITC) : 0;
+  const owe = summary ? sum(summary.netPayable) : 0;
+  const card = "rounded-[16px] border border-[#e4e6e3] bg-white p-5 md:p-6";
 
   return (
-    <div className="space-y-5">
-      <h1 className="text-[22px] font-semibold text-[#121212]">GST Returns</h1>
+    <div>
+      <PageIntro
+        id="reports"
+        title="Monthly GST return"
+        summary="See how much GST you owe this month, then download the files to upload on the GST portal. Go2GST prepares everything from the bills and sales you have recorded."
+        steps={[
+          "Make sure all of this month's purchase bills and sales are added in Go2GST.",
+          "Pick the month below and press Work out my GST.",
+          "Check the numbers. If something looks wrong, a bill is probably missing or entered twice.",
+          "Download the GSTR-1 file (your sales) and upload it on gst.gov.in by the 11th.",
+          "Pay what you owe and file GSTR-3B (your summary) on the portal by the 20th.",
+        ]}
+        question="How do I file my GST return on the GST portal step by step?"
+      />
+      {error && <p role="alert" className="mb-4 rounded-[12px] bg-[#fff1e8] px-4 py-3 text-[14px] text-[#9a3412]">{error}</p>}
 
-      <p className="text-sm text-slate-600">Review these drafts against your records and the GST portal before filing.</p>
-      <Link className="inline-block text-sm underline" href="/ca">Send a monthly draft to your accountant</Link>
-      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-
-      {/* Period Selector */}
-      <div className="flex items-center gap-2">
-        <select value={month} onChange={(e) => setMonth(Number(e.target.value))} className="h-[36px] px-3 border border-[#e4e6e3] rounded-[8px] text-[13px] bg-[#ffffff]">
-          {months.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
-        </select>
-        <select value={year} onChange={(e) => setYear(Number(e.target.value))} className="h-[36px] px-3 border border-[#e4e6e3] rounded-[8px] text-[13px] bg-[#ffffff]">
-          {[2024, 2025, 2026].map(y => <option key={y} value={y}>{y}</option>)}
-        </select>
-        <Button onClick={generate} disabled={loading}>{loading ? "Loading..." : "Generate Summary"}</Button>
+      <div className={`${card} flex flex-wrap items-end gap-3`}>
+        <label className="grid gap-1.5 text-[14px] font-medium">Month
+          <select value={month} onChange={(e) => setMonth(Number(e.target.value))} className="h-11 rounded-[10px] border border-[#d9dcd8] bg-white px-3 text-[15px] font-normal">
+            {months.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1.5 text-[14px] font-medium">Year
+          <select value={year} onChange={(e) => setYear(Number(e.target.value))} className="h-11 rounded-[10px] border border-[#d9dcd8] bg-white px-3 text-[15px] font-normal">
+            {[2024, 2025, 2026].map((y) => <option key={y} value={y}>{y}</option>)}
+          </select>
+        </label>
+        <Button onClick={generate} disabled={loading} className="h-11">{loading ? "Working it out" : "Work out my GST"}</Button>
       </div>
 
-      {/* GSTR-3B Readable Summary */}
       {summary && report && (
-        <div className="bg-[#ffffff] border border-[#e4e6e3] rounded-[12px] p-4 space-y-4">
-          <h2 className="text-[15px] font-semibold text-[#121212]">GSTR-3B Summary — {months[report.month - 1]} {report.year}</h2>
-
-          {/* Outward Supplies */}
-          <div>
-            <p className="text-[11px] font-medium text-[#7c817b] uppercase mb-1">Your Sales (Outward Supplies)</p>
-            <div className="bg-[#eef1fb] rounded-[8px] p-3 grid grid-cols-4 gap-2 text-center">
-              <div><p className="text-[10px] text-[#7c817b]">Taxable</p><p className="text-[13px] font-semibold tabular-nums">{fmt(summary.outputTax.taxableValue)}</p></div>
-              <div><p className="text-[10px] text-[#7c817b]">CGST</p><p className="text-[13px] font-semibold tabular-nums">{fmt(summary.outputTax.total.cgst)}</p></div>
-              <div><p className="text-[10px] text-[#7c817b]">SGST</p><p className="text-[13px] font-semibold tabular-nums">{fmt(summary.outputTax.total.sgst)}</p></div>
-              <div><p className="text-[10px] text-[#7c817b]">IGST</p><p className="text-[13px] font-semibold tabular-nums">{fmt(summary.outputTax.total.igst)}</p></div>
-            </div>
+        <section className={`${card} mt-5`} aria-live="polite">
+          <h2 className="text-[16px] font-semibold">Your GST for {months[report.month - 1]} {report.year}</h2>
+          <div className="mt-4 grid gap-3 md:grid-cols-[1fr_auto_1fr_auto_1fr] md:items-center">
+            <Figure label="GST you collected on sales" value={fmt(collected)} note={`On sales of ${fmt(summary.outputTax.taxableValue)}`} />
+            <span className="hidden text-center text-[22px] text-[#7c817b] md:block" aria-hidden>−</span>
+            <Figure label="GST you paid on purchases" value={fmt(credit)} note="You get this back as credit" tone="green" />
+            <span className="hidden text-center text-[22px] text-[#7c817b] md:block" aria-hidden>=</span>
+            <Figure label={owe > 0 ? "You pay the government" : "Nothing to pay this month"} value={fmt(owe)} note={owe > 0 ? "Pay on the GST portal by the 20th" : "Unused credit carries to next month"} tone="dark" />
           </div>
-
-          {/* ITC Available */}
-          <div>
-            <p className="text-[11px] font-medium text-[#1e7f4f] uppercase mb-1">Estimated Net Input Tax Credit</p>
-            <div className="bg-[#1e7f4f]/5 border border-[#1e7f4f]/10 rounded-[8px] p-3 grid grid-cols-3 gap-2 text-center">
-              <div><p className="text-[10px] text-[#7c817b]">CGST</p><p className="text-[13px] font-semibold text-[#1e7f4f] tabular-nums">{fmt(summary.netITC.cgst)}</p></div>
-              <div><p className="text-[10px] text-[#7c817b]">SGST</p><p className="text-[13px] font-semibold text-[#1e7f4f] tabular-nums">{fmt(summary.netITC.sgst)}</p></div>
-              <div><p className="text-[10px] text-[#7c817b]">IGST</p><p className="text-[13px] font-semibold text-[#1e7f4f] tabular-nums">{fmt(summary.netITC.igst)}</p></div>
+          {summary.reverseChargeTax && Object.values(summary.reverseChargeTax).some(Boolean) && (
+            <p className="mt-3 text-[13px] text-[#5f635e]">Includes {fmt(sum(summary.reverseChargeTax))} of reverse-charge tax: GST you pay yourself on some services (like a lawyer or a transporter). It must be paid in cash.</p>
+          )}
+          <details className="mt-4 text-[14px]">
+            <summary className="cursor-pointer font-medium text-[#8a5a00]">See the split between central, state and inter-state GST</summary>
+            <div className="overflow-x-auto">
+              <table className="mt-3 w-full min-w-[420px] text-left text-[14px]">
+                <thead className="text-[13px] text-[#7c817b]"><tr><th className="py-1 font-normal"></th><th className="py-1 font-normal">CGST (centre)</th><th className="py-1 font-normal">SGST (state)</th><th className="py-1 font-normal">IGST (other state)</th></tr></thead>
+                <tbody className="tabular-nums">
+                  <tr className="border-t border-[#eceeeb]"><td className="py-2">Collected</td><td>{fmt(summary.outputTax.total.cgst)}</td><td>{fmt(summary.outputTax.total.sgst)}</td><td>{fmt(summary.outputTax.total.igst)}</td></tr>
+                  <tr className="border-t border-[#eceeeb]"><td className="py-2">Credit</td><td>{fmt(summary.netITC.cgst)}</td><td>{fmt(summary.netITC.sgst)}</td><td>{fmt(summary.netITC.igst)}</td></tr>
+                  <tr className="border-t border-[#eceeeb] font-medium"><td className="py-2">To pay</td><td>{fmt(summary.netPayable.cgst)}</td><td>{fmt(summary.netPayable.sgst)}</td><td>{fmt(summary.netPayable.igst)}</td></tr>
+                </tbody>
+              </table>
             </div>
-          </div>
-
-          {/* Net Payable */}
-          <div>
-            <p className="text-[11px] font-medium text-[#c2410c] uppercase mb-1">Estimated Tax Balance</p>
-            <div className="bg-[#fde8e8]/30 border border-[#c2410c]/10 rounded-[8px] p-3">
-              <div className="grid grid-cols-3 gap-2 text-center">
-                <div><p className="text-[10px] text-[#7c817b]">CGST</p><p className="text-[13px] font-semibold text-[#c2410c] tabular-nums">{fmt(summary.netPayable.cgst)}</p></div>
-                <div><p className="text-[10px] text-[#7c817b]">SGST</p><p className="text-[13px] font-semibold text-[#c2410c] tabular-nums">{fmt(summary.netPayable.sgst)}</p></div>
-                <div><p className="text-[10px] text-[#7c817b]">IGST</p><p className="text-[13px] font-semibold text-[#c2410c] tabular-nums">{fmt(summary.netPayable.igst)}</p></div>
-              </div>
-              <div className="border-t border-[#c2410c]/10 mt-2 pt-2 text-center">
-                <p className="text-[10px] text-[#7c817b]">Estimated total</p>
-                <p className="text-[18px] font-bold text-[#c2410c] tabular-nums">{fmt(Object.values(summary.netPayable).reduce((total, amount) => total + amount, 0))}</p>
-                {summary.reverseChargeTax && Object.values(summary.reverseChargeTax).some(Boolean) && (
-                  <p className="text-[11px] text-[#7c817b] mt-1">Includes {fmt(Object.values(summary.reverseChargeTax).reduce((total, amount) => total + amount, 0))} reverse-charge tax, payable in cash</p>
-                )}
-              </div>
-            </div>
-          </div>
-
-        </div>
+          </details>
+        </section>
       )}
 
-      {/* Download Buttons */}
-      <div className="grid grid-cols-2 gap-3">
-        <button onClick={() => downloadJSON("gstr1")} disabled={!!downloading} className="bg-[#ffffff] border border-[#e4e6e3] rounded-[10px] p-3 text-left hover:bg-[#eef1fb] transition-colors">
-          <p className="text-[13px] font-semibold text-[#121212]">GSTR-1</p>
-          <p className="text-[11px] text-[#7c817b]">Outward supplies JSON</p>
-        </button>
-        <button onClick={() => downloadJSON("gstr3b")} disabled={!!downloading} className="bg-[#ffffff] border border-[#e4e6e3] rounded-[10px] p-3 text-left hover:bg-[#eef1fb] transition-colors">
-          <p className="text-[13px] font-semibold text-[#121212]">GSTR-3B</p>
-          <p className="text-[11px] text-[#7c817b]">Draft calculation JSON</p>
-        </button>
-      </div>
-
-      {/* Export All Data */}
-      <div className="bg-[#eef1fb] rounded-[12px] p-4">
-        <p className="text-[13px] font-semibold text-[#121212] mb-2">Export All Data</p>
-        <div className="flex gap-2">
-          <a href="/api/export?format=csv" download className="flex-1 h-[36px] bg-[#ffffff] border border-[#e4e6e3] text-[#121212] text-[12px] font-medium rounded-[8px] inline-flex items-center justify-center hover:bg-white">
-            Download Excel (CSV)
-          </a>
-          <a href="/api/export?format=json" download className="flex-1 h-[36px] bg-[#ffffff] border border-[#e4e6e3] text-[#121212] text-[12px] font-medium rounded-[8px] inline-flex items-center justify-center hover:bg-white">
-            Download JSON
-          </a>
+      <section className={`${card} mt-5`}>
+        <h2 className="text-[16px] font-semibold">Files for the GST portal</h2>
+        <p className="mt-0.5 text-[14px] text-[#5f635e]">On gst.gov.in, open Returns, choose the month, and use the offline upload option.</p>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <button onClick={() => downloadJSON("gstr1")} disabled={!!downloading} className="rounded-[12px] border border-[#e4e6e3] p-4 text-left hover:border-[#121212] disabled:opacity-50">
+            <p className="text-[15px] font-semibold">GSTR-1: your sales</p>
+            <p className="mt-0.5 text-[13px] text-[#5f635e]">Lists every sale you made. Due by the 11th of next month.</p>
+            <p className="mt-2 text-[14px] font-medium text-[#8a5a00]">{downloading === "gstr1" ? "Preparing" : "Download file"}</p>
+          </button>
+          <button onClick={() => downloadJSON("gstr3b")} disabled={!!downloading} className="rounded-[12px] border border-[#e4e6e3] p-4 text-left hover:border-[#121212] disabled:opacity-50">
+            <p className="text-[15px] font-semibold">GSTR-3B: your summary and payment</p>
+            <p className="mt-0.5 text-[13px] text-[#5f635e]">The totals above, ready for the portal. Due by the 20th.</p>
+            <p className="mt-2 text-[14px] font-medium text-[#8a5a00]">{downloading === "gstr3b" ? "Preparing" : "Download file"}</p>
+          </button>
         </div>
-      </div>
+        <p className="mt-4 text-[13px] text-[#7c817b]">Want a second pair of eyes? <Link href="/ca" className="text-[#8a5a00] underline">Send this month to your accountant</Link> to approve before you file.</p>
+      </section>
+
+      <details className={`${card} mt-5`}>
+        <summary className="cursor-pointer text-[15px] font-semibold">Download all my records</summary>
+        <p className="mt-2 text-[14px] text-[#5f635e]">Every bill and sale you have recorded, for your own files or for an accountant.</p>
+        <div className="mt-3 flex flex-wrap gap-2">
+          <a href="/api/export?format=csv" download className="rounded-[10px] border border-[#d9dcd8] px-4 py-2 text-[14px] font-medium hover:border-[#121212]">Excel sheet (CSV)</a>
+          <a href="/api/export?format=json" download className="rounded-[10px] border border-[#d9dcd8] px-4 py-2 text-[14px] font-medium hover:border-[#121212]">Data file (JSON)</a>
+        </div>
+      </details>
+    </div>
+  );
+}
+
+function Figure({ label, value, note, tone }: { label: string; value: string; note: string; tone?: "green" | "dark" }) {
+  return (
+    <div className={`rounded-[12px] p-4 ${tone === "dark" ? "bg-[#121212] text-white" : tone === "green" ? "bg-[#e9f5ee]" : "bg-[#f6f7f5]"}`}>
+      <p className={`text-[13px] ${tone === "dark" ? "text-white/70" : "text-[#5f635e]"}`}>{label}</p>
+      <p className="mt-1 text-[24px] font-semibold tabular-nums tracking-[-0.01em]">{value}</p>
+      <p className={`mt-0.5 text-[12px] ${tone === "dark" ? "text-white/60" : "text-[#7c817b]"}`}>{note}</p>
     </div>
   );
 }

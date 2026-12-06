@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Button, Input } from "@/components/ui";
 import { currentIndianMonth } from "@/lib/reporting-period";
 import { ReturnReviewPanel } from "./return-review-panel";
+import { PageIntro } from "@/components/page-intro";
 
 type Invitation = { organization: { id: string; name: string }; expiresAt: string; acceptedAt: string | null };
 type Client = { id: string; name: string | null; phone: string; billCount?: number; hasStatement?: boolean };
@@ -97,7 +98,12 @@ export default function CAPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <h1 className="text-2xl font-semibold">Accountant access</h1>
+      <PageIntro
+        id="ca"
+        title="Work with an accountant"
+        summary="Go2GST lets you file on your own. If you want someone to check your work, invite your accountant here. They see only what you share and approve your return before you file."
+        question="Do I need an accountant to file GST returns?"
+      />
       {feedback && <p role="status" className="text-sm text-slate-700">{feedback}</p>}
       {!workspace && !feedback && <p role="status">Loading…</p>}
       {workspace && (workspace.role === "CLIENT" || workspace.hasOrganization) && (

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { PageIntro } from "@/components/page-intro";
 
 interface StateRow {
   state: string;
@@ -77,19 +78,24 @@ export default function SegregationPage() {
   const pct = (a: number, b: number) => (b > 0 ? Math.round((a / b) * 100) : 0);
 
   const tabs: { key: Tab; label: string }[] = [
-    { key: "state", label: "By State" },
-    { key: "supply", label: "By Supply Type" },
-    { key: "product", label: "Goods vs Services" },
-    { key: "cross", label: "State × Type" },
+    { key: "state", label: "By state" },
+    { key: "supply", label: "Same state or other state" },
+    { key: "product", label: "Goods or services" },
+    { key: "cross", label: "State and type" },
   ];
 
   if (loading) {
     return (
       <div className="space-y-6">
-        <h1 className="text-[22px] font-semibold text-[#121212]">Segregation</h1>
+        <PageIntro
+        id="segregation"
+        title="Where you buy from"
+        summary="Your purchases split by state, and by goods or services. Buying inside your own state means CGST and SGST; buying from another state means IGST. Your GST return needs this split, and Go2GST fills it in for you."
+        question="What is the difference between CGST, SGST and IGST?"
+      />
         <div className="space-y-3">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-[60px] rounded-[10px] bg-[#eef1fb] animate-pulse" />
+            <div key={i} className="h-[60px] rounded-[10px] bg-[#fff6df] animate-pulse" />
           ))}
         </div>
       </div>
@@ -99,10 +105,15 @@ export default function SegregationPage() {
   if (!data || data.total === 0) {
     return (
       <div className="space-y-5">
-        <h1 className="text-[22px] font-semibold text-[#121212]">Segregation</h1>
-        <div className="bg-[#eef1fb] rounded-[12px] p-8 text-center">
-          <p className="text-[14px] text-[#5f635e]">No data yet.</p>
-          <Link href="/scan" className="mt-3 inline-block text-[13px] font-medium text-[#3b5bdb]">
+        <PageIntro
+        id="segregation"
+        title="Where you buy from"
+        summary="Your purchases split by state, and by goods or services. Buying inside your own state means CGST and SGST; buying from another state means IGST. Your GST return needs this split, and Go2GST fills it in for you."
+        question="What is the difference between CGST, SGST and IGST?"
+      />
+        <div className="bg-[#fff6df] rounded-[12px] p-8 text-center">
+          <p className="text-[14px] text-[#5f635e]">Add a few bills to see where your money goes.</p>
+          <Link href="/scan" className="mt-3 inline-block text-[13px] font-medium text-[#8a5a00]">
             Scan bills to see segregation →
           </Link>
         </div>
@@ -112,21 +123,22 @@ export default function SegregationPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-[22px] font-semibold text-[#121212]">Segregation</h1>
-        <p className="text-[12px] text-[#7c817b] mt-0.5">
-          {data.total} bills broken down by state, supply type, and goods/services.
-        </p>
-      </div>
+      <PageIntro
+        id="segregation"
+        title="Where you buy from"
+        summary="Your purchases split by state, and by goods or services. Buying inside your own state means CGST and SGST; buying from another state means IGST. Your GST return needs this split, and Go2GST fills it in for you."
+        question="What is the difference between CGST, SGST and IGST?"
+      />
+      <p className="-mt-4 text-[13px] text-[#7c817b]">Based on {data.total} bills.</p>
 
       {/* Tab bar */}
-      <div className="flex gap-1 bg-[#eef1fb] rounded-[10px] p-1">
+      <div className="flex gap-1 bg-[#fff6df] rounded-[10px] p-1">
         {tabs.map(({ key, label }) => (
           <button
             key={key}
             onClick={() => setTab(key)}
             className={`flex-1 text-[12px] font-medium py-1.5 rounded-[7px] transition-all ${
-              tab === key ? "bg-white text-[#3b5bdb] shadow-sm" : "text-[#5f635e]"
+              tab === key ? "bg-white text-[#8a5a00] shadow-sm" : "text-[#5f635e]"
             }`}
           >
             {label}
@@ -138,7 +150,7 @@ export default function SegregationPage() {
       {tab === "state" && (
         <div className="space-y-2">
           {data.byState.length === 0 ? (
-            <p className="text-[13px] text-[#7c817b] text-center py-6">No state data available.</p>
+            <p className="text-[13px] text-[#7c817b] text-center py-6">No state found on your bills yet.</p>
           ) : (
             data.byState.map((row) => {
               const itcPct = pct(row.itcEligible, row.totalTax);
@@ -164,7 +176,7 @@ export default function SegregationPage() {
                   {row.totalTax > 0 && (
                     <div>
                       <div className="flex justify-between text-[10px] text-[#7c817b] mb-0.5">
-                        <span>ITC eligible</span>
+                        <span>GST you can claim back</span>
                         <span>{itcPct}% — {fmt(row.itcEligible)}</span>
                       </div>
                       <div className="h-1.5 bg-[#e4e6e3] rounded-full overflow-hidden">
@@ -177,7 +189,7 @@ export default function SegregationPage() {
                   )}
                   <Link
                     href={`/bills?state=${encodeURIComponent(row.state)}`}
-                    className="mt-2 inline-block text-[11px] text-[#3b5bdb] hover:underline"
+                    className="mt-2 inline-block text-[11px] text-[#8a5a00] hover:underline"
                   >
                     View bills →
                   </Link>
@@ -210,17 +222,17 @@ export default function SegregationPage() {
                 {row.totalTax > 0 && (
                   <div className="mt-2">
                     <div className="flex justify-between text-[10px] text-[#7c817b] mb-0.5">
-                      <span>ITC eligible</span>
+                      <span>GST you can claim back</span>
                       <span>{itcPct}%</span>
                     </div>
                     <div className="h-1.5 bg-[#e4e6e3] rounded-full overflow-hidden">
-                      <div className="h-full bg-[#3b5bdb] rounded-full" style={{ width: `${itcPct}%` }} />
+                      <div className="h-full bg-[#F6B02A] rounded-full" style={{ width: `${itcPct}%` }} />
                     </div>
                   </div>
                 )}
                 <Link
                   href={`/bills?supplyType=${encodeURIComponent(row.type)}`}
-                  className="mt-2 inline-block text-[11px] text-[#3b5bdb] hover:underline"
+                  className="mt-2 inline-block text-[11px] text-[#8a5a00] hover:underline"
                 >
                   View bills →
                 </Link>
@@ -260,7 +272,7 @@ export default function SegregationPage() {
                 </div>
                 <Link
                   href={pt !== "MIXED" ? `/bills?productType=${pt}` : "/bills"}
-                  className="mt-2 inline-block text-[11px] text-[#3b5bdb] hover:underline"
+                  className="mt-2 inline-block text-[11px] text-[#8a5a00] hover:underline"
                 >
                   View bills →
                 </Link>
@@ -274,7 +286,7 @@ export default function SegregationPage() {
       {tab === "cross" && (
         <div className="space-y-2">
           {data.stateServiceCrossTab.length === 0 ? (
-            <p className="text-[13px] text-[#7c817b] text-center py-6">No cross-tab data available.</p>
+            <p className="text-[13px] text-[#7c817b] text-center py-6">Not enough bills yet.</p>
           ) : (
             <>
               <p className="text-[11px] text-[#7c817b]">State-wise split between goods and services purchases.</p>

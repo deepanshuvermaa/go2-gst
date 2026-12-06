@@ -4,6 +4,7 @@ import { useState, useRef } from "react";
 import { Badge, Button } from "@/components/ui";
 import Link from "next/link";
 import { IconTile } from "@/components/ui/icon-tile";
+import { PageIntro } from "@/components/page-intro";
 
 type State = "idle" | "dragging" | "uploading" | "processing" | "done" | "error";
 
@@ -78,10 +79,18 @@ export default function ScanPage() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-end justify-between">
-        <h1 className="text-[22px] font-semibold text-[#121212]">Scan Bill</h1>
-        {state === "done" && <Button onClick={reset}>Scan Another</Button>}
-      </div>
+      <PageIntro
+        id="scan"
+        title="Scan a bill"
+        summary="Take a photo of any purchase bill, or upload a PDF. We read the supplier, the items and the GST, and save it. You can scan many bills at once."
+        steps={[
+          "Lay the bill flat in good light, with all four corners visible.",
+          "Tap the box below and take a photo, or choose files from your phone.",
+          "Check what we read. If something is wrong, fix it on the Bills page.",
+        ]}
+        question="Which bills should I scan for GST?"
+        action={<>{state === "done" && <Button onClick={reset}>Scan another bill</Button>}</>}
+      />
 
       {/* Upload Area */}
       {state !== "done" && (
@@ -91,7 +100,7 @@ export default function ScanPage() {
           onDrop={handleDrop}
           onClick={() => { if (state !== "uploading" && state !== "processing") fileRef.current?.click(); }}
           className={`border-2 border-dashed rounded-[16px] p-12 text-center cursor-pointer transition-colors ${
-            state === "dragging" ? "border-[#3b5bdb] bg-[#d6e4ff]/30" : "border-[#7c817b] bg-[#eef1fb]"
+            state === "dragging" ? "border-[#F6B02A] bg-[#fde7b8]/30" : "border-[#7c817b] bg-[#fff6df]"
           }`}
         >
           <input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple className="hidden" onChange={(e) => {
@@ -104,12 +113,12 @@ export default function ScanPage() {
           {state === "idle" || state === "dragging" || state === "error" ? (
             <>
               <IconTile name="scan" size={56} className="mx-auto mb-3" />
-              <p className="text-[16px] font-semibold text-[#121212]">Drop bills or tap to upload</p>
-              <p className="text-[13px] text-[#7c817b] mt-1">Supports images and PDFs • Select multiple files</p>
+              <p className="text-[16px] font-semibold text-[#121212]">Tap to take a photo or choose bills</p>
+              <p className="text-[13px] text-[#7c817b] mt-1">Photos or PDFs. You can choose several at once.</p>
             </>
           ) : (
             <>
-              <div className="w-8 h-8 border-2 border-[#3b5bdb] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
+              <div className="w-8 h-8 border-2 border-[#F6B02A] border-t-transparent rounded-full animate-spin mx-auto mb-3" />
               <p className="text-[14px] font-medium text-[#121212]">
                 {state === "uploading" ? "Uploading…" : "Reading document…"}
               </p>
@@ -139,7 +148,7 @@ export default function ScanPage() {
       )}
       {state === "done" && result?.needsReview && (
         <div role="status" className="rounded-lg border border-slate-200 p-4 text-sm">
-          <p className="font-semibold">Document needs review</p>
+          <p className="font-semibold">Please check this bill</p>
           <p>Go2GST saved the extracted text to your account. Your bill totals and tax reports are unchanged.</p>
         </div>
       )}
@@ -151,7 +160,7 @@ export default function ScanPage() {
               {Math.round(result.pipeline.decision.confidence * 100)}% confidence
             </Badge>
             <Badge variant={result.pipeline.decision.itc_eligible ? "success" : "muted"}>
-              {result.pipeline.decision.itc_eligible ? "ITC Eligible" : "No ITC"}
+              {result.pipeline.decision.itc_eligible ? "GST can be claimed" : "GST cannot be claimed"}
             </Badge>
             <Badge variant="info">{result.pipeline.classification.document_type.replace(/_/g, " ")}</Badge>
             {result.pipeline.appliedRules.length > 0 && (
@@ -161,7 +170,7 @@ export default function ScanPage() {
 
           {result.pipeline.validation.warnings.length > 0 && (
             <div className="bg-[#fef9c3] border border-[#b45309]/20 rounded-[10px] p-3">
-              <p className="text-[12px] font-medium text-[#a16207] mb-1">Warnings:</p>
+              <p className="text-[12px] font-medium text-[#a16207] mb-1">Please check:</p>
               {result.pipeline.validation.warnings.map((w: string, i: number) => (
                 <p key={i} className="text-[11px] text-[#a16207]">• {w}</p>
               ))}
@@ -172,8 +181,8 @@ export default function ScanPage() {
           <div className="bg-[#ffffff] border border-[#e4e6e3] rounded-[12px] p-4 space-y-3">
             <div className="flex justify-between items-start">
               <div>
-                <p className="text-[15px] font-semibold text-[#121212]">{result.transaction.sellerName || "Unknown Seller"}</p>
-                <p className="text-[11px] text-[#7c817b] font-mono">{result.transaction.sellerGstin || "No GSTIN"}</p>
+                <p className="text-[15px] font-semibold text-[#121212]">{result.transaction.sellerName || "Supplier name not found"}</p>
+                <p className="text-[11px] text-[#7c817b] font-mono">{result.transaction.sellerGstin || "No GST number"}</p>
               </div>
               <div className="text-right">
                 <p className="text-[18px] font-bold text-[#121212] tabular-nums">
@@ -218,29 +227,29 @@ export default function ScanPage() {
                 <div key={i} className={`rounded-[10px] p-3 border ${
                   insight.severity === "high" ? "bg-[#fde8e8]/50 border-[#c2410c]/20" :
                   insight.severity === "medium" ? "bg-[#fef9c3]/50 border-[#b45309]/20" :
-                  "bg-[#eef1fb] border-[#e4e6e3]"
+                  "bg-[#fff6df] border-[#e4e6e3]"
                 }`}>
                   <div className="flex items-start justify-between gap-2">
                     <p className={`text-[13px] font-semibold ${
                       insight.severity === "high" ? "text-[#c2410c]" :
-                      insight.severity === "medium" ? "text-[#a16207]" : "text-[#3b5bdb]"
+                      insight.severity === "medium" ? "text-[#a16207]" : "text-[#8a5a00]"
                     }`}>{insight.title}</p>
                     {insight.savingsAmount > 0 && (
                       <span className="text-[11px] font-bold text-[#1e7f4f] whitespace-nowrap bg-[#1e7f4f]/10 px-1.5 py-0.5 rounded">save ₹{Math.round(insight.savingsAmount).toLocaleString("en-IN")}</span>
                     )}
                   </div>
                   <p className="text-[12px] text-[#5f635e] mt-1">{insight.explanation}</p>
-                  <p className="text-[11px] text-[#3b5bdb] font-medium mt-1.5">→ {insight.action}</p>
+                  <p className="text-[11px] text-[#8a5a00] font-medium mt-1.5">→ {insight.action}</p>
                 </div>
               ))}
             </div>
           )}
 
           <div className="flex gap-2">
-            <Link href="/bills" className="flex-1 h-[36px] bg-[#eef1fb] text-[#3b5bdb] text-[13px] font-medium rounded-[8px] inline-flex items-center justify-center">
+            <Link href="/bills" className="flex-1 h-[36px] bg-[#fff6df] text-[#8a5a00] text-[13px] font-medium rounded-[8px] inline-flex items-center justify-center">
               View in Bills
             </Link>
-            <Link href="/dashboard" className="flex-1 h-[36px] bg-[#3b5bdb] text-white text-[13px] font-medium rounded-[8px] inline-flex items-center justify-center">
+            <Link href="/dashboard" className="flex-1 h-[36px] bg-[#F6B02A] text-[#121212] text-[13px] font-medium rounded-[8px] inline-flex items-center justify-center">
               Dashboard
             </Link>
           </div>

@@ -27,7 +27,7 @@ export default function ToolsPage() {
               <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#f6f7f5]"><Icon name={ICONS[tool.slug]} size={20} /></span>
               <span className="mt-4 text-[17px] font-semibold leading-snug tracking-[-0.01em]">{tool.question}</span>
               <span className="mt-1.5 text-[14px] text-[#6b7069]">{tool.blurb}</span>
-              <span className="mt-auto pt-4 text-[14px] font-medium text-[#3b5bdb]">{tool.name}</span>
+              <span className="mt-auto pt-4 text-[14px] font-medium text-[#8a5a00]">{tool.name}</span>
             </Link>
           </li>
         ))}

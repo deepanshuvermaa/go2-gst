@@ -55,26 +55,26 @@ export function generateInvoiceHTML(data: InvoiceData): string {
 *{margin:0;padding:0;box-sizing:border-box}
 body{font-family:'Inter',system-ui,sans-serif;font-size:12px;color:#1a1a2e;padding:40px}
 .invoice{max-width:800px;margin:0 auto}
-.header{display:flex;justify-content:space-between;margin-bottom:30px;padding-bottom:20px;border-bottom:2px solid #3b5bdb}
+.header{display:flex;justify-content:space-between;margin-bottom:30px;padding-bottom:20px;border-bottom:2px solid #121212}
 .seller h1{font-size:20px;font-weight:700;color:#1a1a2e}
 .seller p{color:#4a5568;margin-top:2px}
 .invoice-meta{text-align:right}
-.invoice-meta h2{font-size:24px;color:#3b5bdb;font-weight:600}
+.invoice-meta h2{font-size:24px;color:#121212;font-weight:600}
 .invoice-meta p{color:#4a5568;margin-top:2px}
 .parties{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-bottom:30px}
-.party-box{padding:16px;border-radius:10px;background:#eef2fb;border:1px solid #d6e4ff}
+.party-box{padding:16px;border-radius:10px;background:#fff6df;border:1px solid #fde7b8}
 .party-box h3{font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:#94a3b8;margin-bottom:8px}
 .party-box p{color:#1a1a2e;font-size:12px;line-height:1.5}
-.party-box .gstin{font-family:'IBM Plex Mono',monospace;font-size:11px;color:#3b5bdb;margin-top:4px}
+.party-box .gstin{font-family:'IBM Plex Mono',monospace;font-size:11px;color:#121212;margin-top:4px}
 table{width:100%;border-collapse:collapse;margin-bottom:20px}
-th{background:#eef2fb;padding:10px 8px;text-align:left;font-size:11px;font-weight:600;color:#4a5568;border-bottom:1px solid #d6e4ff}
+th{background:#fff6df;padding:10px 8px;text-align:left;font-size:11px;font-weight:600;color:#4a5568;border-bottom:1px solid #fde7b8}
 td{padding:10px 8px;border-bottom:1px solid #e2e8f0;font-size:12px}
 .text-right{text-align:right}
 .totals{display:flex;justify-content:flex-end}
 .totals-box{width:280px}
 .totals-row{display:flex;justify-content:space-between;padding:6px 0;font-size:12px;color:#4a5568}
 .totals-row.grand{border-top:2px solid #1a1a2e;padding-top:10px;margin-top:6px;font-size:14px;font-weight:700;color:#1a1a2e}
-.words{margin-top:12px;padding:12px;background:#eef2fb;border-radius:8px;font-size:11px;color:#4a5568}
+.words{margin-top:12px;padding:12px;background:#fff6df;border-radius:8px;font-size:11px;color:#4a5568}
 .footer{margin-top:40px;padding-top:20px;border-top:1px solid #e2e8f0;display:flex;justify-content:space-between}
 .bank{font-size:11px;color:#4a5568}
 .bank strong{color:#1a1a2e}

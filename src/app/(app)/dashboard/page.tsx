@@ -99,7 +99,7 @@ export default function DashboardPage() {
           </h1>
         </div>
         {!onboarding?.disabledFeatures.includes("scan") && (
-          <Link href="/scan" className="inline-flex items-center gap-2 rounded-[12px] bg-[#3b5bdb] px-5 py-3 text-[14px] font-medium text-white shadow-[0_8px_20px_-8px_rgba(59,91,219,0.7)] hover:bg-[#2f4cc4]">
+          <Link href="/scan" className="inline-flex items-center gap-2 rounded-[12px] bg-[#F6B02A] px-5 py-3 text-[14px] font-medium text-[#121212] shadow-[0_8px_20px_-8px_rgba(246,176,42,0.7)] hover:bg-[#e8a01c]">
             Scan a bill
           </Link>
         )}
@@ -184,7 +184,7 @@ export default function DashboardPage() {
           <section aria-labelledby="recent-title" className="rounded-[20px] border border-[#e4e6e3] bg-white p-5">
             <div className="mb-3 flex items-center justify-between">
               <h2 id="recent-title" className="text-[16px] font-medium">Recent bills</h2>
-              {bills.length > 0 && <Link href="/bills" className="text-[13px] font-medium text-[#3b5bdb]">See all bills</Link>}
+              {bills.length > 0 && <Link href="/bills" className="text-[13px] font-medium text-[#8a5a00]">See all bills</Link>}
             </div>
             {loading ? (
               <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-12 animate-pulse rounded-[10px] bg-[#f4f5f3]" />)}</div>
@@ -193,7 +193,7 @@ export default function DashboardPage() {
                 <IconTile name="upload" size={52} />
                 <p className="text-[15px] font-medium">Your bills will appear here</p>
                 <p className="max-w-[340px] text-[14px] text-[#5f635e]">Scan a purchase bill and Go2GST reads the supplier, GSTIN and tax, and tells you how much credit you can claim.</p>
-                <Link href="/scan" className="mt-1 rounded-[10px] bg-[#3b5bdb] px-4 py-2.5 text-[14px] font-medium text-white">Scan your first bill</Link>
+                <Link href="/scan" className="mt-1 rounded-[10px] bg-[#F6B02A] px-4 py-2.5 text-[14px] font-medium text-[#121212]">Scan your first bill</Link>
               </div>
             ) : (
               <ul className="divide-y divide-[#eceeeb]">
@@ -246,7 +246,7 @@ export default function DashboardPage() {
               <ul className="space-y-3">
                 {insights.summary.topInsights.slice(0, 4).map((tip, i) => (
                   <li key={i} className="flex gap-3">
-                    <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${tip.severity === "high" ? "bg-[#c2410c]" : tip.severity === "medium" ? "bg-[#b45309]" : "bg-[#3b5bdb]"}`} />
+                    <span className={`mt-1.5 h-2 w-2 shrink-0 rounded-full ${tip.severity === "high" ? "bg-[#c2410c]" : tip.severity === "medium" ? "bg-[#b45309]" : "bg-[#F6B02A]"}`} />
                     <div>
                       <p className="text-[14px]">{tip.title}</p>
                       {tip.action && <p className="text-[12px] text-[#7c817b]">{tip.action}</p>}
@@ -257,7 +257,7 @@ export default function DashboardPage() {
             ) : (
               <p className="text-[14px] text-[#5f635e]">Nothing needs attention yet. As you add bills, Go2GST flags blocked credit, missing GSTINs and credit close to its deadline here.</p>
             )}
-            <button onClick={() => askAssistant("What should I fix first to protect my input tax credit?")} className="mt-4 text-[13px] font-medium text-[#3b5bdb]">Ask the assistant what to fix first</button>
+            <button onClick={() => askAssistant("What should I fix first to protect my input tax credit?")} className="mt-4 text-[13px] font-medium text-[#8a5a00]">Ask the assistant what to fix first</button>
           </section>
         </div>
       </div>

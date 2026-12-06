@@ -45,8 +45,8 @@ export function TaiHero() {
     <section ref={section} aria-label="Go2GST" className="relative -mt-14 h-[230vh]" style={{ background: MUSTARD }}>
       <div className="sticky top-0 h-[100svh] overflow-hidden">
         {/* Headline column. On large screens it takes the left half; on phones it sits above the art. */}
-        <div className="relative z-20 mx-auto flex h-full max-w-[1180px] flex-col px-5 pt-[84px] lg:justify-center lg:pt-14">
-          <div className="lg:w-1/2 lg:pr-8" aria-live="polite">
+        <div className="pointer-events-none relative z-20 mx-auto flex h-full max-w-[1180px] flex-col px-5 pt-[84px] lg:justify-center lg:pt-14">
+          <div className="pointer-events-auto lg:w-1/2 lg:pr-8" aria-live="polite">
             <h1 className={`text-[#121212] transition-opacity duration-150 ${fading ? "opacity-0" : "opacity-100"}`}>
               <span className="block text-[clamp(27px,3.6vw,54px)] font-semibold leading-[1.04] tracking-[-0.03em]">{variant.lead}</span>
               <span className="mt-1 block font-[family-name:var(--font-serif-display)] text-[clamp(29px,3.9vw,58px)] italic leading-[1.04]">{variant.punch}</span>

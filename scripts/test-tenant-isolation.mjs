@@ -497,7 +497,15 @@ test("Firebase phone OTP binds the legacy account and a replacement Firebase ide
   await json("POST", "auth/logout", { token });
   await json("GET", "auth/profile", { token }, undefined, 401);
 
-  await firebaseAuth("delete", { idToken: original.idToken });
+  // A password only signs in once it is linked to a phone-verified account.
+  const stranger = await firebaseAuth("signUp", { email: `stranger-${prefix}@example.com`, password: "stranger-pass-1", returnSecureToken: true });
+  await json("POST", "auth/session", undefined, { idToken: stranger.idToken, acceptedTerms }, 401);
+  const email = `legacy-${prefix}@example.com`;
+  await firebaseAuth("update", { idToken: original.idToken, email, password: "legacy-pass-1", returnSecureToken: true });
+  const viaPassword = await firebaseAuth("signInWithPassword", { email, password: "legacy-pass-1", returnSecureToken: true });
+  assert.equal((await json("POST", "auth/session", undefined, { idToken: viaPassword.idToken, acceptedTerms })).user.id, legacy.id);
+
+  await firebaseAuth("delete", { idToken: viaPassword.idToken });
   await json("POST", "auth/session", undefined, { idToken: original.idToken, acceptedTerms }, 401);
   const replacement = await verifyDemoPhone(legacy.phone);
   assert.notEqual(replacement.localId, original.localId);

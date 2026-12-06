@@ -1,91 +1,106 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Badge } from "@/components/ui";
+import Link from "next/link";
+import { PageIntro } from "@/components/page-intro";
+
+const card = "rounded-[16px] border border-[#e4e6e3] bg-white p-5 md:p-6";
 
 export default function CAReportPage() {
   const [report, setReport] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("/api/ca-report").then(r => r.json()).then(setReport).catch(() => {}).finally(() => setLoading(false));
+    fetch("/api/ca-report").then((r) => (r.ok ? r.json() : null)).then(setReport).catch(() => {}).finally(() => setLoading(false));
   }, []);
 
   const fmt = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
+  const intro = (
+    <PageIntro
+      id="ca-report"
+      title="Monthly summary"
+      summary="This month on one page: what you spent, the GST you can claim back, what you owe, and what to fix. Use it to check your month yourself, or show it to your accountant."
+      question="Explain my monthly GST summary in simple words"
+      action={<button onClick={() => window.print()} className="rounded-[10px] border border-[#d9dcd8] bg-white px-4 py-2 text-[14px] font-medium hover:border-[#121212]">Print or save as PDF</button>}
+    />
+  );
 
-  if (loading) return <div className="space-y-4"><h1 className="text-[22px] font-semibold text-[#121212]">Monthly Report</h1><div className="h-[300px] bg-[#eef1fb] rounded-[12px] animate-pulse" /></div>;
-  if (!report) return <div className="text-center py-10 text-[#7c817b]">No data yet.</div>;
+  if (loading) return <div>{intro}<div className="h-[300px] animate-pulse rounded-[16px] bg-white" /></div>;
+  if (!report?.summary) return (
+    <div>{intro}
+      <div className={`${card} text-center`}>
+        <p className="text-[16px] font-semibold">Nothing to summarise yet</p>
+        <p className="mt-1 text-[14px] text-[#5f635e]">Scan this month's bills and your summary appears here.</p>
+        <Link href="/scan" className="mt-4 inline-block rounded-[10px] bg-[#F6B02A] px-4 py-2.5 text-[14px] font-semibold text-[#121212]">Scan a bill</Link>
+      </div>
+    </div>
+  );
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h1 className="text-[22px] font-semibold text-[#121212]">CA Report</h1>
-        <p className="text-[12px] text-[#7c817b]">{report.period} • {report.summary.billCount} transactions</p>
-      </div>
+    <div className="space-y-5">
+      {intro}
+      <p className="-mt-3 text-[14px] text-[#5f635e]">{report.period} · {report.summary.billCount} bills</p>
 
-      {/* Action Items */}
       {report.actions.length > 0 && (
-        <div className="bg-[#fef9c3]/50 border border-[#b45309]/20 rounded-[12px] p-3 space-y-1.5">
-          <p className="text-[12px] font-semibold text-[#a16207]">Action Required</p>
-          {report.actions.map((a: string, i: number) => (
-            <p key={i} className="text-[11px] text-[#a16207]">• {a}</p>
-          ))}
-        </div>
+        <section className="rounded-[16px] border border-[#f2d49b] bg-[#fff6df] p-5">
+          <h2 className="text-[16px] font-semibold">Do these first</h2>
+          <ul className="mt-2 space-y-1.5 text-[14px] text-[#3d413c]">
+            {report.actions.map((a: string, i: number) => <li key={i} className="flex gap-2"><span aria-hidden className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-[#121212]" />{a}</li>)}
+          </ul>
+        </section>
       )}
 
-      {/* Summary */}
-      <div className="grid grid-cols-2 md:grid-cols-3 gap-2">
-        <Card label="Expenses" value={fmt(report.summary.totalExpenses)} />
-        <Card label="GST Paid" value={fmt(report.summary.totalTax)} />
-        <Card label="ITC Claimed" value={fmt(report.summary.itcClaimed)} color="green" />
-        <Card label="ITC Lost" value={fmt(report.summary.itcLost)} color="red" />
-        <Card label="Net Liability" value={fmt(report.summary.netTaxLiability)} color="red" />
-        <Card label="Bills" value={String(report.summary.billCount)} />
-      </div>
+      <section className="grid grid-cols-2 gap-3 md:grid-cols-3">
+        <Stat label="You spent" value={fmt(report.summary.totalExpenses)} />
+        <Stat label="GST on your purchases" value={fmt(report.summary.totalTax)} />
+        <Stat label="GST you can claim back" value={fmt(report.summary.itcClaimed)} tone="green" />
+        <Stat label="GST you cannot claim" value={fmt(report.summary.itcLost)} tone="red" note="On items the law blocks, or bills without a GST number" />
+        <Stat label="GST you owe" value={fmt(report.summary.netTaxLiability)} tone="red" />
+        <Stat label="Bills recorded" value={String(report.summary.billCount)} />
+      </section>
 
-      {/* Savings */}
-      {(report.savings.atRisk > 0 || report.savings.lost > 0) && (
-        <div className="bg-gradient-to-br from-[#3b5bdb]/5 to-[#2f4cc4]/5 border border-[#3b5bdb]/20 rounded-[12px] p-3">
-          <p className="text-[12px] font-semibold text-[#3b5bdb] mb-2">Savings Opportunities</p>
-          {report.savings.topTips.map((tip: any, i: number) => (
-            <div key={i} className="flex items-start gap-2 mb-1.5">
-              <span className={`mt-0.5 w-1.5 h-1.5 rounded-full flex-shrink-0 ${tip.severity === "high" ? "bg-[#c2410c]" : "bg-[#b45309]"}`} />
-              <span className="text-[11px] text-[#5f635e]">{tip.title}</span>
-            </div>
-          ))}
-        </div>
+      {report.savings.topTips?.length > 0 && (
+        <section className={card}>
+          <h2 className="text-[16px] font-semibold">Ways to save</h2>
+          <ul className="mt-2 space-y-2 text-[14px] text-[#3d413c]">
+            {report.savings.topTips.map((tip: any, i: number) => (
+              <li key={i} className="flex gap-2"><span aria-hidden className={`mt-2 h-1.5 w-1.5 shrink-0 rounded-full ${tip.severity === "high" ? "bg-[#c2410c]" : "bg-[#b45309]"}`} />{tip.title}</li>
+            ))}
+          </ul>
+        </section>
       )}
 
-      {/* Top Vendors */}
-      <div className="bg-[#ffffff] border border-[#e4e6e3] rounded-[12px] p-3">
-        <p className="text-[12px] font-semibold text-[#121212] mb-2">Top Vendors</p>
-        {report.vendors.top.map((v: any, i: number) => (
-          <div key={i} className="flex justify-between py-1 border-b border-[#e4e6e3]/50 last:border-0">
-            <span className="text-[11px] text-[#5f635e]">{v.name}</span>
-            <span className="text-[11px] font-medium tabular-nums">{fmt(v.spend)}</span>
-          </div>
-        ))}
-        {report.vendors.noGstinCount > 0 && (
-          <p className="text-[10px] text-[#c2410c] mt-2">{report.vendors.noGstinCount} bills from unregistered vendors (no ITC)</p>
-        )}
-      </div>
-
-      {/* Deadlines */}
-      <div className="bg-[#ffffff] border border-[#e4e6e3] rounded-[12px] p-3">
-        <p className="text-[12px] font-semibold text-[#121212] mb-2">Upcoming Deadlines</p>
-        <div className="flex justify-between py-1"><span className="text-[11px] text-[#5f635e]">GSTR-1</span><span className="text-[11px] font-medium">{new Date(report.deadlines.gstr1).toLocaleDateString("en-IN")}</span></div>
-        <div className="flex justify-between py-1"><span className="text-[11px] text-[#5f635e]">GSTR-3B</span><span className="text-[11px] font-medium">{new Date(report.deadlines.gstr3b).toLocaleDateString("en-IN")}</span></div>
+      <div className="grid gap-5 md:grid-cols-2">
+        <section className={card}>
+          <h2 className="text-[16px] font-semibold">Where your money went</h2>
+          <ul className="mt-2 divide-y divide-[#eceeeb] text-[14px]">
+            {report.vendors.top.map((v: any, i: number) => (
+              <li key={i} className="flex justify-between gap-3 py-2"><span className="truncate text-[#3d413c]">{v.name}</span><span className="tabular-nums">{fmt(v.spend)}</span></li>
+            ))}
+          </ul>
+          {report.vendors.noGstinCount > 0 && (
+            <p className="mt-3 text-[13px] text-[#9a3412]">{report.vendors.noGstinCount} bills are from suppliers without a GST number, so you cannot claim GST on them. Ask those suppliers for their GST number.</p>
+          )}
+        </section>
+        <section className={card}>
+          <h2 className="text-[16px] font-semibold">Coming up</h2>
+          <ul className="mt-2 space-y-3 text-[14px]">
+            <li className="flex justify-between gap-3"><span>Sales return (GSTR-1)</span><span className="font-medium">{new Date(report.deadlines.gstr1).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</span></li>
+            <li className="flex justify-between gap-3"><span>Pay GST and file summary (GSTR-3B)</span><span className="font-medium">{new Date(report.deadlines.gstr3b).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}</span></li>
+          </ul>
+          <Link href="/reports" className="mt-4 inline-block text-[14px] font-medium text-[#8a5a00] underline">Prepare this month's return</Link>
+        </section>
       </div>
     </div>
   );
 }
 
-function Card({ label, value, color }: { label: string; value: string; color?: string }) {
-  const c = color === "green" ? "text-[#1e7f4f]" : color === "red" ? "text-[#c2410c]" : "text-[#121212]";
+function Stat({ label, value, tone, note }: { label: string; value: string; tone?: "green" | "red"; note?: string }) {
   return (
-    <div className="bg-[#ffffff] border border-[#e4e6e3] rounded-[10px] p-2.5">
-      <p className="text-[9px] font-medium text-[#7c817b] uppercase">{label}</p>
-      <p className={`text-[15px] font-semibold ${c} tabular-nums mt-0.5`}>{value}</p>
+    <div className="rounded-[14px] border border-[#e4e6e3] bg-white p-4">
+      <p className="text-[13px] text-[#5f635e]">{label}</p>
+      <p className={`mt-1 text-[20px] font-semibold tabular-nums ${tone === "green" ? "text-[#1e7f4f]" : tone === "red" ? "text-[#c2410c]" : "text-[#121212]"}`}>{value}</p>
+      {note && <p className="mt-0.5 text-[12px] text-[#7c817b]">{note}</p>}
     </div>
   );
 }

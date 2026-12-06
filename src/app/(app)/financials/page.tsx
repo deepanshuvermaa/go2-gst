@@ -1,6 +1,10 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import Link from "next/link";
+import { PageIntro } from "@/components/page-intro";
+
+const card = "rounded-[16px] border border-[#e4e6e3] bg-white p-5 md:p-6";
 
 export default function FinancialsPage() {
   const [data, setData] = useState<any>(null);
@@ -8,82 +12,97 @@ export default function FinancialsPage() {
   const [tab, setTab] = useState<"pl" | "bs">("pl");
 
   useEffect(() => {
-    fetch("/api/financials").then(r => r.json()).then(setData).catch(() => {}).finally(() => setLoading(false));
+    fetch("/api/financials").then((r) => (r.ok ? r.json() : null)).then(setData).catch(() => {}).finally(() => setLoading(false));
   }, []);
 
   const fmt = (n: number) => "₹" + Math.round(n).toLocaleString("en-IN");
+  const intro = (
+    <PageIntro
+      id="financials"
+      title="Profit and loss"
+      summary="Are you making money? This adds up your sales and your spending from the bills in Go2GST. Banks and lenders ask for these two statements when you apply for a loan."
+      question="How do I read my profit and loss statement?"
+    />
+  );
 
-  if (loading) return <div className="space-y-4"><h1 className="text-[22px] font-semibold text-[#121212]">Financial Statements</h1><div className="h-[200px] bg-[#eef1fb] rounded-[12px] animate-pulse" /></div>;
+  if (loading) return <div>{intro}<div className="h-[260px] animate-pulse rounded-[16px] bg-white" /></div>;
+  if (!data?.pl) return (
+    <div>{intro}
+      <div className={`${card} text-center`}>
+        <p className="text-[16px] font-semibold">No figures yet</p>
+        <p className="mt-1 text-[14px] text-[#5f635e]">Add your bills and sales, and your profit appears here automatically.</p>
+        <Link href="/scan" className="mt-4 inline-block rounded-[10px] bg-[#F6B02A] px-4 py-2.5 text-[14px] font-semibold text-[#121212]">Scan a bill</Link>
+      </div>
+    </div>
+  );
 
-  if (!data) return <div className="text-center py-10 text-[#7c817b]">No data available. Import or scan bills first.</div>;
-
+  const profit = data.pl.netProfit;
   return (
     <div className="space-y-5">
-      <h1 className="text-[22px] font-semibold text-[#121212]">Financial Statements</h1>
+      {intro}
+      <section className={`rounded-[16px] p-5 md:p-6 ${profit >= 0 ? "bg-[#121212] text-white" : "bg-[#fff1e8]"}`}>
+        <p className={`text-[14px] ${profit >= 0 ? "text-white/70" : "text-[#9a3412]"}`}>{profit >= 0 ? "You made a profit of" : "You spent more than you earned, by"}</p>
+        <p className="mt-1 text-[32px] font-semibold tabular-nums tracking-[-0.02em]">{fmt(Math.abs(profit))}</p>
+        <p className={`mt-1 text-[13px] ${profit >= 0 ? "text-white/60" : "text-[#9a3412]"}`}>Based on the sales and bills recorded in Go2GST so far.</p>
+      </section>
 
-      <div className="flex gap-1 bg-[#eef1fb] rounded-[8px] p-1">
-        <button onClick={() => setTab("pl")} className={`flex-1 py-2 text-[12px] font-medium rounded-[6px] ${tab === "pl" ? "bg-[#ffffff] text-[#121212] shadow-sm" : "text-[#7c817b]"}`}>Profit & Loss</button>
-        <button onClick={() => setTab("bs")} className={`flex-1 py-2 text-[12px] font-medium rounded-[6px] ${tab === "bs" ? "bg-[#ffffff] text-[#121212] shadow-sm" : "text-[#7c817b]"}`}>Balance Sheet</button>
+      <div role="tablist" className="flex gap-1 rounded-[12px] bg-[#eceeeb] p-1">
+        <button role="tab" aria-selected={tab === "pl"} onClick={() => setTab("pl")} className={`flex-1 rounded-[9px] py-2 text-[14px] font-medium ${tab === "pl" ? "bg-white shadow-sm" : "text-[#5f635e]"}`}>Money in and out</button>
+        <button role="tab" aria-selected={tab === "bs"} onClick={() => setTab("bs")} className={`flex-1 rounded-[9px] py-2 text-[14px] font-medium ${tab === "bs" ? "bg-white shadow-sm" : "text-[#5f635e]"}`}>What you own and owe</button>
       </div>
 
       {tab === "pl" && (
-        <div className="bg-[#ffffff] border border-[#e4e6e3] rounded-[12px] p-4 space-y-3">
-          <Row label="Revenue (Sales)" value={data.pl.revenue} color="green" />
-          <Row label="Total Expenses" value={-data.pl.expenses} color="red" />
+        <section className={`${card} space-y-2.5`}>
+          <Row label="Sales" value={data.pl.revenue} />
+          <Row label="Spending" value={-data.pl.expenses} />
           <Divider />
-          <Row label="Gross Profit" value={data.pl.grossProfit} bold />
-          <Row label="GST Paid" value={-data.pl.gstPaid} color="red" sub />
-          <Row label="ITC Recovered" value={data.pl.itcRecovered} color="green" sub />
-          <Row label="Net GST Cost" value={-data.pl.netGstCost} color="red" sub />
+          <Row label="Profit before GST" value={data.pl.grossProfit} bold />
+          <Row label="GST you paid on purchases" value={-data.pl.gstPaid} sub />
+          <Row label="GST you claimed back" value={data.pl.itcRecovered} sub />
+          <Row label="GST that was a real cost" value={-data.pl.netGstCost} sub />
           <Divider />
-          <Row label="Net Profit" value={data.pl.netProfit} bold color={data.pl.netProfit >= 0 ? "green" : "red"} />
-
+          <Row label="Profit" value={profit} bold />
           {Object.keys(data.pl.expenseByCategory).length > 0 && (
-            <div className="pt-3 border-t border-[#e4e6e3]">
-              <p className="text-[11px] font-medium text-[#7c817b] uppercase mb-2">Expenses by Category</p>
+            <div className="border-t border-[#e4e6e3] pt-4">
+              <h2 className="mb-2 text-[15px] font-semibold">Spending by type</h2>
               {Object.entries(data.pl.expenseByCategory).sort((a: any, b: any) => b[1] - a[1]).map(([cat, amt]: any) => (
-                <div key={cat} className="flex justify-between py-0.5">
-                  <span className="text-[12px] text-[#5f635e]">{cat}</span>
-                  <span className="text-[12px] text-[#121212] tabular-nums">{fmt(amt)}</span>
-                </div>
+                <div key={cat} className="flex justify-between py-1 text-[14px]"><span className="text-[#3d413c]">{cat}</span><span className="tabular-nums">{fmt(amt)}</span></div>
               ))}
             </div>
           )}
-        </div>
+        </section>
       )}
 
       {tab === "bs" && (
-        <div className="bg-[#ffffff] border border-[#e4e6e3] rounded-[12px] p-4 space-y-4">
-          <div>
-            <p className="text-[11px] font-medium text-[#1e7f4f] uppercase mb-2">Assets</p>
-            <Row label="Cash & Bank" value={data.balanceSheet.assets.cashAndBank} sub />
-            <Row label="ITC Balance" value={data.balanceSheet.assets.itcBalance} sub />
+        <section className={`${card} space-y-5`}>
+          <div className="space-y-2.5">
+            <h2 className="text-[15px] font-semibold">What you own</h2>
+            <Row label="Cash and bank" value={data.balanceSheet.assets.cashAndBank} sub />
+            <Row label="GST credit waiting to be used" value={data.balanceSheet.assets.itcBalance} sub />
             <Divider />
-            <Row label="Total Assets" value={data.balanceSheet.assets.cashAndBank + data.balanceSheet.assets.itcBalance} bold />
+            <Row label="Total" value={data.balanceSheet.assets.cashAndBank + data.balanceSheet.assets.itcBalance} bold />
           </div>
-          <div>
-            <p className="text-[11px] font-medium text-[#c2410c] uppercase mb-2">Liabilities</p>
-            <Row label="GST Payable" value={data.balanceSheet.liabilities.gstPayable} sub />
-            <Divider />
-            <Row label="Total Liabilities" value={data.balanceSheet.liabilities.gstPayable} bold />
+          <div className="space-y-2.5">
+            <h2 className="text-[15px] font-semibold">What you owe</h2>
+            <Row label="GST to pay the government" value={data.balanceSheet.liabilities.gstPayable} sub />
           </div>
-          <div>
-            <p className="text-[11px] font-medium text-[#3b5bdb] uppercase mb-2">Equity</p>
-            <Row label="Retained Earnings" value={data.balanceSheet.equity.retainedEarnings} sub />
+          <div className="space-y-2.5">
+            <h2 className="text-[15px] font-semibold">Profit kept in the business</h2>
+            <Row label="Profit so far" value={data.balanceSheet.equity.retainedEarnings} sub />
           </div>
-        </div>
+          <p className="text-[13px] text-[#7c817b]">This is a simple view built from your GST records. Loans, stock and equipment are not included; add them with your accountant for a formal balance sheet.</p>
+        </section>
       )}
     </div>
   );
 }
 
-function Row({ label, value, bold, color, sub }: { label: string; value: number; bold?: boolean; color?: string; sub?: boolean }) {
-  const fmt = (n: number) => (n < 0 ? "-" : "") + "₹" + Math.abs(Math.round(n)).toLocaleString("en-IN");
-  const c = color === "green" ? "text-[#1e7f4f]" : color === "red" ? "text-[#c2410c]" : "text-[#121212]";
+function Row({ label, value, bold, sub }: { label: string; value: number; bold?: boolean; sub?: boolean }) {
+  const fmt = (n: number) => (n < 0 ? "−" : "") + "₹" + Math.abs(Math.round(n)).toLocaleString("en-IN");
   return (
-    <div className={`flex justify-between ${sub ? "pl-3" : ""}`}>
-      <span className={`text-[${bold ? "13" : "12"}px] ${bold ? "font-semibold text-[#121212]" : "text-[#5f635e]"}`}>{label}</span>
-      <span className={`text-[${bold ? "13" : "12"}px] ${bold ? "font-semibold" : ""} ${c} tabular-nums`}>{fmt(value)}</span>
+    <div className={`flex justify-between gap-3 text-[14px] ${sub ? "pl-3" : ""}`}>
+      <span className={bold ? "font-semibold" : "text-[#3d413c]"}>{label}</span>
+      <span className={`tabular-nums ${bold ? "font-semibold" : ""} ${value < 0 ? "text-[#c2410c]" : ""}`}>{fmt(value)}</span>
     </div>
   );
 }

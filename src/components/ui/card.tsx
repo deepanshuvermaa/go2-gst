@@ -7,9 +7,9 @@ interface CardProps extends HTMLAttributes<HTMLDivElement> {
 
 const variants = {
   default: "bg-[#ffffff] border border-[#e4e6e3]",
-  surface: "bg-[#eef1fb] border border-[#d6e4ff]",
-  active: "bg-[#d6e4ff] border border-[#3b5bdb]/20",
-  ai: "bg-[#eef1fb] border border-[#d6e4ff]",
+  surface: "bg-[#fff6df] border border-[#fde7b8]",
+  active: "bg-[#fde7b8] border border-[#F6B02A]/20",
+  ai: "bg-[#fff6df] border border-[#fde7b8]",
 };
 
 export const Card = forwardRef<HTMLDivElement, CardProps>(

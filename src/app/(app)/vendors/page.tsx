@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Badge } from "@/components/ui";
+import { PageIntro } from "@/components/page-intro";
 
 interface Product {
   description: string;
@@ -114,10 +115,20 @@ export default function VendorsPage() {
   if (loading)
     return (
       <div className="space-y-6">
-        <h1 className="text-[22px] font-semibold text-[#121212]">Vendor Report Card</h1>
+        <PageIntro
+        id="vendors"
+        title="Your suppliers"
+        summary="Every supplier gets a grade. A means you can claim back all the GST on their bills. F means you are losing money, usually because they have no GST number or their bills have mistakes. Tap a supplier to see what you bought."
+        steps={[
+          "Look for suppliers graded D or F.",
+          "Ask them for their GST number, or for a correct tax invoice.",
+          "If they cannot give one, think about buying from someone who can.",
+        ]}
+        question="Why does my supplier's GST number matter?"
+      />
         <div className="space-y-3">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-[70px] rounded-[10px] bg-[#eef1fb] animate-pulse" />
+            <div key={i} className="h-[70px] rounded-[10px] bg-[#fff6df] animate-pulse" />
           ))}
         </div>
       </div>
@@ -125,16 +136,21 @@ export default function VendorsPage() {
 
   return (
     <div className="space-y-5">
-      <div>
-        <h1 className="text-[22px] font-semibold text-[#121212]">Vendor Report Card</h1>
-        <p className="text-[12px] text-[#7c817b] mt-0.5">
-          Grade A = full ITC, F = losing money. Tap a vendor to see product breakdown.
-        </p>
-      </div>
+      <PageIntro
+        id="vendors"
+        title="Your suppliers"
+        summary="Every supplier gets a grade. A means you can claim back all the GST on their bills. F means you are losing money, usually because they have no GST number or their bills have mistakes. Tap a supplier to see what you bought."
+        steps={[
+          "Look for suppliers graded D or F.",
+          "Ask them for their GST number, or for a correct tax invoice.",
+          "If they cannot give one, think about buying from someone who can.",
+        ]}
+        question="Why does my supplier's GST number matter?"
+      />
 
       {vendors.length === 0 ? (
-        <div className="bg-[#eef1fb] rounded-[12px] p-6 text-center">
-          <p className="text-[13px] text-[#5f635e]">Scan some bills to see vendor analysis.</p>
+        <div className="bg-[#fff6df] rounded-[12px] p-6 text-center">
+          <p className="text-[13px] text-[#5f635e]">Scan a few bills and your suppliers appear here with a grade.</p>
         </div>
       ) : (
         <div className="space-y-2">
@@ -158,7 +174,7 @@ export default function VendorsPage() {
                     </div>
                     <div className="flex items-center gap-2 mt-0.5">
                       <p className="text-[10px] text-[#7c817b] font-mono">{v.gstin}</p>
-                      {v.state && <span className="text-[10px] text-[#3b5bdb]">{v.state}</span>}
+                      {v.state && <span className="text-[10px] text-[#8a5a00]">{v.state}</span>}
                     </div>
                   </div>
                   <div className="text-right">
@@ -188,8 +204,8 @@ export default function VendorsPage() {
 
               {/* Product breakdown (expandable) */}
               {expanded === v.id && v.products.length > 0 && (
-                <div className="border-t border-[#e4e6e3] bg-[#eef1fb]/20 p-3">
-                  <p className="text-[11px] font-medium text-[#5f635e] mb-2">Products / Services purchased</p>
+                <div className="border-t border-[#e4e6e3] bg-[#fff6df]/20 p-3">
+                  <p className="text-[11px] font-medium text-[#5f635e] mb-2">What you bought</p>
                   <div className="space-y-1.5">
                     {v.products.map((p, i) => (
                       <div key={i} className="flex items-center justify-between text-[12px]">
@@ -218,7 +234,7 @@ export default function VendorsPage() {
               )}
 
               {expanded === v.id && v.products.length === 0 && v.gstin !== "—" && (
-                <div className="border-t border-[#e4e6e3] bg-[#eef1fb]/20 p-3">
+                <div className="border-t border-[#e4e6e3] bg-[#fff6df]/20 p-3">
                   <p className="text-[11px] text-[#7c817b]">No line item data available for this vendor.</p>
                 </div>
               )}

@@ -26,7 +26,7 @@ export function Sidebar({ me }: { me: Me }) {
                   key={href}
                   href={href}
                   aria-current={active ? "page" : undefined}
-                  className={`flex h-9 items-center gap-2.5 rounded-[8px] px-2.5 text-[14px] focus-visible:outline-2 focus-visible:outline-[#3b5bdb] ${
+                  className={`flex h-9 items-center gap-2.5 rounded-[8px] px-2.5 text-[14px] focus-visible:outline-2 focus-visible:outline-[#121212] ${
                     active ? "bg-[#eef0ed] font-medium text-[#121212]" : "text-[#4b4f4a] hover:bg-[#f5f6f4] hover:text-[#121212]"
                   }`}
                 >

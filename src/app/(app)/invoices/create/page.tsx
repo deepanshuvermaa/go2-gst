@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Input, Button, Badge } from "@/components/ui";
+import { PageIntro } from "@/components/page-intro";
 
 interface LineItem { description: string; hsnCode: string; quantity: string; rate: string; gstRate: string }
 interface CompanyProfile { name: string; gstin: string; address: string; city: string; state: string; stateCode: string; phone: string; email: string; bankName: string; bankAccount: string; bankIfsc: string; upiId: string }
@@ -75,10 +76,17 @@ export default function CreateInvoicePage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-[24px] font-semibold text-[#121212]">Create Invoice</h1>
-          <p className="text-[13px] text-[#7c817b] mt-1">Generate GST-compliant tax invoices</p>
-        </div>
+        <PageIntro
+        id="create-invoice"
+        title="Make a sales bill"
+        summary="Fill in who you sold to and what you sold. We add the right GST and make a proper tax invoice you can print or send. It also counts in your GST return."
+        steps={[
+          "Add your customer's name, and their GST number if they have one.",
+          "Add each item with its price before GST and the GST rate.",
+          "Press the button at the bottom to open the invoice, then print or save it as PDF.",
+        ]}
+        question="What must a GST tax invoice show?"
+      />
         {company?.name && <Badge variant="success">Profile: {company.name}</Badge>}
         {!company?.name && <Badge variant="error">Set up profile in Settings first</Badge>}
       </div>
@@ -107,7 +115,7 @@ export default function CreateInvoicePage() {
       <div className="rounded-[14px] border border-[#e4e6e3] overflow-hidden">
         <div className="px-5 py-3 bg-[#ffffff] border-b border-[#e4e6e3] flex items-center justify-between">
           <h2 className="text-[14px] font-semibold text-[#121212]">Items</h2>
-          <button onClick={addItem} className="text-[12px] font-medium text-[#3b5bdb] hover:underline">+ Add Item</button>
+          <button onClick={addItem} className="text-[12px] font-medium text-[#8a5a00] hover:underline">+ Add Item</button>
         </div>
         <div className="divide-y divide-[#e4e6e3]">
           {items.map((item, idx) => (

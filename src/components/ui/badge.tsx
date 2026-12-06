@@ -7,15 +7,15 @@ interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {
 }
 
 const variants: Record<BadgeVariant, string> = {
-  default: "bg-[#eef1fb] text-[#5f635e]",
-  muted: "bg-[#eef1fb] text-[#7c817b]",
+  default: "bg-[#f1f2f0] text-[#5f635e]",
+  muted: "bg-[#f1f2f0] text-[#7c817b]",
   success: "bg-[#1e7f4f]/10 text-[#1e7f4f]",
   warning: "bg-[#b45309]/10 text-[#b45309]",
   error: "bg-[#c2410c]/10 text-[#c2410c]",
   danger: "bg-[#c2410c]/10 text-[#c2410c]",
   info: "bg-[#3b82f6]/10 text-[#3b82f6]",
-  primary: "bg-[#d6e4ff] text-[#3b5bdb]",
-  ai: "bg-gradient-to-r from-[#3b5bdb]/10 to-[#2f4cc4]/10 text-[#3b5bdb]",
+  primary: "bg-[#fde7b8] text-[#8a5a00]",
+  ai: "bg-gradient-to-r from-[#F6B02A]/10 to-[#e8a01c]/10 text-[#8a5a00]",
 };
 
 export function Badge({ variant = "default", className = "", children, ...props }: BadgeProps) {

@@ -86,7 +86,7 @@ export default function SettingsPage() {
     return (
       <div className="space-y-6">
         <h1 className="text-[22px] font-semibold text-[#121212]">Settings</h1>
-        <div className="space-y-3">{[1, 2, 3].map((i) => <div key={i} className="h-[44px] rounded-[10px] bg-[#eef1fb] animate-pulse" />)}</div>
+        <div className="space-y-3">{[1, 2, 3].map((i) => <div key={i} className="h-[44px] rounded-[10px] bg-[#fff6df] animate-pulse" />)}</div>
       </div>
     );
   }
@@ -138,7 +138,7 @@ export default function SettingsPage() {
             <span className="block text-[16px] font-semibold">Where customers pay you</span>
             <span className="mt-0.5 block text-[14px] text-[#5f635e]">Optional. Shown on your invoices so customers know where to send money.</span>
           </span>
-          <span className="text-[14px] text-[#3b5bdb] group-open:hidden">Add</span>
+          <span className="text-[14px] text-[#8a5a00] group-open:hidden">Add</span>
         </summary>
         <div className="grid gap-4 border-t border-[#eceeeb] p-5 md:grid-cols-2 md:p-6">
           <Input label="UPI ID" value={profile.upiId} onChange={(e) => update("upiId", e.target.value)} placeholder="yourname@bank" />
@@ -159,7 +159,7 @@ export default function SettingsPage() {
       {/* Telegram Bot */}
       <section className="space-y-3 rounded-[16px] border border-[#e4e6e3] bg-white p-5 md:p-6">
         <div className="flex items-center gap-2">
-          <svg className="w-5 h-5 text-[#3b5bdb]" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.894 8.221l-1.97 9.28c-.145.658-.537.818-1.084.508l-3-2.21-1.447 1.394c-.16.16-.295.295-.605.295l.213-3.053 5.56-5.023c.242-.213-.054-.333-.373-.12l-6.869 4.326-2.96-.924c-.643-.204-.657-.643.136-.953l11.57-4.461c.537-.194 1.006.131.829.94z"/></svg>
+          <svg className="w-5 h-5 text-[#8a5a00]" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.894 8.221l-1.97 9.28c-.145.658-.537.818-1.084.508l-3-2.21-1.447 1.394c-.16.16-.295.295-.605.295l.213-3.053 5.56-5.023c.242-.213-.054-.333-.373-.12l-6.869 4.326-2.96-.924c-.643-.204-.657-.643.136-.953l11.57-4.461c.537-.194 1.006.131.829.94z"/></svg>
           <h2 className="text-[16px] font-semibold text-[#121212]">Send bills from Telegram</h2>
           {tgLinked && <span className="text-[11px] bg-[#dcfce7] text-[#16a34a] px-2 py-0.5 rounded-full font-medium">Linked</span>}
         </div>
@@ -171,7 +171,7 @@ export default function SettingsPage() {
           <button
             onClick={generateTgToken}
             disabled={tgLoading}
-            className="h-[34px] px-4 bg-[#3b5bdb] text-white text-[13px] font-medium rounded-[8px] hover:bg-[#2f4cc4] transition-colors disabled:opacity-50"
+            className="h-[34px] px-4 bg-[#F6B02A] text-[#121212] text-[13px] font-medium rounded-[8px] hover:bg-[#e8a01c] transition-colors disabled:opacity-50"
           >
             {tgLoading ? "Generating..." : "Generate Link Token"}
           </button>
@@ -179,16 +179,16 @@ export default function SettingsPage() {
           <div className="space-y-2">
             <p className="text-[12px] text-[#5f635e]">
               1.{" "}
-              <a href={tgBotUrl} target="_blank" rel="noopener" className="text-[#3b5bdb] underline">
+              <a href={tgBotUrl} target="_blank" rel="noopener" className="text-[#8a5a00] underline">
                 Open @Go2GSTBot on Telegram
               </a>
             </p>
             <p className="text-[12px] text-[#5f635e]">2. Send this command:</p>
-            <div className="flex items-center gap-2 bg-[#eef1fb] rounded-[8px] px-3 py-2">
-              <code className="text-[12px] text-[#3b5bdb] font-mono flex-1">/link {tgToken}</code>
+            <div className="flex items-center gap-2 bg-[#fff6df] rounded-[8px] px-3 py-2">
+              <code className="text-[12px] text-[#8a5a00] font-mono flex-1">/link {tgToken}</code>
               <button
                 onClick={copyToken}
-                className="text-[11px] text-[#3b5bdb] font-medium hover:underline shrink-0"
+                className="text-[11px] text-[#8a5a00] font-medium hover:underline shrink-0"
               >
                 {tgCopied ? "Copied" : "Copy"}
               </button>
@@ -197,7 +197,7 @@ export default function SettingsPage() {
             <button
               onClick={generateTgToken}
               disabled={tgLoading}
-              className="text-[11px] text-[#3b5bdb] hover:underline"
+              className="text-[11px] text-[#8a5a00] hover:underline"
             >
               Regenerate token
             </button>

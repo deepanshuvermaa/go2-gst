@@ -298,7 +298,7 @@ export default function ITRPage() {
         </div>
       </div>
 
-      <Button onClick={compute} disabled={loading} style={{ background: '#3b5bdb', color: '#fff', borderRadius: '10px', height: '46px', width: '100%', fontSize: '1rem', fontWeight: 600 }}>
+      <Button onClick={compute} disabled={loading} style={{ background: '#F6B02A', color: '#121212', borderRadius: '10px', height: '46px', width: '100%', fontSize: '1rem', fontWeight: 600 }}>
         {loading ? 'Working it out…' : 'Work out my tax'}
       </Button>
 
@@ -310,10 +310,10 @@ export default function ITRPage() {
               const d = rg === 'old' ? result.oldRegime : result.newRegime
               const isRec = result.recommended === rg
               return (
-                <div key={rg} style={{ ...card, marginBottom: 0, border: isRec ? '2px solid #3b5bdb' : '2px solid transparent' }}>
+                <div key={rg} style={{ ...card, marginBottom: 0, border: isRec ? '2px solid #F6B02A' : '2px solid transparent' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
                     <strong style={{ textTransform: 'capitalize' }}>{rg} tax system</strong>
-                    {isRec && <Badge style={{ background: '#3b5bdb', color: '#fff' }}>Costs you less</Badge>}
+                    {isRec && <Badge style={{ background: '#F6B02A', color: '#121212' }}>Costs you less</Badge>}
                   </div>
                   <p style={{ fontSize: '0.82rem', color: '#555' }}>Income taxed: {inr(d.taxableSlabIncome)}</p>
                   <p style={{ fontSize: '1.35rem', fontWeight: 700, margin: '4px 0' }}>{inr(d.totalWithInterest)}</p>
@@ -328,7 +328,7 @@ export default function ITRPage() {
 
           {/* Form + presumptive */}
           <div className="mb-5 rounded-[16px] border border-[#e4e6e3] bg-white p-5 md:p-6">
-            <strong>Form to file on the portal: <span style={{ color: '#3b5bdb' }}>{result.form.form}</span></strong>
+            <strong>Form to file on the portal: <span style={{ color: '#8a5a00' }}>{result.form.form}</span></strong>
             <ul style={{ fontSize: '0.82rem', color: '#555', paddingLeft: '18px', marginTop: '6px' }}>
               {result.form.reasons.map((r) => <li key={r}>{r}</li>)}
             </ul>
@@ -371,7 +371,7 @@ export default function ITRPage() {
             </p>
             <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
               <a href={`/api/itr/export?ay=${AY}&format=worksheet`} target="_blank" rel="noreferrer">
-                <Button style={{ background: '#3b5bdb', color: '#fff', borderRadius: '10px', height: '40px' }}>Download summary</Button>
+                <Button style={{ background: '#F6B02A', color: '#121212', borderRadius: '10px', height: '40px' }}>Download summary</Button>
               </a>
               <a href={`/api/itr/export?ay=${AY}&format=json`} target="_blank" rel="noreferrer">
                 <Button style={{ background: '#495057', color: '#fff', borderRadius: '10px', height: '40px' }}>Download file for the portal</Button>

@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { PageIntro } from "@/components/page-intro";
 
 const FEATURES = [
   {
@@ -104,20 +105,20 @@ const FEATURES = [
 export default function HowItWorksPage() {
   return (
     <div className="space-y-10">
-      <div>
-        <h1 className="text-[24px] font-semibold text-[#121212]">How It Works</h1>
-        <p className="text-[14px] text-[#5f635e] mt-2 max-w-[560px]">
-          A complete walkthrough of every feature in Go2GST — from scanning your first bill to filing your GST return.
-        </p>
-      </div>
+      <PageIntro
+        id="how-it-works"
+        title="How Go2GST works"
+        summary="Everything you can do here, in the order most people do it: scan your bills, check them, see what you owe, and file your return yourself."
+        question="What should I do first in Go2GST?"
+      />
 
       {/* Flow overview */}
-      <div className="rounded-[14px] bg-[#eef1fb] border border-[#d6e4ff] p-6">
-        <p className="text-[12px] font-medium text-[#3b5bdb] uppercase tracking-[0.04em] mb-3">The Complete Flow</p>
+      <div className="rounded-[14px] bg-[#fff6df] border border-[#fde7b8] p-6">
+        <p className="text-[12px] font-medium text-[#8a5a00] uppercase tracking-[0.04em] mb-3">The Complete Flow</p>
         <div className="flex flex-wrap items-center gap-2">
           {["Upload/Email/Telegram", "→", "OCR (free)", "→", "AI Extract", "→", "Validate", "→", "Classify", "→", "Save", "→", "Export GSTR"].map((s, i) => (
             s === "→" ? <span key={i} className="text-[#7c817b] text-[14px]">→</span> :
-            <span key={i} className="px-3 py-1.5 rounded-[8px] bg-[#ffffff] border border-[#d6e4ff] text-[12px] font-medium text-[#121212]">{s}</span>
+            <span key={i} className="px-3 py-1.5 rounded-[8px] bg-[#ffffff] border border-[#fde7b8] text-[12px] font-medium text-[#121212]">{s}</span>
           ))}
         </div>
       </div>
@@ -125,9 +126,9 @@ export default function HowItWorksPage() {
       {/* Feature sections */}
       <div className="space-y-6">
         {FEATURES.map((feature, idx) => (
-          <div key={feature.id} className="rounded-[14px] border border-[#e4e6e3] overflow-hidden hover:border-[#d6e4ff] transition-colors">
+          <div key={feature.id} className="rounded-[14px] border border-[#e4e6e3] overflow-hidden hover:border-[#fde7b8] transition-colors">
             <div className="px-6 py-4 bg-[#ffffff] border-b border-[#e4e6e3] flex items-center gap-3">
-              <span className="w-7 h-7 rounded-[8px] bg-[#3b5bdb] text-white text-[12px] font-semibold inline-flex items-center justify-center">{idx + 1}</span>
+              <span className="w-7 h-7 rounded-[8px] bg-[#F6B02A] text-[#121212] text-[12px] font-semibold inline-flex items-center justify-center">{idx + 1}</span>
               <div>
                 <h2 className="text-[15px] font-semibold text-[#121212]">{feature.title}</h2>
                 <p className="text-[12px] text-[#7c817b]">{feature.subtitle}</p>
@@ -140,14 +141,14 @@ export default function HowItWorksPage() {
                 <p className="text-[11px] font-medium text-[#7c817b] uppercase tracking-[0.04em]">How it works</p>
                 {feature.steps.map((step, i) => (
                   <div key={i} className="flex items-start gap-2.5">
-                    <span className="w-5 h-5 rounded-full bg-[#eef1fb] text-[#3b5bdb] text-[10px] font-semibold inline-flex items-center justify-center shrink-0 mt-0.5">{i + 1}</span>
+                    <span className="w-5 h-5 rounded-full bg-[#fff6df] text-[#8a5a00] text-[10px] font-semibold inline-flex items-center justify-center shrink-0 mt-0.5">{i + 1}</span>
                     <p className="text-[13px] text-[#121212]">{step}</p>
                   </div>
                 ))}
               </div>
 
-              <div className="mt-4 rounded-[10px] bg-[#eef1fb] border border-[#d6e4ff] p-3">
-                <p className="text-[11px] font-medium text-[#3b5bdb] mb-1">Output</p>
+              <div className="mt-4 rounded-[10px] bg-[#fff6df] border border-[#fde7b8] p-3">
+                <p className="text-[11px] font-medium text-[#8a5a00] mb-1">Output</p>
                 <p className="text-[12px] text-[#5f635e] leading-[1.5]">{feature.output}</p>
               </div>
             </div>
@@ -156,10 +157,10 @@ export default function HowItWorksPage() {
       </div>
 
       {/* CTA */}
-      <div className="rounded-[14px] bg-[#eef1fb] border border-[#d6e4ff] p-8 text-center">
+      <div className="rounded-[14px] bg-[#fff6df] border border-[#fde7b8] p-8 text-center">
         <h2 className="text-[20px] font-semibold text-[#121212]">Ready to start?</h2>
         <p className="text-[14px] text-[#5f635e] mt-2">Scan your first bill and see the magic in action.</p>
-        <Link href="/scan" className="inline-flex items-center h-[44px] px-6 bg-[#3b5bdb] text-white text-[14px] font-medium rounded-[10px] mt-5 hover:bg-[#2f4cc4] transition-colors">
+        <Link href="/scan" className="inline-flex items-center h-[44px] px-6 bg-[#F6B02A] text-[#121212] text-[14px] font-medium rounded-[10px] mt-5 hover:bg-[#e8a01c] transition-colors">
           Scan Your First Bill →
         </Link>
       </div>

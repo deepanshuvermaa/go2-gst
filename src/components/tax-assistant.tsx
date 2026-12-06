@@ -97,20 +97,20 @@ export function TaxAssistant({ name }: { name: string | null }) {
                 </p>
                 <div className="flex flex-col gap-2">
                   {starters.map((s) => (
-                    <button key={s} onClick={() => send(s)} className="rounded-[12px] border border-[#e4e6e3] px-3 py-2 text-left text-[13px] text-[#121212] hover:border-[#3b5bdb] hover:bg-[#eef1fb]">{s}</button>
+                    <button key={s} onClick={() => send(s)} className="rounded-[12px] border border-[#e4e6e3] px-3 py-2 text-left text-[13px] text-[#121212] hover:border-[#121212] hover:bg-[#fff6df]">{s}</button>
                   ))}
                 </div>
               </div>
             )}
             {messages.map((m, i) => (
               <div key={i} className={m.role === "user" ? "flex justify-end" : ""}>
-                <div className={`max-w-[88%] whitespace-pre-wrap rounded-[14px] px-3.5 py-2.5 text-[14px] leading-relaxed ${m.role === "user" ? "bg-[#3b5bdb] text-white" : "bg-[#f4f5f3] text-[#121212]"}`}>
+                <div className={`max-w-[88%] whitespace-pre-wrap rounded-[14px] px-3.5 py-2.5 text-[14px] leading-relaxed ${m.role === "user" ? "bg-[#F6B02A] text-[#121212]" : "bg-[#f4f5f3] text-[#121212]"}`}>
                   {m.content}
                   {!!m.sources?.length && (
                     <div className="mt-2.5 space-y-1 border-t border-[#e4e6e3] pt-2">
                       {m.sources.map((s) => (
                         <p key={s.id} className="text-[12px] text-[#5f635e]">
-                          [{s.n}] {s.href ? <Link href={s.href} onClick={() => setOpen(false)} className="text-[#3b5bdb] underline">{s.title}</Link> : s.title}
+                          [{s.n}] {s.href ? <Link href={s.href} onClick={() => setOpen(false)} className="text-[#8a5a00] underline">{s.title}</Link> : s.title}
                         </p>
                       ))}
                     </div>
@@ -132,9 +132,9 @@ export function TaxAssistant({ name }: { name: string | null }) {
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void send(input); } }}
               placeholder="Ask a tax question"
-              className="max-h-28 min-h-[40px] flex-1 resize-none rounded-[12px] border border-[#e4e6e3] px-3 py-2 text-[14px] outline-none focus:border-[#3b5bdb]"
+              className="max-h-28 min-h-[40px] flex-1 resize-none rounded-[12px] border border-[#e4e6e3] px-3 py-2 text-[14px] outline-none focus:border-[#121212]"
             />
-            <button type="submit" disabled={loading || !input.trim()} className="h-10 rounded-[12px] bg-[#3b5bdb] px-4 text-[14px] font-medium text-white disabled:opacity-40">Ask</button>
+            <button type="submit" disabled={loading || !input.trim()} className="h-10 rounded-[12px] bg-[#F6B02A] px-4 text-[14px] font-medium text-[#121212] disabled:opacity-40">Ask</button>
           </form>
           <p className="px-4 pb-3 text-[11px] text-[#7c817b]">Guidance, not professional advice. Confirm large decisions with your CA.</p>
         </section>
@@ -144,7 +144,7 @@ export function TaxAssistant({ name }: { name: string | null }) {
         onClick={() => setOpen(!open)}
         aria-label={open ? "Close tax assistant" : "Open tax assistant"}
         aria-expanded={open}
-        className="fixed bottom-[calc(84px+env(safe-area-inset-bottom))] right-4 z-[70] rounded-full transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#3b5bdb] md:bottom-6 md:right-6"
+        className="fixed bottom-[calc(84px+env(safe-area-inset-bottom))] right-4 z-[70] rounded-full transition-transform hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#121212] md:bottom-6 md:right-6"
       >
         <BotMark size={58} />
       </button>
@@ -159,8 +159,8 @@ function BotMark({ size }: { size: number }) {
       className="relative inline-flex items-center justify-center rounded-full text-white"
       style={{
         width: size, height: size,
-        background: "radial-gradient(circle at 32% 28%, #8aa2ff 0%, #3b5bdb 52%, #22389a 100%)",
-        boxShadow: `inset 0 ${size * 0.05}px 0 rgba(255,255,255,0.45), inset 0 -${size * 0.08}px ${size * 0.12}px rgba(0,0,0,0.25), 0 ${size * 0.16}px ${size * 0.36}px -${size * 0.1}px rgba(59,91,219,0.7)`,
+        background: "radial-gradient(circle at 32% 28%, #ffd77a 0%, #F6B02A 52%, #b07a10 100%)",
+        boxShadow: `inset 0 ${size * 0.05}px 0 rgba(255,255,255,0.45), inset 0 -${size * 0.08}px ${size * 0.12}px rgba(0,0,0,0.25), 0 ${size * 0.16}px ${size * 0.36}px -${size * 0.1}px rgba(246,176,42,0.7)`,
       }}
     >
       <Icon name="ai" size={Math.round(size * 0.55)} />
