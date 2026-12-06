@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { usePathname } from "next/navigation";
-import { Icon3D } from "@/components/ui/icon-3d";
+import { Icon } from "@/components/ui/icon";
+import { IconTile } from "@/components/ui/icon-tile";
 
 // Feedback goes straight to the admin console, with the page it was sent from.
 export function FeedbackButton({ className = "" }: { className?: string }) {
@@ -25,8 +26,8 @@ export function FeedbackButton({ className = "" }: { className?: string }) {
 
   return (
     <>
-      <button onClick={() => { setOpen(true); setState("idle"); }} className={`flex items-center gap-3 rounded-[10px] px-2 text-[14px] text-[#5f635e] hover:bg-[#f6f7f5] hover:text-[#121212] ${className}`}>
-        <Icon3D name="message" tone="teal" size={26} />
+      <button onClick={() => { setOpen(true); setState("idle"); }} className={`flex items-center gap-2.5 rounded-[8px] px-2.5 text-[14px] text-[#4b4f4a] hover:bg-[#f5f6f4] hover:text-[#121212] ${className}`}>
+        <Icon name="message" size={17} className="text-[#8a8f88]" />
         Send feedback
       </button>
       {open && (
@@ -34,7 +35,7 @@ export function FeedbackButton({ className = "" }: { className?: string }) {
           <form role="dialog" aria-label="Send feedback" onSubmit={submit} onClick={(e) => e.stopPropagation()}
             className="w-full max-w-[440px] rounded-[20px] bg-white p-5 shadow-[0_24px_60px_rgba(18,18,18,0.25)]">
             <div className="flex items-center gap-3">
-              <Icon3D name="message" tone="teal" size={40} />
+              <IconTile name="message" size={40} />
               <div>
                 <h2 className="text-[17px] font-medium">Tell us what happened</h2>
                 <p className="text-[13px] text-[#5f635e]">Something broken, confusing or missing. We read every message.</p>

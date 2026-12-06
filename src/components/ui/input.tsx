@@ -12,7 +12,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
     return (
       <div className="flex flex-col">
         {label && (
-          <label htmlFor={inputId} className="font-[family-name:var(--font-serif-display)] font-normal text-[13px] font-medium text-[#5f635e] mb-2">
+          <label htmlFor={inputId} className="mb-1.5 text-[13px] font-medium text-[#3d413c]">
             {label}
           </label>
         )}

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 
-const PUBLIC_PATHS = ["/", "/login", "/tools", "/legal/privacy", "/legal/terms", "/legal/refunds", "/api/auth/session", "/api/auth/logout", "/api/experiment", "/api/health", "/api/ready", "/api/telegram", "/api/itr/reminders", "/api/billing/webhook", "/manifest.json", "/sw.js", "/offline.html"];
+const PUBLIC_PATHS = ["/", "/login", "/tools", "/legal/privacy", "/legal/terms", "/legal/refunds", "/api/auth/session", "/api/auth/logout", "/api/experiment", "/api/health", "/api/ready", "/api/telegram", "/api/itr/reminders", "/api/billing/webhook", "/manifest.json", "/sw.js", "/offline.html", "/sitemap.xml", "/robots.txt"];
 
 export function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
@@ -19,7 +19,7 @@ export function middleware(req: NextRequest) {
 
   // Allow public paths and static assets
   if (
-    PUBLIC_PATHS.some((p) => pathname === p) ||
+    PUBLIC_PATHS.some((p) => pathname === p) || pathname.startsWith("/tools/") ||
     pathname.startsWith("/_next") ||
     (!pathname.startsWith("/api/") && pathname.match(/\.(ico|png|jpe?g|svg|webp|avif|gif|woff2?)$/))
   ) {

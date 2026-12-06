@@ -5,6 +5,7 @@ import { RecaptchaVerifier, signInWithPhoneNumber, ConfirmationResult } from "fi
 import { LEGAL_VERSION } from "@/lib/legal";
 import { getFirebaseAuth } from "@/lib/firebase";
 import { Button, Input } from "@/components/ui";
+import { LoginHook } from "@/components/landing/login-hook";
 
 type Step = "phone" | "otp" | "profile" | "business" | "done";
 
@@ -113,24 +114,12 @@ export default function LoginPage() {
   };
 
   return (
-    <main className="grid min-h-screen bg-[#f4f5f3] md:grid-cols-[1fr_1.1fr]">
-      <aside className="hidden flex-col justify-between bg-[#121212] p-12 text-white md:flex">
-        <a href="/" className="font-[family-name:var(--font-serif-display)] text-[30px]">Go2GST</a>
-        <div>
-          <p className="max-w-[420px] font-[family-name:var(--font-serif-display)] text-[48px] leading-[1.02]">Every bill you scan is credit you keep.</p>
-          <ul className="mt-8 space-y-3 text-[15px] text-white/70">
-            <li>25 bill captures a month, free</li>
-            <li>GSTR-2B matching, supplier by supplier</li>
-            <li>Drafts your CA can approve</li>
-          </ul>
-        </div>
-        <p className="text-[13px] text-white/50">Go2GST prepares drafts for your review. It does not file returns for you.</p>
-      </aside>
-      <div className="flex items-center justify-center px-5 py-12">
+    <main className="grid min-h-screen bg-[#f4f5f3] md:grid-cols-[1.05fr_1fr]">
+      <LoginHook />
+      <div className="flex items-start justify-center px-5 py-8 md:items-center md:py-12">
       <div className="w-full max-w-sm space-y-8">
         <div>
-          <a href="/" className="font-[family-name:var(--font-serif-display)] text-[30px] text-[#121212] md:hidden">Go2GST</a>
-          <h1 className="mt-6 font-[family-name:var(--font-serif-display)] text-[40px] leading-none text-[#121212] md:mt-0">
+          <h1 className="text-[28px] font-semibold leading-tight tracking-[-0.02em] text-[#121212]">
             {step === "phone" && "Sign in or create an account"}
             {step === "otp" && "Check your SMS"}
             {step === "profile" && "About you"}

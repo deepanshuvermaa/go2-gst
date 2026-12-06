@@ -3,7 +3,7 @@
 import { useState, useRef } from "react";
 import { Badge, Button } from "@/components/ui";
 import Link from "next/link";
-import { Icon3D } from "@/components/ui/icon-3d";
+import { IconTile } from "@/components/ui/icon-tile";
 
 type State = "idle" | "dragging" | "uploading" | "processing" | "done" | "error";
 
@@ -103,7 +103,7 @@ export default function ScanPage() {
 
           {state === "idle" || state === "dragging" || state === "error" ? (
             <>
-              <Icon3D name="scan" tone="green" size={56} className="mx-auto mb-3" />
+              <IconTile name="scan" size={56} className="mx-auto mb-3" />
               <p className="text-[16px] font-semibold text-[#121212]">Drop bills or tap to upload</p>
               <p className="text-[13px] text-[#7c817b] mt-1">Supports images and PDFs • Select multiple files</p>
             </>

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from "react";
 import { Input, Button } from "@/components/ui";
+import { STATE_CODES, validateGSTIN } from "@/lib/validate";
 
 interface OrgProfile {
   name: string;
@@ -90,52 +91,79 @@ export default function SettingsPage() {
     );
   }
 
+  // A GSTIN contains the state code and PAN, so typing it fills both in.
+  const setGstin = (value: string) => {
+    const gstin = value.toUpperCase().replace(/\s/g, "").slice(0, 15);
+    const check = validateGSTIN(gstin);
+    setProfile((p) => ({
+      ...p, gstin,
+      ...(check.valid && check.stateCode ? { stateCode: check.stateCode, state: STATE_CODES[check.stateCode] ?? p.state } : {}),
+      ...(check.valid && check.pan && !p.pan ? { pan: check.pan } : {}),
+    }));
+  };
+  const gstinCheck = profile.gstin.length === 15 ? validateGSTIN(profile.gstin) : null;
+
   return (
-    <div className="space-y-6">
-      <div className="flex items-end justify-between">
-        <h1 className="text-[22px] font-semibold text-[#121212]">Settings</h1>
-        <div className="flex items-center gap-2">
-          <a href="/account" className="text-sm underline">Account data</a>
-          {saved && <span className="text-[12px] text-[#1e7f4f] font-medium">Saved</span>}
-          <Button onClick={handleSave} disabled={saving}>{saving ? "Saving..." : "Save"}</Button>
+    <div className="space-y-6 pb-20 md:pb-0">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-[#121212] md:text-[30px]">Settings</h1>
+          <p className="mt-1 text-[15px] text-[#5f635e]">Your business details appear on your GST returns and on invoices you create.</p>
+        </div>
+        <a href="/account" className="text-[14px] text-[#4b4f4a] underline">Download or delete my data</a>
+      </div>
+
+      <Group title="Your business" note="Paste your GST number and we fill in your PAN and state.">
+        <Input label="Business name" value={profile.name} onChange={(e) => update("name", e.target.value)} placeholder="As registered for GST" />
+        <div>
+          <Input label="GST number (GSTIN)" value={profile.gstin} onChange={(e) => setGstin(e.target.value)} placeholder="15 characters, e.g. 27ABCDE1234F1Z5"
+            error={gstinCheck && !gstinCheck.valid ? "This GST number has a typing mistake. Check it against your GST certificate." : undefined}
+            hint={gstinCheck?.valid ? `Valid. Registered in ${STATE_CODES[gstinCheck.stateCode!] ?? "your state"}.` : "Find it on your GST registration certificate."} />
+        </div>
+        <Input label="PAN" value={profile.pan} onChange={(e) => update("pan", e.target.value.toUpperCase())} placeholder="Filled from your GST number" />
+        <Input label="State" value={profile.state} onChange={(e) => update("state", e.target.value)} placeholder="Filled from your GST number" />
+      </Group>
+
+      <Group title="How customers reach you" note="Printed on invoices you create in Go2GST.">
+        <Input label="Business phone" value={profile.phone} onChange={(e) => update("phone", e.target.value)} inputMode="tel" />
+        <Input label="Business email" value={profile.email} onChange={(e) => update("email", e.target.value)} type="email" />
+        <Input label="Street address" value={profile.address} onChange={(e) => update("address", e.target.value)} className="md:col-span-2" />
+        <Input label="City" value={profile.city} onChange={(e) => update("city", e.target.value)} />
+        <Input label="PIN code" value={profile.pincode} onChange={(e) => update("pincode", e.target.value.replace(/\D/g, "").slice(0, 6))} inputMode="numeric" />
+      </Group>
+
+      <details className="group rounded-[16px] border border-[#e4e6e3] bg-white">
+        <summary className="flex cursor-pointer items-center justify-between gap-3 p-5 md:p-6">
+          <span>
+            <span className="block text-[16px] font-semibold">Where customers pay you</span>
+            <span className="mt-0.5 block text-[14px] text-[#5f635e]">Optional. Shown on your invoices so customers know where to send money.</span>
+          </span>
+          <span className="text-[14px] text-[#3b5bdb] group-open:hidden">Add</span>
+        </summary>
+        <div className="grid gap-4 border-t border-[#eceeeb] p-5 md:grid-cols-2 md:p-6">
+          <Input label="UPI ID" value={profile.upiId} onChange={(e) => update("upiId", e.target.value)} placeholder="yourname@bank" />
+          <Input label="Bank name" value={profile.bankName} onChange={(e) => update("bankName", e.target.value)} />
+          <Input label="Account number" value={profile.bankAccount} onChange={(e) => update("bankAccount", e.target.value)} inputMode="numeric" />
+          <Input label="IFSC code" value={profile.bankIfsc} onChange={(e) => update("bankIfsc", e.target.value.toUpperCase())} placeholder="11 characters, on your cheque book" />
+          <Input label="Branch" value={profile.bankBranch} onChange={(e) => update("bankBranch", e.target.value)} />
+        </div>
+      </details>
+
+      <div className="fixed inset-x-0 bottom-[calc(68px+env(safe-area-inset-bottom))] z-30 border-t border-[#e4e6e3] bg-white/95 px-5 py-3 backdrop-blur md:static md:border-0 md:bg-transparent md:p-0">
+        <div className="flex items-center gap-3 md:justify-end">
+          {saved && <span role="status" className="text-[14px] font-medium text-[#1e7f4f]">Saved</span>}
+          <Button onClick={handleSave} disabled={saving}>{saving ? "Saving" : "Save changes"}</Button>
         </div>
       </div>
 
-      <section className="space-y-4">
-        <h2 className="text-[15px] font-semibold text-[#121212]">Business Details</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <Input label="Business Name" value={profile.name} onChange={(e) => update("name", e.target.value)} />
-          <Input label="GSTIN" value={profile.gstin} onChange={(e) => update("gstin", e.target.value)} placeholder="22AAAAA0000A1Z5" />
-          <Input label="PAN" value={profile.pan} onChange={(e) => update("pan", e.target.value)} />
-          <Input label="Phone" value={profile.phone} onChange={(e) => update("phone", e.target.value)} />
-          <Input label="Email" value={profile.email} onChange={(e) => update("email", e.target.value)} />
-          <Input label="State" value={profile.state} onChange={(e) => update("state", e.target.value)} />
-          <Input label="State Code" value={profile.stateCode} onChange={(e) => update("stateCode", e.target.value)} />
-          <Input label="City" value={profile.city} onChange={(e) => update("city", e.target.value)} />
-          <Input label="Pincode" value={profile.pincode} onChange={(e) => update("pincode", e.target.value)} />
-          <Input label="Address" value={profile.address} onChange={(e) => update("address", e.target.value)} className="md:col-span-2" />
-        </div>
-      </section>
-
-      <section className="space-y-4">
-        <h2 className="text-[15px] font-semibold text-[#121212]">Bank Details</h2>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <Input label="Bank Name" value={profile.bankName} onChange={(e) => update("bankName", e.target.value)} />
-          <Input label="Account Number" value={profile.bankAccount} onChange={(e) => update("bankAccount", e.target.value)} />
-          <Input label="IFSC" value={profile.bankIfsc} onChange={(e) => update("bankIfsc", e.target.value)} />
-          <Input label="Branch" value={profile.bankBranch} onChange={(e) => update("bankBranch", e.target.value)} />
-          <Input label="UPI ID" value={profile.upiId} onChange={(e) => update("upiId", e.target.value)} />
-        </div>
-      </section>
-
       {/* Telegram Bot */}
-      <section className="bg-[#ffffff] border border-[#e4e6e3] rounded-[12px] p-4 space-y-3">
+      <section className="space-y-3 rounded-[16px] border border-[#e4e6e3] bg-white p-5 md:p-6">
         <div className="flex items-center gap-2">
           <svg className="w-5 h-5 text-[#3b5bdb]" viewBox="0 0 24 24" fill="currentColor"><path d="M12 0C5.373 0 0 5.373 0 12s5.373 12 12 12 12-5.373 12-12S18.627 0 12 0zm5.894 8.221l-1.97 9.28c-.145.658-.537.818-1.084.508l-3-2.21-1.447 1.394c-.16.16-.295.295-.605.295l.213-3.053 5.56-5.023c.242-.213-.054-.333-.373-.12l-6.869 4.326-2.96-.924c-.643-.204-.657-.643.136-.953l11.57-4.461c.537-.194 1.006.131.829.94z"/></svg>
-          <h2 className="text-[15px] font-semibold text-[#121212]">Telegram Bot</h2>
+          <h2 className="text-[16px] font-semibold text-[#121212]">Send bills from Telegram</h2>
           {tgLinked && <span className="text-[11px] bg-[#dcfce7] text-[#16a34a] px-2 py-0.5 rounded-full font-medium">Linked</span>}
         </div>
-        <p className="text-[12px] text-[#5f635e]">
+        <p className="text-[14px] text-[#5f635e]">
           Send bill photos directly from Telegram — they get saved automatically with full GST extraction. Supports multiple images at once.
         </p>
 
@@ -177,22 +205,21 @@ export default function SettingsPage() {
         )}
       </section>
 
-      {/* QRMP Recommendation */}
-      <section className="bg-gradient-to-br from-[#3b5bdb]/5 to-[#2f4cc4]/5 border border-[#3b5bdb]/20 rounded-[12px] p-4 space-y-3">
-        <h2 className="text-[15px] font-semibold text-[#3b5bdb]">Filing Frequency Recommendation</h2>
-        <div className="space-y-2 text-[12px] text-[#5f635e]">
-          <p><strong>QRMP Scheme</strong> — If your annual turnover is under ₹5 Crore, you can file GST returns <strong>quarterly</strong> instead of monthly.</p>
-          <div className="bg-[#ffffff] rounded-[8px] p-3 space-y-1.5">
-            <div className="flex justify-between"><span>Monthly filing:</span><span className="font-medium">12 returns/year</span></div>
-            <div className="flex justify-between"><span>Quarterly (QRMP):</span><span className="font-medium text-[#1e7f4f]">4 returns/year</span></div>
-            <div className="flex justify-between"><span>Cash flow benefit:</span><span className="font-medium text-[#1e7f4f]">Keep GST money 2 extra months</span></div>
-          </div>
-          <p className="text-[11px] text-[#7c817b]">
-            To switch: GST Portal → Services → Returns → Opt-in for QRMP. Deadline: last day of the preceding quarter.
-            Use IFF (Invoice Furnishing Facility) to report B2B invoices monthly even on quarterly filing.
-          </p>
-        </div>
+      <section className="space-y-2 rounded-[16px] border border-[#e4e6e3] bg-white p-5 md:p-6">
+        <h2 className="text-[16px] font-semibold">File GST every 3 months instead of every month</h2>
+        <p className="text-[14px] leading-relaxed text-[#5f635e]">If your yearly sales are under ₹5 crore, you can file your main GST return 4 times a year instead of 12 (the QRMP scheme). You still pay tax monthly, but the paperwork drops by two thirds.</p>
+        <p className="text-[13px] text-[#7c817b]">To switch: on the GST portal, open Services, then Returns, then Opt-in for Quarterly Return. Do it before the quarter starts.</p>
       </section>
     </div>
+  );
+}
+
+function Group({ title, note, children }: { title: string; note: string; children: React.ReactNode }) {
+  return (
+    <section className="rounded-[16px] border border-[#e4e6e3] bg-white p-5 md:p-6">
+      <h2 className="text-[16px] font-semibold">{title}</h2>
+      <p className="mt-0.5 text-[14px] text-[#5f635e]">{note}</p>
+      <div className="mt-5 grid gap-4 md:grid-cols-2">{children}</div>
+    </section>
   );
 }

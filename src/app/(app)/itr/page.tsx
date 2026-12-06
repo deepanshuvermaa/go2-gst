@@ -8,39 +8,40 @@ import { Badge } from '@/components/ui/badge'
 const AY = '2026-27'
 const inr = (n: number) => `₹${Math.round(Number(n) || 0).toLocaleString('en-IN')}`
 
-const card = { background: '#eef1fb', borderRadius: '12px', padding: '1.25rem', marginBottom: '1.25rem' } as const
+const card = { background: '#ffffff', border: '1px solid #e4e6e3', borderRadius: '16px', padding: '1.25rem', marginBottom: '1.25rem' } as const
 const inputStyle = { height: '42px', borderRadius: '10px' } as const
-const label = { fontSize: '0.8rem', marginBottom: '4px', display: 'block', color: '#333' } as const
+const label = { fontSize: '14px', fontWeight: 500, marginBottom: '2px', display: 'block', color: '#121212' } as const
+const hint = { fontSize: '13px', color: '#6b7069', marginBottom: '6px', display: 'block' } as const
 
 // Income & deduction fields grouped for the form.
 const INCOME_FIELDS = [
-  { key: 'salary', label: 'Gross Salary (Form 16)' },
-  { key: 'businessIncome', label: 'Business/Professional Income (net)' },
-  { key: 'otherIncome', label: 'Interest / Other Income' },
-  { key: 'housePropertyIncome', label: 'House Property Income (net)' },
-  { key: 'stcg111A', label: 'STCG — Listed Equity (111A)' },
-  { key: 'ltcg112A', label: 'LTCG — Listed Equity (112A, gross)' },
-  { key: 'ltcg112Other', label: 'LTCG — Property/Other (112)' },
-  { key: 'vda', label: 'Crypto / VDA gains (115BBH)' },
+  { key: 'salary', label: 'Salary for the year', hint: 'Total before deductions. It is on your Form 16 from your employer.' },
+  { key: 'businessIncome', label: 'Profit from your business or practice', hint: 'Sales minus expenses. Press Fill from my bills to get this from Go2GST.' },
+  { key: 'otherIncome', label: 'Interest you earned', hint: 'From savings accounts, FDs and similar. Your bank statement shows it.' },
+  { key: 'housePropertyIncome', label: 'Rent you earned from a property', hint: 'After the 30% standard cut and municipal tax. Leave 0 if you rent out nothing.' },
+  { key: 'stcg111A', label: 'Profit on shares or equity funds held under a year', hint: 'From the capital gains statement your broker gives you.' },
+  { key: 'ltcg112A', label: 'Profit on shares or equity funds held over a year', hint: 'From your broker. The first 1.25 lakh rupees of this is tax free.' },
+  { key: 'ltcg112Other', label: 'Profit on selling property or gold held long term', hint: 'Leave 0 if you sold nothing like this.' },
+  { key: 'vda', label: 'Profit on crypto', hint: 'Taxed at a flat 30%. Losses cannot be set off.' },
 ] as const
 
 const DEDUCTION_FIELDS = [
-  { key: 's80C', label: '80C (max ₹1.5L)' },
-  { key: 's80CCD1B', label: '80CCD(1B) NPS (max ₹50k)' },
-  { key: 's80CCD2', label: '80CCD(2) Employer NPS (both regimes)' },
-  { key: 's80D', label: '80D Health Insurance (self)' },
-  { key: 's80DSeniorParents', label: '80D Parents (senior)' },
-  { key: 'homeLoanInterestSelfOccupied', label: '24(b) Home-Loan Interest (max ₹2L)' },
-  { key: 'salaryExemptions', label: 'HRA / LTA Exemption' },
-  { key: 's80E', label: '80E Education-Loan Interest' },
-  { key: 's80G', label: '80G Donations' },
-  { key: 's80TTA', label: '80TTA Savings Interest (max ₹10k)' },
+  { key: 's80C', label: 'Tax-saving investments', hint: 'PF, PPF, ELSS, life insurance, school fees for children. Up to 1.5 lakh counts.' },
+  { key: 's80CCD1B', label: 'Extra NPS you paid yourself', hint: 'Over and above the 1.5 lakh. Up to 50,000 counts.' },
+  { key: 's80CCD2', label: 'NPS your employer paid for you', hint: 'Counts in both systems. Shown on your payslip.' },
+  { key: 's80D', label: 'Health insurance for you and your family', hint: 'Up to 25,000 counts (50,000 if you are 60 or older).' },
+  { key: 's80DSeniorParents', label: 'Health insurance for parents aged 60+', hint: 'Up to 50,000 counts.' },
+  { key: 'homeLoanInterestSelfOccupied', label: 'Home loan interest', hint: 'For the house you live in. Up to 2 lakh counts. Your bank sends a certificate.' },
+  { key: 'salaryExemptions', label: 'Tax-free part of HRA and travel allowance', hint: 'Not sure? Use the HRA calculator under Free calculators.' },
+  { key: 's80E', label: 'Education loan interest', hint: 'All of the interest counts, no limit.' },
+  { key: 's80G', label: 'Donations to approved charities', hint: 'The amount that qualifies, as shown on the receipt.' },
+  { key: 's80TTA', label: 'Savings account interest', hint: 'Up to 10,000 counts.' },
 ] as const
 
 const PREPAID_FIELDS = [
-  { key: 'tds', label: 'TDS Deducted' },
-  { key: 'advanceTaxPaid', label: 'Advance Tax Paid' },
-  { key: 'selfAssessmentPaid', label: 'Self-Assessment Tax Paid' },
+  { key: 'tds', label: 'Tax already cut from your income', hint: 'Called TDS. On your Form 16, or in Form 26AS on the income tax portal.' },
+  { key: 'advanceTaxPaid', label: 'Advance tax you paid', hint: 'Tax you paid in instalments during the year.' },
+  { key: 'selfAssessmentPaid', label: 'Other tax you already paid', hint: 'Any tax paid after the year ended.' },
 ] as const
 
 type RegimeResult = {
@@ -167,47 +168,47 @@ export default function ITRPage() {
   }
 
   return (
-    <div style={{ background: '#ffffff', minHeight: '100vh', padding: '2rem', maxWidth: '780px' }}>
-      <h1 style={{ fontSize: '1.5rem', fontWeight: 700, marginBottom: '0.25rem' }}>ITR Preparation — AY {AY}</h1>
-      <p className="text-sm text-slate-600">Review this draft against your tax records before filing on the income tax portal.</p>
+    <div className="max-w-[820px]">
+      <h1 className="text-[26px] font-semibold tracking-[-0.02em] md:text-[30px]">Your income tax return</h1>
+      <p className="mt-1 text-[15px] text-[#5f635e]">For April 2025 to March 2026, filed in 2026. Enter what you earned and saved; we work out your tax under both tax systems and tell you which costs less.</p>
       <p style={{ color: '#666', marginBottom: '1.5rem', fontSize: '0.9rem' }}>
-        Auto-fills from your GST data, computes both regimes correctly, picks your form, and builds a filing worksheet.
+        Running your business on Go2GST? Press Fill from my bills and your business profit is filled in for you.
       </p>
 
       {/* Disclaimer */}
       <div style={{ background: '#fff3cd', borderRadius: '10px', padding: '0.85rem 1rem', marginBottom: '1.25rem', fontSize: '0.8rem', color: '#664d03' }}>
-        Automated estimate, not professional tax advice. Reconcile every figure with Form 26AS / AIS before filing. You remain responsible for the return.
+        This is an estimate to help you file. Before filing, compare it with Form 26AS and AIS on the income tax portal: they list the income and tax the government already knows about.
       </div>
 
       {/* Profile */}
-      <div style={card}>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+      <div className="mb-5 rounded-[16px] border border-[#e4e6e3] bg-white p-5 md:p-6">
+        <div className="grid gap-4 sm:grid-cols-2">
           <div>
-            <label style={label}>Residential Status</label>
+            <label style={label}>Where did you live this year?</label>
             <select value={residential} onChange={(e) => setResidential(e.target.value)} style={{ ...inputStyle, width: '100%', padding: '0 10px' }}>
-              <option value="RESIDENT">Resident</option>
-              <option value="RNOR">Resident (RNOR)</option>
-              <option value="NON_RESIDENT">Non-Resident</option>
+              <option value="RESIDENT">In India (most people)</option>
+              <option value="RNOR">Recently moved back to India after years abroad</option>
+              <option value="NON_RESIDENT">Mostly outside India (NRI)</option>
             </select>
           </div>
           <div>
-            <label style={label}>Age Bracket</label>
+            <label style={label}>Your age</label>
             <select value={age} onChange={(e) => setAge(e.target.value)} style={{ ...inputStyle, width: '100%', padding: '0 10px' }}>
               <option value="BELOW_60">Below 60</option>
-              <option value="SENIOR">Senior (60–80)</option>
-              <option value="SUPER_SENIOR">Super Senior (80+)</option>
+              <option value="SENIOR">60 to 79</option>
+              <option value="SUPER_SENIOR">80 or older</option>
             </select>
           </div>
         </div>
         <Button onClick={autofill} disabled={reconLoading} style={{ marginTop: '1rem', background: '#0ca678', color: '#fff', borderRadius: '10px', height: '42px', width: '100%' }}>
-          {reconLoading ? 'Reading your GST data…' : 'Auto-fill income from my GST data'}
+          {reconLoading ? 'Reading your bills…' : 'Fill from my bills'}
         </Button>
       </div>
 
       {/* Reconciliation result */}
       {reconciled && (
-        <div style={card}>
-          <strong style={{ fontSize: '0.95rem' }}>Sourced from your data</strong>
+        <div className="mb-5 rounded-[16px] border border-[#e4e6e3] bg-white p-5 md:p-6">
+          <strong className="text-[16px]">Filled from your Go2GST records</strong>
           <table style={{ width: '100%', fontSize: '0.82rem', marginTop: '0.5rem' }}>
             <tbody>
               {reconciled.sources.map((s) => (
@@ -228,26 +229,26 @@ export default function ITRPage() {
       )}
 
       {/* Presumptive toggle */}
-      <div style={card}>
+      <div className="mb-5 rounded-[16px] border border-[#e4e6e3] bg-white p-5 md:p-6">
         <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '0.9rem', fontWeight: 600 }}>
           <input type="checkbox" checked={usePresumptive} onChange={(e) => setUsePresumptive(e.target.checked)} />
-          Use presumptive taxation (44AD / 44ADA)
+          Pay tax on a fixed share of my sales (simpler, no full accounts needed)
         </label>
         {usePresumptive && (
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '1rem', marginTop: '1rem' }}>
+          <div className="mt-4 grid gap-4 sm:grid-cols-3">
             <div>
-              <label style={label}>Scheme</label>
+              <label style={label}>What kind of work?</label>
               <select value={presScheme} onChange={(e) => setPresScheme(e.target.value)} style={{ ...inputStyle, width: '100%', padding: '0 10px' }}>
-                <option value="44ADA">44ADA (Profession, 50%)</option>
-                <option value="44AD">44AD (Business, 6/8%)</option>
+                <option value="44ADA">Professional (doctor, lawyer, consultant): taxed on 50%</option>
+                <option value="44AD">Shop or trading business: taxed on 6% to 8%</option>
               </select>
             </div>
             <div>
-              <label style={label}>Gross Receipts</label>
+              <label style={label}>All money received in the year</label>
               <Input type="number" value={presReceipts} onChange={(e) => setPresReceipts(e.target.value)} style={inputStyle} />
             </div>
             <div>
-              <label style={label}>Cash Receipts</label>
+              <label style={label}>Of which received in cash</label>
               <Input type="number" value={presCash} onChange={(e) => setPresCash(e.target.value)} style={inputStyle} />
             </div>
           </div>
@@ -255,12 +256,13 @@ export default function ITRPage() {
       </div>
 
       {/* Income */}
-      <div style={card}>
-        <strong style={{ fontSize: '0.95rem' }}>Income</strong>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.9rem', marginTop: '0.75rem' }}>
+      <div className="mb-5 rounded-[16px] border border-[#e4e6e3] bg-white p-5 md:p-6">
+        <strong className="text-[16px]">What you earned</strong>
+        <div className="mt-3 grid gap-4 sm:grid-cols-2">
           {INCOME_FIELDS.filter((f) => !(usePresumptive && f.key === 'businessIncome')).map((f) => (
             <div key={f.key}>
               <label style={label}>{f.label}</label>
+              <span style={hint}>{f.hint}</span>
               <Input type="number" placeholder="0" value={income[f.key] || ''} onChange={(e) => setIncome((p) => ({ ...p, [f.key]: e.target.value }))} style={inputStyle} />
             </div>
           ))}
@@ -268,13 +270,14 @@ export default function ITRPage() {
       </div>
 
       {/* Deductions */}
-      <div style={card}>
-        <strong style={{ fontSize: '0.95rem' }}>Deductions (old regime)</strong>
-        <p style={{ fontSize: '0.78rem', color: '#888', margin: '2px 0 0.75rem' }}>These only reduce tax in the old regime — except 80CCD(2), which counts in both.</p>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.9rem' }}>
+      <div className="mb-5 rounded-[16px] border border-[#e4e6e3] bg-white p-5 md:p-6">
+        <strong className="text-[16px]">What you saved or spent that lowers tax</strong>
+        <p style={{ fontSize: '0.78rem', color: '#888', margin: '2px 0 0.75rem' }}>These count only in the old tax system, except NPS your employer paid. Leave blank whatever does not apply.</p>
+        <div className="grid gap-4 sm:grid-cols-2">
           {DEDUCTION_FIELDS.map((f) => (
             <div key={f.key}>
               <label style={label}>{f.label}</label>
+              <span style={hint}>{f.hint}</span>
               <Input type="number" placeholder="0" value={deductions[f.key] || ''} onChange={(e) => setDeductions((p) => ({ ...p, [f.key]: e.target.value }))} style={inputStyle} />
             </div>
           ))}
@@ -282,12 +285,13 @@ export default function ITRPage() {
       </div>
 
       {/* Prepaid */}
-      <div style={card}>
-        <strong style={{ fontSize: '0.95rem' }}>Taxes Already Paid</strong>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: '0.9rem', marginTop: '0.75rem' }}>
+      <div className="mb-5 rounded-[16px] border border-[#e4e6e3] bg-white p-5 md:p-6">
+        <strong className="text-[16px]">Tax you already paid</strong>
+        <div className="mt-3 grid gap-4 sm:grid-cols-3">
           {PREPAID_FIELDS.map((f) => (
             <div key={f.key}>
               <label style={label}>{f.label}</label>
+              <span style={hint}>{f.hint}</span>
               <Input type="number" placeholder="0" value={prepaid[f.key] || ''} onChange={(e) => setPrepaid((p) => ({ ...p, [f.key]: e.target.value }))} style={inputStyle} />
             </div>
           ))}
@@ -295,25 +299,25 @@ export default function ITRPage() {
       </div>
 
       <Button onClick={compute} disabled={loading} style={{ background: '#3b5bdb', color: '#fff', borderRadius: '10px', height: '46px', width: '100%', fontSize: '1rem', fontWeight: 600 }}>
-        {loading ? 'Computing…' : 'Compute Tax & Build Worksheet'}
+        {loading ? 'Working it out…' : 'Work out my tax'}
       </Button>
 
       {result && result.oldRegime && (
         <div style={{ marginTop: '2rem' }}>
           {/* Regime comparison */}
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+          <div className="grid gap-4 sm:grid-cols-2">
             {(['old', 'new'] as const).map((rg) => {
               const d = rg === 'old' ? result.oldRegime : result.newRegime
               const isRec = result.recommended === rg
               return (
                 <div key={rg} style={{ ...card, marginBottom: 0, border: isRec ? '2px solid #3b5bdb' : '2px solid transparent' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.5rem' }}>
-                    <strong style={{ textTransform: 'capitalize' }}>{rg} Regime</strong>
-                    {isRec && <Badge style={{ background: '#3b5bdb', color: '#fff' }}>Recommended</Badge>}
+                    <strong style={{ textTransform: 'capitalize' }}>{rg} tax system</strong>
+                    {isRec && <Badge style={{ background: '#3b5bdb', color: '#fff' }}>Costs you less</Badge>}
                   </div>
-                  <p style={{ fontSize: '0.82rem', color: '#555' }}>Taxable: {inr(d.taxableSlabIncome)}</p>
+                  <p style={{ fontSize: '0.82rem', color: '#555' }}>Income taxed: {inr(d.taxableSlabIncome)}</p>
                   <p style={{ fontSize: '1.35rem', fontWeight: 700, margin: '4px 0' }}>{inr(d.totalWithInterest)}</p>
-                  {d.balanceDue > 0 ? <p style={{ fontSize: '0.82rem', color: '#c92a2a' }}>Balance due: {inr(d.balanceDue)}</p> : <p style={{ fontSize: '0.82rem', color: '#0ca678' }}>Refund: {inr(d.refund)}</p>}
+                  {d.balanceDue > 0 ? <p style={{ fontSize: '0.82rem', color: '#c92a2a' }}>You still need to pay: {inr(d.balanceDue)}</p> : <p style={{ fontSize: '0.82rem', color: '#0ca678' }}>Refund coming to you: {inr(d.refund)}</p>}
                 </div>
               )
             })}
@@ -323,8 +327,8 @@ export default function ITRPage() {
           </p>
 
           {/* Form + presumptive */}
-          <div style={card}>
-            <strong>Recommended form: <span style={{ color: '#3b5bdb' }}>{result.form.form}</span></strong>
+          <div className="mb-5 rounded-[16px] border border-[#e4e6e3] bg-white p-5 md:p-6">
+            <strong>Form to file on the portal: <span style={{ color: '#3b5bdb' }}>{result.form.form}</span></strong>
             <ul style={{ fontSize: '0.82rem', color: '#555', paddingLeft: '18px', marginTop: '6px' }}>
               {result.form.reasons.map((r) => <li key={r}>{r}</li>)}
             </ul>
@@ -338,10 +342,10 @@ export default function ITRPage() {
 
           {/* Advance tax */}
           {result.advanceTax.required && (
-            <div style={card}>
+            <div className="mb-5 rounded-[16px] border border-[#e4e6e3] bg-white p-5 md:p-6">
               <strong>Advance Tax Schedule</strong>
               <table style={{ width: '100%', fontSize: '0.82rem', marginTop: '0.5rem' }}>
-                <thead><tr>{['Installment', 'Due', 'Amount', 'Cumulative'].map((h) => <th key={h} style={{ textAlign: 'left', padding: '6px 0', color: '#888' }}>{h}</th>)}</tr></thead>
+                <thead><tr>{['Instalment', 'Pay by', 'Amount', 'Total so far'].map((h) => <th key={h} style={{ textAlign: 'left', padding: '6px 0', color: '#888' }}>{h}</th>)}</tr></thead>
                 <tbody>
                   {result.advanceTax.installments.map((i) => (
                     <tr key={i.label}><td style={{ padding: '5px 0' }}>{i.label}</td><td>{i.dueDateLabel}</td><td>{inr(i.installmentAmount)}</td><td>{inr(i.cumulativeAmount)}</td></tr>
@@ -359,7 +363,7 @@ export default function ITRPage() {
           )}
 
           {/* Cross-check + downloads */}
-          <div style={card}>
+          <div className="mb-5 rounded-[16px] border border-[#e4e6e3] bg-white p-5 md:p-6">
             <p style={{ fontSize: '0.85rem', marginBottom: '0.75rem' }}>
               {result.reconciled
                 ? 'Engine and export totals reconcile to the rupee.'
@@ -367,10 +371,10 @@ export default function ITRPage() {
             </p>
             <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
               <a href={`/api/itr/export?ay=${AY}&format=worksheet`} target="_blank" rel="noreferrer">
-                <Button style={{ background: '#3b5bdb', color: '#fff', borderRadius: '10px', height: '40px' }}>Download Worksheet</Button>
+                <Button style={{ background: '#3b5bdb', color: '#fff', borderRadius: '10px', height: '40px' }}>Download summary</Button>
               </a>
               <a href={`/api/itr/export?ay=${AY}&format=json`} target="_blank" rel="noreferrer">
-                <Button style={{ background: '#495057', color: '#fff', borderRadius: '10px', height: '40px' }}>Download Portal JSON</Button>
+                <Button style={{ background: '#495057', color: '#fff', borderRadius: '10px', height: '40px' }}>Download file for the portal</Button>
               </a>
             </div>
             <p style={{ fontSize: '0.75rem', color: '#888', marginTop: '0.75rem' }}>
@@ -380,8 +384,8 @@ export default function ITRPage() {
 
           {/* Assumptions */}
           {result[result.recommended === 'old' ? 'oldRegime' : 'newRegime'].assumptions.length > 0 && (
-            <div style={card}>
-              <strong style={{ fontSize: '0.9rem' }}>Assumptions applied</strong>
+            <div className="mb-5 rounded-[16px] border border-[#e4e6e3] bg-white p-5 md:p-6">
+              <strong className="text-[15px]">What we assumed</strong>
               <ul style={{ fontSize: '0.8rem', color: '#555', paddingLeft: '18px', marginTop: '6px' }}>
                 {result[result.recommended === 'old' ? 'oldRegime' : 'newRegime'].assumptions.map((a) => <li key={a}>{a}</li>)}
               </ul>

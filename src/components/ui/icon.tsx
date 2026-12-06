@@ -1,37 +1,35 @@
 import type { CSSProperties } from "react";
-import { ICONS, type IconName } from "@/lib/icons/registry";
+import {
+  BarChart3, BookOpen, Building2, ClipboardList, Coins, FileDown, FileText, FolderOpen, GitCompareArrows, Handshake,
+  IndianRupee, Landmark, LayoutDashboard, LineChart, MessageCircle, MessageSquare, PiggyBank, ReceiptText, ScanLine,
+  Search, Settings, Shapes, ShieldCheck, Sparkles, Store, Upload, Users, Wallet, Calculator, LogOut,
+  type LucideIcon,
+} from "lucide-react";
 
-/**
- * Renders a koboyo icon inline so it inherits `currentColor` and scales from its
- * own viewBox. koboyo icons are hand-drawn and NOT square, so we center them in a
- * square box with the default preserveAspectRatio (xMidYMid meet) — no distortion.
- */
-export function Icon({
-  name,
-  size = 18,
-  className,
-  style,
-  title,
-}: {
-  name: IconName;
-  size?: number;
-  className?: string;
-  style?: CSSProperties;
-  title?: string;
+const ICONS = {
+  dashboard: LayoutDashboard, scan: ScanLine, import: FileDown, chat: MessageSquare, bills: ReceiptText,
+  vendors: Store, financials: LineChart, reports: FileText, "ca-report": ClipboardList, reconciliation: GitCompareArrows,
+  segregation: Shapes, audit: ShieldCheck, itr: Landmark, bank: Building2, settings: Settings, coins: Coins,
+  rupee: IndianRupee, savings: PiggyBank, wallet: Wallet, upload: Upload, search: Search, handshake: Handshake,
+  ai: Sparkles, chart: BarChart3, guide: BookOpen, users: Users, folder: FolderOpen, message: MessageCircle,
+  calculator: Calculator, logout: LogOut,
+} satisfies Record<string, LucideIcon>;
+
+export type IconName = keyof typeof ICONS;
+
+export function Icon({ name, size = 18, className, style, title }: {
+  name: IconName; size?: number; className?: string; style?: CSSProperties; title?: string;
 }) {
-  const def = ICONS[name];
-  if (!def) return null;
+  const Glyph = ICONS[name];
   return (
-    <span
+    <Glyph
+      size={size}
+      strokeWidth={1.75}
       className={className}
-      style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: size, height: size, flexShrink: 0, lineHeight: 0, ...style }}
-      role="img"
-      aria-label={title || name}
+      style={{ flexShrink: 0, ...style }}
+      role={title ? "img" : undefined}
+      aria-label={title}
       aria-hidden={title ? undefined : true}
-    >
-      <svg viewBox={def.vb} width={size} height={size} fill="currentColor" dangerouslySetInnerHTML={{ __html: def.body }} />
-    </span>
+    />
   );
 }
-
-export type { IconName };

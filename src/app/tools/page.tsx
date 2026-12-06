@@ -1,27 +1,37 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { GstTools } from "./gst-tools";
-import { SalaryTaxEstimator } from "./salary-tax-estimator";
+import { Icon, type IconName } from "@/components/ui/icon";
+import { ToolsChrome } from "./chrome";
+import { TOOLS } from "./registry";
 
 export const metadata: Metadata = {
-  title: "GST and income tax tools | Go2GST",
-  description: "Check GSTIN format, find HSN and SAC codes, and compare salary tax regimes for AY 2026–27.",
+  title: "Free income tax, salary and GST calculators | Go2GST",
+  description: "Free calculators for India in plain language: income tax old vs new regime, take-home salary from CTC, GST, HRA, gratuity and GST late fee.",
+  alternates: { canonical: "/tools" },
+};
+
+const ICONS: Record<string, IconName> = {
+  "income-tax-calculator": "itr", "salary-calculator": "wallet", "gst-calculator": "rupee", "hra-calculator": "dashboard",
+  "gratuity-calculator": "savings", "gst-late-fee-calculator": "reports", "gst-number-check": "search",
 };
 
 export default function ToolsPage() {
   return (
-    <main className="mx-auto max-w-5xl space-y-6 px-5 py-10">
-      <nav aria-label="Site navigation" className="flex items-center justify-between gap-4 pb-3">
-        <Link href="/" className="font-semibold">Go2GST</Link>
-        <Link href="/login" className="text-sm underline">Sign in</Link>
-      </nav>
-      <h1 className="text-3xl font-semibold">GST and income tax tools</h1>
-      <GstTools />
-      <SalaryTaxEstimator />
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[#eef1fb] p-5">
-        <p className="text-sm">Scan a purchase bill and check it against your own records.</p>
-        <Link href="/scan" className="rounded-md bg-[#3b5bdb] px-4 py-2 text-sm text-white">Scan a bill</Link>
-      </div>
-    </main>
+    <ToolsChrome>
+      <h1 className="text-[32px] font-semibold leading-tight tracking-[-0.03em] md:text-[44px]">Money questions, answered in seconds</h1>
+      <p className="mt-3 max-w-[560px] text-[17px] text-[#4b4f4a]">Free calculators for tax, salary and GST. No sign-up, no jargon. Pick the question you have.</p>
+      <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+        {TOOLS.map((tool) => (
+          <li key={tool.slug}>
+            <Link href={`/tools/${tool.slug}`} className="flex h-full flex-col rounded-[16px] border border-[#e4e6e3] bg-white p-5 hover:border-[#121212]">
+              <span className="flex h-10 w-10 items-center justify-center rounded-[10px] bg-[#f6f7f5]"><Icon name={ICONS[tool.slug]} size={20} /></span>
+              <span className="mt-4 text-[17px] font-semibold leading-snug tracking-[-0.01em]">{tool.question}</span>
+              <span className="mt-1.5 text-[14px] text-[#6b7069]">{tool.blurb}</span>
+              <span className="mt-auto pt-4 text-[14px] font-medium text-[#3b5bdb]">{tool.name}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </ToolsChrome>
   );
 }

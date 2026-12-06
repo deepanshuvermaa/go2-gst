@@ -1,41 +1,42 @@
 import type { IconName } from "@/components/ui/icon";
-import type { Tone } from "@/components/ui/icon-3d";
 import type { FeatureKey } from "@/lib/features";
 
-export type NavItem = { href: string; label: string; icon: IconName; tone: Tone; feature?: FeatureKey };
+export type NavItem = { href: string; label: string; icon: IconName; feature?: FeatureKey };
 
-// Grouped by the job a business owner is doing, in the order they usually do it.
+// Named for what a business owner wants to do, not for the form names the tax
+// department uses. Grouped in the order they usually do it.
 export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   { title: "Start", items: [
-    { href: "/dashboard", label: "Home", icon: "dashboard", tone: "blue" },
-    { href: "/scan", label: "Scan a bill", icon: "scan", tone: "green", feature: "scan" },
-    { href: "/import", label: "Import data", icon: "import", tone: "teal", feature: "scan" },
+    { href: "/dashboard", label: "Home", icon: "dashboard" },
+    { href: "/scan", label: "Scan a bill", icon: "scan", feature: "scan" },
+    { href: "/import", label: "Import old records", icon: "import", feature: "scan" },
   ] },
-  { title: "Records", items: [
-    { href: "/bills", label: "Bills", icon: "bills", tone: "amber", feature: "bills" },
-    { href: "/vendors", label: "Suppliers", icon: "vendors", tone: "coral", feature: "vendors" },
-    { href: "/bank-statements", label: "Bank statements", icon: "bank", tone: "slate", feature: "bank" },
+  { title: "Your records", items: [
+    { href: "/bills", label: "Bills", icon: "bills", feature: "bills" },
+    { href: "/vendors", label: "Suppliers", icon: "vendors", feature: "vendors" },
+    { href: "/bank-statements", label: "Bank statements", icon: "bank", feature: "bank" },
   ] },
-  { title: "File and save", items: [
-    { href: "/reconciliation", label: "GSTR-2B matching", icon: "reconciliation", tone: "violet", feature: "reconciliation" },
-    { href: "/reports", label: "GST returns", icon: "reports", tone: "blue", feature: "returns" },
-    { href: "/itr", label: "Income tax return", icon: "itr", tone: "pink", feature: "itr" },
-    { href: "/financials", label: "P&L and balance sheet", icon: "financials", tone: "green", feature: "financials" },
+  { title: "Taxes to file", items: [
+    { href: "/reconciliation", label: "Find missing credit", icon: "reconciliation", feature: "reconciliation" },
+    { href: "/reports", label: "Monthly GST return", icon: "reports", feature: "returns" },
+    { href: "/itr", label: "Income tax return", icon: "itr", feature: "itr" },
+    { href: "/financials", label: "Profit and loss", icon: "financials", feature: "financials" },
   ] },
-  { title: "Work with your CA", items: [
-    { href: "/ca", label: "Accountant access", icon: "handshake", tone: "teal", feature: "accountant" },
-    { href: "/ca-report", label: "CA report", icon: "ca-report", tone: "amber", feature: "financials" },
-    { href: "/audit", label: "Audit checks", icon: "audit", tone: "coral", feature: "audit" },
-    { href: "/segregation", label: "Expense groups", icon: "segregation", tone: "violet", feature: "audit" },
+  { title: "Your accountant", items: [
+    { href: "/ca", label: "Share with accountant", icon: "handshake", feature: "accountant" },
+    { href: "/ca-report", label: "Summary for accountant", icon: "ca-report", feature: "financials" },
+    { href: "/audit", label: "Mistake checker", icon: "audit", feature: "audit" },
+    { href: "/segregation", label: "Spending by category", icon: "segregation", feature: "audit" },
   ] },
   { title: "Account", items: [
-    { href: "/how-it-works", label: "Guide", icon: "guide", tone: "blue" },
-    { href: "/billing", label: "Plan and usage", icon: "wallet", tone: "green" },
-    { href: "/settings", label: "Settings", icon: "settings", tone: "slate" },
+    { href: "/tools", label: "Free calculators", icon: "calculator" },
+    { href: "/how-it-works", label: "How Go2GST works", icon: "guide" },
+    { href: "/billing", label: "Plan and usage", icon: "wallet" },
+    { href: "/settings", label: "Settings", icon: "settings" },
   ] },
 ];
 
-export const ADMIN_ITEM: NavItem = { href: "/admin", label: "Admin console", icon: "users", tone: "coral" };
+export const ADMIN_ITEM: NavItem = { href: "/admin", label: "Admin console", icon: "users" };
 
 export type Me = { name: string | null; role: string; plan: string; disabledFeatures: string[] };
 
@@ -46,4 +47,10 @@ export function visibleGroups(me: Me | null) {
   })).filter((group) => group.items.length);
   if (me?.role === "ADMIN") groups.push({ title: "Admin", items: [ADMIN_ITEM] });
   return groups;
+}
+
+// Ends the session on the server, then leaves the app.
+export async function signOut() {
+  await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
+  window.location.href = "/";
 }

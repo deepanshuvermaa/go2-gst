@@ -7,7 +7,7 @@ import { readLimitedBody, UploadError, uploadErrorResponse } from "@/lib/uploads
 import { reportOperationalError } from "@/lib/operational-errors";
 import { LEGAL_VERSION } from "@/lib/legal";
 import { isSuperAdminPhone } from "@/lib/features";
-import { HERO_COOKIE, HERO_EXPERIMENT, isHeroVariant } from "@/lib/hero-variants";
+import { EXPERIMENTS, isVariantOf } from "@/lib/experiments";
 
 export const dynamic = "force-dynamic";
 
@@ -57,10 +57,14 @@ export async function POST(req: NextRequest) {
         RETURNING "id", "phone", "name", "suspendedAt", (xmax = 0) AS "inserted"
       `;
       if (!account) return null;
-      // Credit a new sign-up to the landing headline this visitor was shown.
-      const heroVariant = req.cookies.get(HERO_COOKIE)?.value;
-      if (account.inserted && isHeroVariant(heroVariant)) {
-        await transaction.experimentEvent.create({ data: { experiment: HERO_EXPERIMENT, variant: heroVariant, event: "signup" } });
+      // Credit a new sign-up to the headlines this visitor was shown.
+      if (account.inserted) {
+        for (const experiment of Object.values(EXPERIMENTS)) {
+          const variant = req.cookies.get(experiment.cookie)?.value;
+          if (isVariantOf(experiment, variant)) {
+            await transaction.experimentEvent.create({ data: { experiment: experiment.id, variant: variant!, event: "signup" } });
+          }
+        }
       }
       if (isSuperAdminPhone(phone)) {
         await transaction.user.update({ where: { id: account.id }, data: { role: "ADMIN", suspendedAt: null, suspendReason: null } });

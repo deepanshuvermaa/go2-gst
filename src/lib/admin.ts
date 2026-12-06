@@ -3,7 +3,7 @@ import { db } from "./db";
 import { getAdminAuth } from "./firebase-admin";
 import { FEATURE_KEYS, isFeatureKey, isSuperAdminPhone } from "./features";
 import { normalizeClientPhone } from "./ca-portal";
-import { HERO_EXPERIMENT, HERO_VARIANTS } from "./hero-variants";
+import { EXPERIMENTS } from "./experiments";
 
 type Actor = { id: string; phone: string; role: string };
 export class AdminActionError extends Error {
@@ -140,9 +140,10 @@ export async function getActivity() {
     db.user.count({ where: { createdAt: { gte: day } } }),
     db.user.count({ where: { suspendReason: "PENDING_APPROVAL" } }),
     db.errorEvent.count({ where: { createdAt: { gte: day } } }),
-    db.experimentEvent.groupBy({ by: ["variant", "event"], where: { experiment: HERO_EXPERIMENT }, _count: { _all: true } }),
+    db.experimentEvent.groupBy({ by: ["experiment", "variant", "event"], where: { experiment: { in: Object.values(EXPERIMENTS).map((e) => e.id) } }, _count: { _all: true } }),
   ]);
-  const count = (variant: string, event: string) => experiment.find((e) => e.variant === variant && e.event === event)?._count._all ?? 0;
+  const count = (test: string, variant: string, event: string) =>
+    experiment.find((e) => e.experiment === test && e.variant === variant && e.event === event)?._count._all ?? 0;
   const ids = [...new Set([...audit.flatMap((a) => [a.actorId, a.targetUserId]), ...errors.map((e) => e.userId), ...feedback.map((f) => f.userId)]
     .filter((id): id is string => !!id))];
   const people = await db.user.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, phone: true } });
@@ -151,9 +152,12 @@ export async function getActivity() {
     people: Object.fromEntries(people.map((p) => [p.id, p.name || p.phone])),
     audit, errors, feedback,
     topErrors: errorsByEvent.map((e) => ({ event: e.event, route: e.route, count: e._count._all })),
-    heroTest: HERO_VARIANTS.map((v) => ({
-      id: v.id, headline: `${v.lead} ${v.punch}`,
-      views: count(v.id, "view"), refreshes: count(v.id, "refresh"), clicks: count(v.id, "cta"), signups: count(v.id, "signup"),
+    tests: Object.values(EXPERIMENTS).map((test) => ({
+      id: test.id, name: test.name,
+      variants: test.variants.map((v) => ({
+        id: v.id, headline: `${v.lead} ${v.punch}`, views: count(test.id, v.id, "view"), refreshes: count(test.id, v.id, "refresh"),
+        clicks: count(test.id, v.id, "cta"), signups: count(test.id, v.id, "signup"),
+      })),
     })),
   };
 }

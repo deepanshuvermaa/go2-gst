@@ -220,8 +220,9 @@ test("service routes use their own credentials and health stays public", async (
   await expectStatus(await request("POST", "billing/webhook", primary, { json: {} }), 403);
   const login = await expectStatus(await fetch(`${base}/login`), 200);
   const tools = await expectStatus(await fetch(`${base}/tools`), 200);
-  assert.ok(tools.includes("GSTIN format check"));
-  assert.ok(tools.includes("HSN/SAC finder"));
+  assert.ok(tools.includes("Income tax calculator"));
+  const calculator = await expectStatus(await fetch(`${base}/tools/gst-number-check`), 200);
+  assert.ok(calculator.includes("HSN/SAC finder"));
   const stylesheet = login.match(/href="(\/_next\/static\/[^"]+\.css)"/)?.[1];
   assert.ok(stylesheet, "Login includes a built stylesheet");
   await expectStatus(await fetch(`${base}${stylesheet}`), 200);

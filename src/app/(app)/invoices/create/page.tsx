@@ -76,7 +76,7 @@ export default function CreateInvoicePage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="font-[family-name:var(--font-serif-display)] font-normal text-[24px] font-semibold text-[#121212]">Create Invoice</h1>
+          <h1 className="text-[24px] font-semibold text-[#121212]">Create Invoice</h1>
           <p className="text-[13px] text-[#7c817b] mt-1">Generate GST-compliant tax invoices</p>
         </div>
         {company?.name && <Badge variant="success">Profile: {company.name}</Badge>}
@@ -91,7 +91,7 @@ export default function CreateInvoicePage() {
 
       {/* Buyer Details */}
       <div className="rounded-[14px] border border-[#e4e6e3] p-5 space-y-3">
-        <h2 className="font-[family-name:var(--font-serif-display)] font-normal text-[14px] font-semibold text-[#121212]">Bill To</h2>
+        <h2 className="text-[14px] font-semibold text-[#121212]">Bill To</h2>
         <div className="grid grid-cols-2 gap-3">
           <Input label="Name" value={buyer.name} onChange={(e) => setBuyer({ ...buyer, name: e.target.value })} placeholder="Customer name" />
           <Input label="GSTIN" value={buyer.gstin} onChange={(e) => setBuyer({ ...buyer, gstin: e.target.value })} placeholder="Optional" />
@@ -106,7 +106,7 @@ export default function CreateInvoicePage() {
       {/* Line Items */}
       <div className="rounded-[14px] border border-[#e4e6e3] overflow-hidden">
         <div className="px-5 py-3 bg-[#ffffff] border-b border-[#e4e6e3] flex items-center justify-between">
-          <h2 className="font-[family-name:var(--font-serif-display)] font-normal text-[14px] font-semibold text-[#121212]">Items</h2>
+          <h2 className="text-[14px] font-semibold text-[#121212]">Items</h2>
           <button onClick={addItem} className="text-[12px] font-medium text-[#3b5bdb] hover:underline">+ Add Item</button>
         </div>
         <div className="divide-y divide-[#e4e6e3]">

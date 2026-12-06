@@ -4,9 +4,8 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { Icon } from "@/components/ui/icon";
-import { Icon3D } from "@/components/ui/icon-3d";
 import { FeedbackButton } from "@/components/feedback-button";
-import { visibleGroups, type Me } from "./nav";
+import { signOut, visibleGroups, type Me } from "./nav";
 
 const TABS = [
   { href: "/dashboard", label: "Home", icon: "dashboard" },
@@ -34,17 +33,22 @@ export function MobileNav({ me }: { me: Me }) {
             {visibleGroups(me).map((group) => (
               <div key={group.title}>
                 <p className="px-1 pb-2 text-[12px] font-medium text-[#7c817b]">{group.title}</p>
-                <div className="grid grid-cols-3 gap-2">
-                  {group.items.map(({ href, label, icon, tone }) => (
-                    <Link key={href} href={href} onClick={() => setOpen(false)} className="flex flex-col items-center gap-1.5 rounded-[12px] p-2 text-center text-[12px] text-[#121212] hover:bg-[#f6f7f5]">
-                      <Icon3D name={icon} tone={tone} size={38} />
+                <div className="grid grid-cols-2 gap-1">
+                  {group.items.map(({ href, label, icon }) => (
+                    <Link key={href} href={href} onClick={() => setOpen(false)} className="flex min-h-[44px] items-center gap-2.5 rounded-[10px] px-2.5 text-[14px] text-[#121212] hover:bg-[#f6f7f5]">
+                      <Icon name={icon} size={18} className="text-[#8a8f88]" />
                       {label}
                     </Link>
                   ))}
                 </div>
               </div>
             ))}
-            <FeedbackButton className="h-11 w-full" />
+            <div className="grid grid-cols-2 gap-1 border-t border-[#e4e6e3] pt-3">
+              <FeedbackButton className="h-11 w-full" />
+              <button onClick={signOut} className="flex h-11 items-center gap-2.5 rounded-[10px] px-2.5 text-[14px] text-[#4b4f4a] hover:bg-[#f6f7f5]">
+                <Icon name="logout" size={18} className="text-[#8a8f88]" /> Sign out
+              </button>
+            </div>
           </div>
         </div>
       )}

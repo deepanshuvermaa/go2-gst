@@ -2,7 +2,7 @@
 
 import { useState, useRef } from "react";
 import { Button, Badge } from "@/components/ui";
-import { Icon3D } from "@/components/ui/icon-3d";
+import { IconTile } from "@/components/ui/icon-tile";
 
 export default function ImportPage() {
   const [uploading, setUploading] = useState(false);
@@ -65,7 +65,7 @@ export default function ImportPage() {
           </>
         ) : (
           <>
-            <Icon3D name="folder" tone="teal" size={52} className="mx-auto mb-3" />
+            <IconTile name="folder" size={52} className="mx-auto mb-3" />
             <p className="text-[15px] font-semibold text-[#121212]">Drop your file or tap to upload</p>
             <p className="text-[12px] text-[#7c817b] mt-1">Tally XML, CSV, GSTR JSON supported</p>
           </>

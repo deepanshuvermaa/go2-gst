@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Icon3D, type Tone } from "@/components/ui/icon-3d";
+import { IconTile } from "@/components/ui/icon-tile";
 import type { IconName } from "@/components/ui/icon";
 import { FEATURES, FEATURE_KEYS } from "@/lib/features";
 
@@ -21,10 +21,10 @@ interface Activity {
   errors: { id: string; event: string; source: string; route: string | null; method: string | null; userId: string | null; message: string | null; createdAt: string }[];
   feedback: { id: string; userId: string | null; page: string | null; rating: number | null; message: string; resolvedAt: string | null; createdAt: string }[];
   topErrors: { event: string; route: string | null; count: number }[];
-  heroTest: { id: string; headline: string; views: number; refreshes: number; clicks: number; signups: number }[];
+  tests: { id: string; name: string; variants: { id: string; headline: string; views: number; refreshes: number; clicks: number; signups: number }[] }[];
 }
 
-const TABS = ["People", "Errors", "Feedback", "Landing test", "Audit log"] as const;
+const TABS = ["People", "Errors", "Feedback", "Headline tests", "Audit log"] as const;
 type Tab = (typeof TABS)[number];
 
 const ACTION_LABELS: Record<string, string> = {
@@ -83,19 +83,19 @@ export default function AdminPage() {
   return (
     <div className="space-y-6">
       <header className="flex flex-wrap items-center gap-4">
-        <Icon3D name="users" tone="violet" size={52} />
+        <IconTile name="users" size={52} />
         <div>
-          <h1 className="font-[family-name:var(--font-serif-display)] text-[40px] font-normal leading-none">Admin console</h1>
+          <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em] md:text-[30px]">Admin console</h1>
           <p className="mt-1 text-[14px] text-[#5f635e]">People, access, real errors and feedback. Every change is recorded in the audit log.</p>
         </div>
       </header>
 
       <section aria-label="Overview" className="grid grid-cols-2 gap-3 md:grid-cols-5">
-        <Tile icon="users" tone="blue" label="Accounts" value={s?.users} />
-        <Tile icon="handshake" tone="green" label="New in 24 hours" value={s?.newUsers} />
-        <Tile icon="guide" tone="amber" label="Waiting for approval" value={s?.pending} onClick={() => { setTab("People"); setOnlyPending(true); }} />
-        <Tile icon="audit" tone="coral" label="Errors in 24 hours" value={s?.errorsToday} onClick={() => setTab("Errors")} />
-        <Tile icon="message" tone="teal" label="Open feedback" value={s?.openFeedback} onClick={() => setTab("Feedback")} />
+        <Tile icon="users" label="Accounts" value={s?.users} />
+        <Tile icon="handshake" label="New in 24 hours" value={s?.newUsers} />
+        <Tile icon="guide" label="Waiting for approval" value={s?.pending} onClick={() => { setTab("People"); setOnlyPending(true); }} />
+        <Tile icon="audit" label="Errors in 24 hours" value={s?.errorsToday} onClick={() => setTab("Errors")} />
+        <Tile icon="message" label="Open feedback" value={s?.openFeedback} onClick={() => setTab("Feedback")} />
       </section>
 
       <div role="tablist" aria-label="Admin sections" className="flex gap-1 overflow-x-auto rounded-[14px] bg-[#eceeeb] p-1">
@@ -194,17 +194,22 @@ export default function AdminPage() {
         </section>
       )}
 
-      {tab === "Landing test" && activity && (
-        <section className="space-y-3">
+      {tab === "Headline tests" && activity && (
+        <section className="space-y-6">
           <p className="text-[14px] text-[#5f635e]">Each visitor is shown one headline at random and keeps it. Sign-ups count new accounts created after seeing that headline. Wait for a few hundred views per headline before picking a winner.</p>
-          <Table
-            empty="No visits yet."
-            head={["Headline", "Views", "Mood refreshes", "Button clicks", "Click rate", "Sign-ups", "Sign-up rate"]}
-            rows={activity.heroTest.map((v) => {
-              const rate = (n: number) => (v.views ? `${((n / v.views) * 100).toFixed(1)}%` : "–");
-              return [<span key="h" className="block max-w-[340px]">{v.headline}</span>, v.views, v.refreshes, v.clicks, rate(v.clicks), v.signups, rate(v.signups)];
-            })}
-          />
+          {activity.tests.map((test) => (
+            <div key={test.id} className="space-y-2">
+              <h2 className="text-[15px] font-semibold">{test.name}</h2>
+              <Table
+                empty="No visits yet."
+                head={["Headline", "Views", "Refreshes", "Button clicks", "Click rate", "Sign-ups", "Sign-up rate"]}
+                rows={test.variants.map((v) => {
+                  const rate = (n: number) => (v.views ? `${((n / v.views) * 100).toFixed(1)}%` : "–");
+                  return [<span key="h" className="block max-w-[340px]">{v.headline}</span>, v.views, v.refreshes, v.clicks, rate(v.clicks), v.signups, rate(v.signups)];
+                })}
+              />
+            </div>
+          ))}
         </section>
       )}
 
@@ -222,10 +227,10 @@ export default function AdminPage() {
   );
 }
 
-function Tile({ icon, tone, label, value, onClick }: { icon: IconName; tone: Tone; label: string; value: number | undefined; onClick?: () => void }) {
+function Tile({ icon, label, value, onClick }: { icon: IconName; label: string; value: number | undefined; onClick?: () => void }) {
   const body = (
     <>
-      <Icon3D name={icon} tone={tone} size={34} />
+      <IconTile name={icon} size={34} />
       <p className="mt-2 text-[26px] font-semibold tabular-nums leading-tight">{value ?? "–"}</p>
       <p className="text-[13px] text-[#5f635e]">{label}</p>
     </>

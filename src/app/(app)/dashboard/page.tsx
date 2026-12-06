@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { Icon3D, type Tone } from "@/components/ui/icon-3d";
+import { IconTile } from "@/components/ui/icon-tile";
 import type { IconName } from "@/components/ui/icon";
 import { askAssistant } from "@/components/tax-assistant";
 
@@ -27,24 +27,24 @@ interface Onboarding {
 
 const fmt = (n: number) => new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 0 }).format(n);
 
-type Step = { key: keyof Onboarding["steps"]; title: string; why: string; cta: string; href?: string; ask?: string; icon: IconName; tone: Tone; feature?: string };
+type Step = { key: keyof Onboarding["steps"]; title: string; why: string; cta: string; href?: string; ask?: string; icon: IconName; feature?: string };
 
 // The order a new business owner gets value fastest: one scanned bill shows the
 // credit they can claim; everything else builds on that.
 const STEPS: Step[] = [
-  { key: "business", title: "Add your GSTIN", why: "Fills your returns and checks that bills are addressed to you.", cta: "Add business details", href: "/settings", icon: "settings", tone: "slate" },
-  { key: "firstBill", title: "Scan your first purchase bill", why: "See exactly how much input tax credit one bill gives back.", cta: "Scan a bill", href: "/scan", icon: "scan", tone: "green", feature: "scan" },
-  { key: "gstr2b", title: "Match against GSTR-2B", why: "Find credit you are owed but your suppliers have not reported.", cta: "Upload GSTR-2B", href: "/reconciliation", icon: "reconciliation", tone: "violet", feature: "reconciliation" },
-  { key: "assistant", title: "Ask the tax assistant", why: "Get answers grounded in GST law and your own bills.", cta: "Ask a question", ask: "How much input tax credit can I claim this month?", icon: "ai", tone: "blue", feature: "assistant" },
-  { key: "accountant", title: "Connect your CA", why: "Share drafts for review instead of sending photos on WhatsApp.", cta: "Set up access", href: "/ca", icon: "handshake", tone: "teal", feature: "accountant" },
-  { key: "itr", title: "Prepare your income tax return", why: "Carry business income from your GST books into your ITR.", cta: "Start ITR", href: "/itr", icon: "itr", tone: "pink", feature: "itr" },
+  { key: "business", title: "Add your GSTIN", why: "Fills your returns and checks that bills are addressed to you.", cta: "Add business details", href: "/settings", icon: "settings" },
+  { key: "firstBill", title: "Scan your first purchase bill", why: "See exactly how much input tax credit one bill gives back.", cta: "Scan a bill", href: "/scan", icon: "scan", feature: "scan" },
+  { key: "gstr2b", title: "Match against GSTR-2B", why: "Find credit you are owed but your suppliers have not reported.", cta: "Upload GSTR-2B", href: "/reconciliation", icon: "reconciliation", feature: "reconciliation" },
+  { key: "assistant", title: "Ask the tax assistant", why: "Get answers grounded in GST law and your own bills.", cta: "Ask a question", ask: "How much input tax credit can I claim this month?", icon: "ai", feature: "assistant" },
+  { key: "accountant", title: "Connect your CA", why: "Share drafts for review instead of sending photos on WhatsApp.", cta: "Set up access", href: "/ca", icon: "handshake", feature: "accountant" },
+  { key: "itr", title: "Prepare your income tax return", why: "Carry business income from your GST books into your ITR.", cta: "Start ITR", href: "/itr", icon: "itr", feature: "itr" },
 ];
 
-const QUICK: { href: string; title: string; body: string; icon: IconName; tone: Tone; feature: string }[] = [
-  { href: "/scan", title: "Scan a bill", body: "Photo or PDF", icon: "scan", tone: "green", feature: "scan" },
-  { href: "/reports", title: "Prepare returns", body: "GSTR-1 and 3B", icon: "reports", tone: "blue", feature: "returns" },
-  { href: "/reconciliation", title: "Match 2B", body: "Find missing credit", icon: "reconciliation", tone: "violet", feature: "reconciliation" },
-  { href: "/import", title: "Import data", body: "Tally, CSV, JSON", icon: "import", tone: "teal", feature: "scan" },
+const QUICK: { href: string; title: string; body: string; icon: IconName; feature: string }[] = [
+  { href: "/scan", title: "Scan a bill", body: "Photo or PDF", icon: "scan", feature: "scan" },
+  { href: "/reports", title: "Prepare returns", body: "GSTR-1 and 3B", icon: "reports", feature: "returns" },
+  { href: "/reconciliation", title: "Match 2B", body: "Find missing credit", icon: "reconciliation", feature: "reconciliation" },
+  { href: "/import", title: "Import data", body: "Tally, CSV, JSON", icon: "import", feature: "scan" },
 ];
 
 function nextDue(day: number) {
@@ -94,7 +94,7 @@ export default function DashboardPage() {
       <header className="flex flex-wrap items-end justify-between gap-4">
         <div>
           <p className="text-[14px] text-[#5f635e]">{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}</p>
-          <h1 className="mt-1 font-[family-name:var(--font-serif-display)] text-[40px] font-normal leading-none md:text-[48px]">
+          <h1 className="mt-1 text-[26px] font-semibold leading-tight tracking-[-0.02em] md:text-[30px]">
             {firstName ? `Good to see you, ${firstName}` : "Welcome to Go2GST"}
           </h1>
         </div>
@@ -119,8 +119,8 @@ export default function DashboardPage() {
               </div>
               {nextStep && (
                 <div className="mt-6 flex flex-1 flex-col">
-                  <Icon3D name={nextStep.icon} tone={nextStep.tone} size={56} />
-                  <p className="mt-4 font-[family-name:var(--font-serif-display)] text-[34px] leading-[1.05]">{nextStep.title}</p>
+                  <IconTile name={nextStep.icon} size={56} />
+                  <p className="mt-4 text-[24px] font-semibold leading-tight tracking-[-0.02em]">{nextStep.title}</p>
                   <p className="mt-2 max-w-[420px] text-[15px] text-white/70">{nextStep.why}</p>
                   <div className="mt-6">
                     {nextStep.href ? (
@@ -160,10 +160,10 @@ export default function DashboardPage() {
 
       {/* Money first: what the user can claim and what is at risk. */}
       <section aria-label="This year's numbers" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat icon="savings" tone="green" label="Credit you can claim" value={summary ? fmt(summary.itcClaimable) : null} note="Eligible input tax credit" />
-        <Stat icon="coins" tone="amber" label="Credit at risk" value={insights ? fmt(insights.summary.totalAtRisk) : summary ? fmt(0) : null} note="Needs action before it lapses" />
-        <Stat icon="rupee" tone="blue" label="GST paid on purchases" value={summary ? fmt(summary.totalGST) : null} note={summary ? `${fmt(summary.totalExpenses)} spent` : ""} />
-        <Stat icon="bills" tone="violet" label="Bills recorded" value={summary ? String(summary.billCount) : null} note="All time" />
+        <Stat icon="savings" label="Credit you can claim" value={summary ? fmt(summary.itcClaimable) : null} note="Eligible input tax credit" />
+        <Stat icon="coins" label="Credit at risk" value={insights ? fmt(insights.summary.totalAtRisk) : summary ? fmt(0) : null} note="Needs action before it lapses" />
+        <Stat icon="rupee" label="GST paid on purchases" value={summary ? fmt(summary.totalGST) : null} note={summary ? `${fmt(summary.totalExpenses)} spent` : ""} />
+        <Stat icon="bills" label="Bills recorded" value={summary ? String(summary.billCount) : null} note="All time" />
       </section>
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
@@ -173,7 +173,7 @@ export default function DashboardPage() {
             <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
               {quick.map((q) => (
                 <Link key={q.href} href={q.href} className="group rounded-[18px] border border-[#e4e6e3] bg-white p-4 transition-shadow hover:shadow-[0_10px_30px_-12px_rgba(18,18,18,0.18)]">
-                  <Icon3D name={q.icon} tone={q.tone} size={44} />
+                  <IconTile name={q.icon} size={44} />
                   <p className="mt-3 text-[15px] font-medium">{q.title}</p>
                   <p className="text-[13px] text-[#7c817b]">{q.body}</p>
                 </Link>
@@ -190,7 +190,7 @@ export default function DashboardPage() {
               <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-12 animate-pulse rounded-[10px] bg-[#f4f5f3]" />)}</div>
             ) : bills.length === 0 ? (
               <div className="flex flex-col items-center gap-3 py-8 text-center">
-                <Icon3D name="upload" tone="green" size={52} />
+                <IconTile name="upload" size={52} />
                 <p className="text-[15px] font-medium">Your bills will appear here</p>
                 <p className="max-w-[340px] text-[14px] text-[#5f635e]">Scan a purchase bill and Go2GST reads the supplier, GSTIN and tax, and tells you how much credit you can claim.</p>
                 <Link href="/scan" className="mt-1 rounded-[10px] bg-[#3b5bdb] px-4 py-2.5 text-[14px] font-medium text-white">Scan your first bill</Link>
@@ -218,7 +218,7 @@ export default function DashboardPage() {
         <div className="space-y-6">
           <section aria-labelledby="due-title" className="rounded-[20px] border border-[#e4e6e3] bg-white p-5">
             <div className="mb-4 flex items-center gap-3">
-              <Icon3D name="reports" tone="coral" size={36} />
+              <IconTile name="reports" size={36} />
               <h2 id="due-title" className="text-[16px] font-medium">Coming up</h2>
             </div>
             <ul className="space-y-3">
@@ -239,7 +239,7 @@ export default function DashboardPage() {
 
           <section aria-labelledby="tips-title" className="rounded-[20px] border border-[#e4e6e3] bg-white p-5">
             <div className="mb-3 flex items-center gap-3">
-              <Icon3D name="ai" tone="blue" size={36} />
+              <IconTile name="ai" size={36} />
               <h2 id="tips-title" className="text-[16px] font-medium">What to fix</h2>
             </div>
             {insights?.summary.topInsights.length ? (
@@ -265,10 +265,10 @@ export default function DashboardPage() {
   );
 }
 
-function Stat({ icon, tone, label, value, note }: { icon: IconName; tone: Tone; label: string; value: string | null; note: string }) {
+function Stat({ icon, label, value, note }: { icon: IconName; label: string; value: string | null; note: string }) {
   return (
     <div className="rounded-[18px] border border-[#e4e6e3] bg-white p-4">
-      <Icon3D name={icon} tone={tone} size={36} />
+      <IconTile name={icon} size={36} />
       <p className="mt-3 text-[13px] text-[#5f635e]">{label}</p>
       {value === null ? <div className="mt-1 h-7 w-24 animate-pulse rounded bg-[#f4f5f3]" /> : <p className="mt-0.5 text-[24px] font-semibold tabular-nums tracking-tight">{value}</p>}
       <p className="text-[12px] text-[#7c817b]">{note}</p>

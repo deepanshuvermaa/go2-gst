@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { getCurrentUser } from "@/lib/auth";
 import Image from "next/image";
 import { TaiHero } from "@/components/landing/tai-hero";
 
@@ -32,7 +34,9 @@ const COMPARISON = [
   ["Income tax return", "Start again from bank statements", "Business income carried over from your GST books"],
 ] as const;
 
-export default function Home() {
+export default async function Home() {
+  // Signed-in visitors get their workspace, not the sales page.
+  if (await getCurrentUser()) redirect("/dashboard");
   return (
     <div className={`min-h-screen bg-[#f4f5f3] font-[family-name:var(--font-geist)] text-[#121212]`}>
       <header className="sticky top-4 z-50 px-4">

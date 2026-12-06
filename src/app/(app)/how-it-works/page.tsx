@@ -105,7 +105,7 @@ export default function HowItWorksPage() {
   return (
     <div className="space-y-10">
       <div>
-        <h1 className="font-[family-name:var(--font-serif-display)] font-normal text-[24px] font-semibold text-[#121212]">How It Works</h1>
+        <h1 className="text-[24px] font-semibold text-[#121212]">How It Works</h1>
         <p className="text-[14px] text-[#5f635e] mt-2 max-w-[560px]">
           A complete walkthrough of every feature in Go2GST — from scanning your first bill to filing your GST return.
         </p>
@@ -129,7 +129,7 @@ export default function HowItWorksPage() {
             <div className="px-6 py-4 bg-[#ffffff] border-b border-[#e4e6e3] flex items-center gap-3">
               <span className="w-7 h-7 rounded-[8px] bg-[#3b5bdb] text-white text-[12px] font-semibold inline-flex items-center justify-center">{idx + 1}</span>
               <div>
-                <h2 className="font-[family-name:var(--font-serif-display)] font-normal text-[15px] font-semibold text-[#121212]">{feature.title}</h2>
+                <h2 className="text-[15px] font-semibold text-[#121212]">{feature.title}</h2>
                 <p className="text-[12px] text-[#7c817b]">{feature.subtitle}</p>
               </div>
             </div>
@@ -157,7 +157,7 @@ export default function HowItWorksPage() {
 
       {/* CTA */}
       <div className="rounded-[14px] bg-[#eef1fb] border border-[#d6e4ff] p-8 text-center">
-        <h2 className="font-[family-name:var(--font-serif-display)] font-normal text-[20px] font-semibold text-[#121212]">Ready to start?</h2>
+        <h2 className="text-[20px] font-semibold text-[#121212]">Ready to start?</h2>
         <p className="text-[14px] text-[#5f635e] mt-2">Scan your first bill and see the magic in action.</p>
         <Link href="/scan" className="inline-flex items-center h-[44px] px-6 bg-[#3b5bdb] text-white text-[14px] font-medium rounded-[10px] mt-5 hover:bg-[#2f4cc4] transition-colors">
           Scan Your First Bill →
