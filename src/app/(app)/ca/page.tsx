@@ -128,7 +128,7 @@ export default function CAPage() {
             <div key={organization.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4">
               <div>
                 <p className="font-semibold">{organization.name}</p>
-                <p className="text-sm text-slate-600">{acceptedAt ? "Can view your purchase records" : `Can view your purchase records if accepted. Expires ${new Date(expiresAt).toLocaleDateString("en-IN")}.`}</p>
+                <p className="text-sm text-slate-600">{acceptedAt ? "Can view your bills, sales and return drafts" : `Can view your bills, sales and return drafts if accepted. Expires ${new Date(expiresAt).toLocaleDateString("en-IN")}.`}</p>
               </div>
               <Button disabled={pending} onClick={() => submit({ action: acceptedAt ? "revoke" : "accept", organizationId: organization.id })}>
                 {acceptedAt ? "Revoke access" : "Accept invitation"}

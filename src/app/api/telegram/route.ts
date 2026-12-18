@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { captureInvoice } from "@/lib/capture-invoice";
+import { BillError } from "@/lib/bills";
 import { AIUnavailableError } from "@/lib/ai-provider";
 import { QuotaExceededError } from "@/lib/entitlements";
 import { reportOperationalError } from "@/lib/operational-errors";
@@ -144,7 +145,7 @@ export async function POST(req: NextRequest) {
             `<b>ITC Summary — ${month}</b>\n\n` +
             `Bills scanned: ${summary._count}\n` +
             `GST paid: ₹${Math.round(gst).toLocaleString("en-IN")}\n` +
-            `ITC claimable: <b>₹${Math.round(itc).toLocaleString("en-IN")}</b>\n` +
+            `Estimated credit in books: <b>₹${Math.round(itc).toLocaleString("en-IN")}</b>\n` +
             `Blocked/ineligible: ₹${Math.round(gst - itc).toLocaleString("en-IN")}`
           );
         } else {
@@ -153,7 +154,7 @@ export async function POST(req: NextRequest) {
             `Bills: ${summary._count}\n` +
             `Total spend: ₹${Math.round(total).toLocaleString("en-IN")}\n` +
             `GST paid: ₹${Math.round(gst).toLocaleString("en-IN")}\n` +
-            `ITC claimable: <b>₹${Math.round(itc).toLocaleString("en-IN")}</b>`
+            `Estimated credit in books: <b>₹${Math.round(itc).toLocaleString("en-IN")}</b>`
           );
         }
         return NextResponse.json({ ok: true });
@@ -258,8 +259,8 @@ export async function POST(req: NextRequest) {
         await sendMessage(chatId, "Automated extraction is unavailable. Open Go2GST to process the document locally.");
         return NextResponse.json({ ok: true });
       }
-      if (!(error instanceof UploadError)) console.error({ event: "telegram_capture_failed" });
-      await sendMessage(chatId, error instanceof UploadError ? escapeHtml(error.message) : "Could not process this bill. Please try again.");
+      if (!(error instanceof UploadError) && !(error instanceof BillError)) console.error({ event: "telegram_capture_failed" });
+      await sendMessage(chatId, error instanceof UploadError || error instanceof BillError ? escapeHtml(error.message) : "Could not process this bill. Please try again.");
       return NextResponse.json({ ok: true });
     }
 

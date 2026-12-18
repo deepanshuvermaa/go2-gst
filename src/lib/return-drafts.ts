@@ -20,7 +20,7 @@ function periodKey(invoiceDate: DateRange) {
 
 function mapSale(t: {
   id: string; sellerGstin: string | null; buyerGstin: string | null; buyerState: string | null; buyerStateCode: string | null;
-  sellerStateCode: string | null; invoiceNumber: string | null; invoiceDate: Date | null; supplyType: string | null; reverseCharge: boolean;
+  sellerStateCode: string | null; placeOfSupplyCode: string | null; invoiceNumber: string | null; invoiceDate: Date | null; supplyType: string | null; reverseCharge: boolean;
   grandTotal: unknown; subtotal: unknown; totalCgst: unknown; totalSgst: unknown; totalIgst: unknown; totalCess: unknown; documentType: string;
   lineItems: Array<{ hsnCode: string | null; sacCode: string | null; description: string | null; taxableValue: unknown; gstRatePercent: unknown; cgstAmount: unknown; sgstAmount: unknown; igstAmount: unknown; cessAmount: unknown; quantity: unknown; unit: string | null }>;
 }) {
@@ -31,6 +31,7 @@ function mapSale(t: {
     buyerState: t.buyerState,
     buyerStateCode: t.buyerStateCode,
     sellerStateCode: t.sellerStateCode,
+    placeOfSupplyCode: t.placeOfSupplyCode,
     invoiceNumber: t.invoiceNumber,
     invoiceDate: t.invoiceDate,
     supplyType: t.supplyType,
@@ -110,7 +111,7 @@ export async function readGstr3b(tx: DatabaseReader, userId: string, invoiceDate
   const profile = await tx.organization.findFirst({ where: { ownerId: userId }, select: { gstin: true } });
   const gstin = normalizeGSTIN(profile?.gstin);
   const report = gstin ? await findReport(userId, gstin, periodKey(invoiceDate), tx as never).catch(() => null) : null;
-  const matchedIds = new Set((report?.rows ?? []).flatMap((row) => row.status === "matched" || row.status === "mismatch" ? row.books.map((book) => book.bookId).filter((id): id is string => !!id) : []));
+  const matchedIds = new Set((report?.rows ?? []).flatMap((row) => row.status === "matched" ? row.books.map((book) => book.bookId).filter((id): id is string => !!id) : []));
   const confirmed = report ? purchases.filter((purchase) => matchedIds.has(purchase.id)) : [];
   const summary = computeGSTR3B(sales, report ? confirmed : []);
   const booksCredit = computeGSTR3B(sales, purchases);

@@ -37,7 +37,7 @@ export async function GET(req: NextRequest) {
         return fail("This approved GST form is unavailable", 404);
       }
       return NextResponse.json(snapshot[form], {
-        headers: { ...privateHeaders, "Content-Disposition": `attachment; filename="${form}-approved-${review.period}-${review.id}.json"` },
+        headers: { ...privateHeaders, "Content-Disposition": `attachment; filename="${form === "gstr3b" ? "gstr3b-worksheet" : "gstr1"}-${review.period}-${review.id}.json"` },
       });
     }
     return NextResponse.json(review, {

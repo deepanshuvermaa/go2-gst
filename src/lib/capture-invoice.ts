@@ -11,6 +11,14 @@ import { AIUnavailableError, isAIProcessingEnabled } from "./ai-provider";
 import { reportOperationalError } from "./operational-errors";
 import { assertCanCapture, consumeUsage } from "./entitlements";
 import { BillError, findDuplicateBill } from "./bills";
+import { parseIndianDate } from "./indian-parse";
+
+const NOT_A_BILL = new Set(["receipt", "upi_screenshot", "bank_statement", "salary_slip", "proforma", "delivery_challan"]);
+
+function storedDate(value: unknown) {
+  const iso = parseIndianDate(value);
+  return iso ? new Date(`${iso}T00:00:00.000Z`) : null;
+}
 
 export async function captureInvoice(user: Pick<AuthUser, "id" | "organizationId">, buffer: Buffer) {
   const { mimeType, content } = await readInvoiceContent(buffer);
@@ -25,6 +33,9 @@ export async function captureInvoice(user: Pick<AuthUser, "id" | "organizationId
   try {
     const pipeline = await runExtractionPipeline(user.id, content);
     const { classification, extraction, validation, decision } = pipeline;
+    if (NOT_A_BILL.has(classification.document_type)) {
+      throw new BillError("This file is not a tax invoice. Upload bank statements on Bank statements, and keep GSTR-2B on Find missing credit.", 400);
+    }
 
     const orgId = user.organizationId || "";
     let finalExtraction = extraction;
@@ -59,8 +70,8 @@ export async function captureInvoice(user: Pick<AuthUser, "id" | "organizationId
           documentLanguage: classification.language,
           imageUrl: pendingObject ?? null,
           invoiceNumber: finalExtraction.invoice_number,
-          invoiceDate: finalExtraction.invoice_date ? new Date(finalExtraction.invoice_date) : null,
-          dueDate: finalExtraction.due_date ? new Date(finalExtraction.due_date) : null,
+          invoiceDate: storedDate(finalExtraction.invoice_date),
+          dueDate: storedDate(finalExtraction.due_date),
           financialYear: finalExtraction.financial_year,
           sellerName: finalExtraction.seller?.name,
           sellerGstin: finalExtraction.seller?.gstin,

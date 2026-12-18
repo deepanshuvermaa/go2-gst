@@ -136,7 +136,7 @@ node scripts/test-firebase-auth.mjs
 
 ### Local billing boundary
 
-The database seeds a Free plan with 25 captures and 50 AI requests per calendar month and a Pro plan with unlimited captures and 500 AI requests. The AI caps are initial engineering defaults. Counters reset by calendar month in Asia/Kolkata. A capture and its usage counter commit together, including OCR-only previews. AI requests consume usage immediately before an outbound provider call, including provider failures. Bulk transaction imports have their own upload limits.
+The database seeds a Free plan with 25 captures and 50 AI requests per calendar month and a Pro plan with 250 captures and 500 AI requests. The AI caps are initial engineering defaults. Counters reset by calendar month in Asia/Kolkata. A capture and its usage counter commit together, including OCR-only previews. AI requests consume usage immediately before an outbound provider call, including provider failures. Bulk transaction imports have their own upload limits.
 
 Hosted checkout requires `RAZORPAY_ENABLE_CHECKOUT=true`, server credentials, a configured monthly plan ID, and a webhook secret. The app checks the provider plan against its catalog before starting checkout. The account gets Pro access after a signed captured-payment event and keeps access until the paid window expires. Nonproduction integration tests exercise checkout through a loopback mock with test keys and synthesize the webhook events. [Razorpay webhooks](https://razorpay.com/blog/payment-gateway-webhooks-india)
 

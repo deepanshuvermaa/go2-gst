@@ -46,6 +46,10 @@ export async function POST(req: NextRequest) {
         continue;
       }
       const org = user.organization;
+      const buyerGstin = tx.direction === "INCOME" ? (tx.buyerGstin || tx.sellerGstin) : org?.gstin;
+      const buyerStateCode = tx.direction === "INCOME"
+        ? (buyerGstin && buyerGstin.length >= 2 ? buyerGstin.slice(0, 2) : org?.stateCode)
+        : org?.stateCode;
       await db.$transaction(async (database) => {
         await database.transaction.create({
           data: {
@@ -58,11 +62,11 @@ export async function POST(req: NextRequest) {
             sellerGstin: tx.direction === "INCOME" ? org?.gstin : tx.sellerGstin,
             sellerState: tx.direction === "INCOME" ? org?.state : undefined,
             sellerStateCode: tx.direction === "INCOME" ? org?.stateCode : undefined,
-            buyerName: tx.direction === "INCOME" ? tx.buyerName : org?.name,
-            buyerGstin: tx.direction === "INCOME" ? tx.buyerGstin : org?.gstin,
+            buyerName: tx.direction === "INCOME" ? (tx.buyerName || tx.sellerName) : org?.name,
+            buyerGstin,
             buyerState: tx.direction === "INCOME" ? undefined : org?.state,
-            buyerStateCode: tx.direction === "INCOME" ? undefined : org?.stateCode,
-            placeOfSupplyCode: tx.direction === "INCOME" ? org?.stateCode : org?.stateCode,
+            buyerStateCode,
+            placeOfSupplyCode: buyerStateCode || org?.stateCode,
             subtotal: tx.amount,
             totalCgst: tx.cgst,
             totalSgst: tx.sgst,

@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { BillError, findDuplicateBill, lineItemCreate, parseBillPatch } from "@/lib/bills";
 import { isDocumentPath } from "@/lib/storage";
+import { stateCodeFromGstin } from "@/lib/validate";
 
 async function owned(userId: string, id: string) {
   return db.transaction.findFirst({ where: { id, userId }, include: { lineItems: true }, omit: { imageUrl: false } });
@@ -53,6 +54,16 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       data.buyerState = patch.sellerState === undefined ? current.sellerState : patch.sellerState;
       data.buyerStateCode = current.sellerStateCode;
       data.placeOfSupplyCode = current.sellerStateCode ?? current.buyerStateCode ?? auth.user.organization?.stateCode;
+    } else if (direction === "INCOME") {
+      const nextBuyerGstin = (data.buyerGstin as string | null | undefined) ?? current.buyerGstin;
+      const nextBuyerState = (data.buyerStateCode as string | null | undefined) ?? current.buyerStateCode ?? stateCodeFromGstin(nextBuyerGstin);
+      if (nextBuyerState && data.buyerStateCode === undefined) data.buyerStateCode = nextBuyerState;
+      if (patch.placeOfSupplyCode === undefined && nextBuyerState) data.placeOfSupplyCode = nextBuyerState;
+      const orgState = auth.user.organization?.stateCode;
+      const pos = (data.placeOfSupplyCode as string | null | undefined) ?? current.placeOfSupplyCode ?? nextBuyerState;
+      if (patch.supplyType === undefined && orgState && pos && (current.supplyType === "INTRA_STATE" || current.supplyType === "INTER_STATE" || !current.supplyType)) {
+        data.supplyType = pos === orgState ? "INTRA_STATE" : "INTER_STATE";
+      }
     }
     const updated = await db.$transaction(async (tx) => {
       if (patch.lineItems) {

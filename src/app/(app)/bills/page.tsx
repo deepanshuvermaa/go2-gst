@@ -109,6 +109,7 @@ function BillsScreen() {
       buyerGstin: String(form.get("buyerGstin") || "") || null,
       buyerState: String(form.get("buyerState") || ""),
       buyerStateCode: String(form.get("buyerStateCode") || ""),
+      placeOfSupplyCode: String(form.get("direction") || bill.transactionDirection) === "INCOME" ? String(form.get("buyerStateCode") || "") : undefined,
       subtotal: String(form.get("subtotal") || ""),
       totalCgst: String(form.get("totalCgst") || ""),
       totalSgst: String(form.get("totalSgst") || ""),

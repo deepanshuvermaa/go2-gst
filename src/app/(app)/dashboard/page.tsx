@@ -78,8 +78,12 @@ function DashboardScreen() {
         else setSummary({ totalExpenses: 0, totalGST: 0, itcClaimable: 0, billCount: 0 });
         if (ins.ok) setInsights(await ins.json());
         if (onb.ok) setOnboarding(await onb.json());
+        else setOnboarding({ name: null, role: "CLIENT", disabledFeatures: [], steps: { business: false, firstBill: false, gstr2b: false, accountant: false, itr: false, assistant: false } });
       })
-      .catch(() => setSummary({ totalExpenses: 0, totalGST: 0, itcClaimable: 0, billCount: 0 }));
+      .catch(() => {
+        setSummary({ totalExpenses: 0, totalGST: 0, itcClaimable: 0, billCount: 0 });
+        setOnboarding({ name: null, role: "CLIENT", disabledFeatures: [], steps: { business: false, firstBill: false, gstr2b: false, accountant: false, itr: false, assistant: false } });
+      });
   }, []);
 
   const steps = STEPS.filter((s) => !s.feature || !onboarding?.disabledFeatures.includes(s.feature));
@@ -89,7 +93,7 @@ function DashboardScreen() {
   const gstr1 = nextDue(11);
   const gstr3b = nextDue(20);
   const quick = QUICK.filter((q) => !onboarding?.disabledFeatures.includes(q.feature));
-  const loading = !summary || !onboarding;
+  const loading = !summary;
 
   return (
     <div className="space-y-6">
@@ -168,7 +172,7 @@ function DashboardScreen() {
 
       {/* Money first: what the user can claim and what is at risk. */}
       <section aria-label="All recorded purchases" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat icon="savings" label="Credit you can claim" value={summary ? fmt(summary.itcClaimable) : null} note="Eligible input tax credit" />
+        <Stat icon="savings" label="Estimated credit in books" value={summary ? fmt(summary.itcClaimable) : null} note="Confirm against GSTR-2B before claiming" />
         <Stat icon="coins" label="Credit at risk" value={insights ? fmt(insights.summary.totalAtRisk) : summary ? fmt(0) : null} note="Needs action before it lapses" />
         <Stat icon="rupee" label="GST paid on purchases" value={summary ? fmt(summary.totalGST) : null} note={summary ? `${fmt(summary.totalExpenses)} spent` : ""} />
         <Stat icon="bills" label="Bills recorded" value={summary ? String(summary.billCount) : null} note="All purchases so far" />

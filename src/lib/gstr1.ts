@@ -3,6 +3,8 @@
  * B2B, B2CL, B2CS, CDNR, CDNUR, Table 12 HSN (B2B/B2C from May 2025) and Table 13 documents issued.
  */
 
+import { isGstStateCode } from "./validate";
+
 interface Transaction {
   id: string;
   sellerGstin: string | null;
@@ -10,6 +12,7 @@ interface Transaction {
   buyerState: string | null;
   buyerStateCode: string | null;
   sellerStateCode: string | null;
+  placeOfSupplyCode?: string | null;
   invoiceNumber: string | null;
   invoiceDate: Date | null;
   supplyType: string | null;
@@ -53,7 +56,10 @@ function classifyInvoice(txn: Transaction, b2cLargeThreshold: number): InvoiceTy
 }
 
 function posOf(txn: Transaction) {
-  return txn.buyerStateCode || txn.sellerStateCode || "";
+  if (txn.placeOfSupplyCode) return txn.placeOfSupplyCode;
+  if (txn.buyerStateCode) return txn.buyerStateCode;
+  if (txn.supplyType === "INTER_STATE") return "";
+  return txn.sellerStateCode || "";
 }
 
 function hsnOf(item: LineItem) {
@@ -65,7 +71,7 @@ function validHsn(code: string) {
 }
 
 function validPos(code: string) {
-  return /^(0[1-9]|[1-3][0-8]|97)$/.test(code);
+  return isGstStateCode(code);
 }
 
 export function validateGstr1(transactions: Transaction[]): Gstr1Issue[] {
@@ -76,6 +82,9 @@ export function validateGstr1(transactions: Transaction[]): Gstr1Issue[] {
     if (!txn.invoiceDate) issues.push({ invoice, field: "invoiceDate", message: `${invoice} has no invoice date.` });
     const pos = posOf(txn);
     if (!validPos(pos)) issues.push({ invoice, field: "placeOfSupply", message: `${invoice} needs a valid place-of-supply state code.` });
+    if (txn.supplyType === "INTER_STATE" && !txn.placeOfSupplyCode && !txn.buyerStateCode) {
+      issues.push({ invoice, field: "placeOfSupply", message: `${invoice} is an other-state sale and needs the customer's state code.` });
+    }
     if (txn.buyerGstin && txn.buyerGstin.length !== 15) issues.push({ invoice, field: "buyerGstin", message: `${invoice} has an incomplete customer GST number.` });
     if (!txn.lineItems.length) issues.push({ invoice, field: "lineItems", message: `${invoice} has no items, so the HSN summary cannot be built.` });
     for (const item of txn.lineItems) {

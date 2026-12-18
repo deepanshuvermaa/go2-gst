@@ -81,3 +81,12 @@ export const STATE_CODES: Record<string, string> = {
   "34": "Puducherry", "35": "Andaman & Nicobar", "36": "Telangana",
   "37": "Andhra Pradesh (New)", "38": "Ladakh",
 };
+
+export function isGstStateCode(code: string | null | undefined) {
+  return !!code && (Object.hasOwn(STATE_CODES, code) || code === "96" || code === "97");
+}
+
+export function stateCodeFromGstin(gstin: string | null | undefined) {
+  const code = gstin?.trim().slice(0, 2);
+  return isGstStateCode(code) ? code! : null;
+}

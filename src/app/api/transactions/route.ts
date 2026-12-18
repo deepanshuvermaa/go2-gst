@@ -3,7 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { isDocumentPath } from "@/lib/storage";
 import { BillError, findDuplicateBill, lineItemCreate, parseBillPatch } from "@/lib/bills";
-import { validateGSTIN } from "@/lib/validate";
+import { stateCodeFromGstin, validateGSTIN } from "@/lib/validate";
 
 export async function GET(req: NextRequest) {
   const auth = await requireUser();
@@ -105,7 +105,9 @@ export async function POST(req: NextRequest) {
     if (duplicate) throw new BillError(`This ${direction === "INCOME" ? "sale" : "bill"} is already recorded.`, 409);
 
     const org = auth.user.organization;
-    const interState = !!(org?.stateCode && (direction === "INCOME" ? patch.buyerStateCode : patch.sellerStateCode) && org.stateCode !== (direction === "INCOME" ? patch.buyerStateCode : patch.sellerStateCode));
+    const buyerStateCode = direction === "INCOME" ? (patch.buyerStateCode || stateCodeFromGstin(patch.buyerGstin)) : org?.stateCode;
+    const sellerStateCode = direction === "INCOME" ? org?.stateCode : (patch.sellerStateCode || stateCodeFromGstin(patch.sellerGstin));
+    const interState = !!(org?.stateCode && (direction === "INCOME" ? buyerStateCode : sellerStateCode) && org.stateCode !== (direction === "INCOME" ? buyerStateCode : sellerStateCode));
     const items = patch.lineItems?.length ? lineItemCreate(patch.lineItems) : [{
       slNo: 1,
       description: patch.category || (direction === "INCOME" ? "Sale" : "Purchase"),
@@ -131,12 +133,12 @@ export async function POST(req: NextRequest) {
         sellerGstin: direction === "INCOME" ? org?.gstin : patch.sellerGstin,
         sellerGstinValid: (direction === "INCOME" ? org?.gstin : patch.sellerGstin) ? validateGSTIN((direction === "INCOME" ? org?.gstin : patch.sellerGstin)!).valid : null,
         sellerState: direction === "INCOME" ? org?.state : patch.sellerState,
-        sellerStateCode: direction === "INCOME" ? org?.stateCode : patch.sellerStateCode,
+        sellerStateCode,
         buyerName: direction === "INCOME" ? patch.buyerName : org?.name,
         buyerGstin: direction === "INCOME" ? patch.buyerGstin : org?.gstin,
         buyerState: direction === "INCOME" ? patch.buyerState : org?.state,
-        buyerStateCode: direction === "INCOME" ? patch.buyerStateCode : org?.stateCode,
-        placeOfSupplyCode: patch.placeOfSupplyCode ?? (direction === "INCOME" ? patch.buyerStateCode : org?.stateCode),
+        buyerStateCode,
+        placeOfSupplyCode: patch.placeOfSupplyCode ?? (direction === "INCOME" ? buyerStateCode : org?.stateCode),
         supplyType: patch.supplyType ?? (interState ? "INTER_STATE" : "INTRA_STATE"),
         reverseCharge: patch.reverseCharge ?? false,
         subtotal: patch.subtotal,

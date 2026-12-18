@@ -34,6 +34,8 @@ test("GSTR-1 marks ordinary B2C sales as OE and splits HSN by rate", async () =>
   assert.equal(draft.hsn.hsn_b2c[0].rt, 18);
   assert.equal(draft.doc_issue.doc_det[0].docs[0].from, "INV-1");
   assert.equal(validateGstr1([sale]).length, 0);
+  assert.equal(validateGstr1([{ ...sale, buyerStateCode: "29", placeOfSupplyCode: "29", supplyType: "INTER_STATE" }]).length, 0);
+  assert.equal(validateGstr1([{ ...sale, buyerStateCode: "19", placeOfSupplyCode: "19", supplyType: "INTER_STATE" }]).length, 0);
   assert.ok(validateGstr1([{ ...sale, lineItems: [{ ...sale.lineItems[0], hsnCode: null }] }]).length > 0);
   const gapped = generateGSTR1(sale.sellerGstin, "032026", [
     sale,
@@ -42,6 +44,7 @@ test("GSTR-1 marks ordinary B2C sales as OE and splits HSN by rate", async () =>
   assert.equal(gapped.doc_issue.doc_det[0].docs.length, 2);
   assert.equal(gapped.doc_issue.doc_det[0].docs[0].totnum, 1);
   assert.equal(gapped.doc_issue.doc_det[0].docs[1].from, "INV-3");
+  assert.ok(validateGstr1([{ ...sale, supplyType: "INTER_STATE", buyerStateCode: null, sellerStateCode: "27" }]).some((issue) => issue.field === "placeOfSupply"));
 });
 
 test("GSTR-3B gross credit and reversals leave eligible credit intact", () => {

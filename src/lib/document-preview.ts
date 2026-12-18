@@ -3,6 +3,7 @@ import { ingestFromUpload } from "./doc-ingest";
 import { processDocument } from "./doc-pipeline";
 import { imageMimeType, isPdf, MAX_PDF_PAGES, UploadError } from "./uploads";
 import { assertCanCapture, consumeUsage } from "./entitlements";
+import { isAIProcessingEnabled } from "./ai-provider";
 
 export async function previewDocument(userId: string, bytes: Buffer, file: Pick<File, "name">, { skipAI = false } = {}) {
   await assertCanCapture(userId);
@@ -10,6 +11,9 @@ export async function previewDocument(userId: string, bytes: Buffer, file: Pick<
   const document = await ingestFromUpload(bytes, file.name, mimeType);
   if (document.pageCount > MAX_PDF_PAGES) throw new UploadError("PDF has too many pages", 413);
   const result = await processDocument(userId, document, { skipAI });
+  if (!skipAI && isAIProcessingEnabled() && !result.extraction) {
+    throw new UploadError("We could not read this document. Nothing was saved and this scan was not counted.", 503);
+  }
 
   const seller = result.extraction?.seller as Record<string, unknown> | undefined;
   const totals = result.extraction?.totals as Record<string, unknown> | undefined;

@@ -53,7 +53,7 @@ export default function CAReportPage() {
       <section className="grid grid-cols-2 gap-3 md:grid-cols-3">
         <Stat label="You spent" value={fmt(report.summary.totalExpenses)} />
         <Stat label="GST on your purchases" value={fmt(report.summary.totalTax)} />
-        <Stat label="GST you can claim back" value={fmt(report.summary.itcClaimed)} tone="green" />
+        <Stat label="Estimated credit in books" value={fmt(report.summary.itcClaimed)} tone="green" note="Confirm against GSTR-2B on Monthly GST return" />
         <Stat label="GST you cannot claim" value={fmt(report.summary.itcLost)} tone="red" note="On items the law blocks, or bills without a GST number" />
         <Stat label="Work out GST to pay" value="See return" note="Open Monthly GST return. This page does not calculate the amount due." />
         <Stat label="Bills recorded" value={String(report.summary.billCount)} />
