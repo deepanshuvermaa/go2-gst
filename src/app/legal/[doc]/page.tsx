@@ -50,7 +50,7 @@ const DOCS: Record<string, { title: string; sections: (op: LegalOperator) => Sec
         "Upload only documents you are entitled to share. Do not use the service to break the law, to probe or overload it, or to access another person's data.",
       ]],
       ["Plans and payment", [
-        "The Free plan includes a monthly allowance of document captures. Pro costs ₹299 per month plus applicable GST and is billed through Razorpay until you cancel. New accounts may start a 14-day trial of Pro.",
+        "The Free plan includes a monthly allowance of document captures. Pro costs ₹299 per month, including GST, and is billed through Razorpay until you cancel. New accounts may start a 14-day trial of Pro.",
         "We issue a GST invoice for each subscription payment. Price changes apply from your next billing period after we notify you.",
       ]],
       ["Liability", [
@@ -96,29 +96,33 @@ export default async function LegalPage({ params }: { params: Promise<{ doc: str
       </nav>
       <h1 className="text-3xl font-semibold">{page.title}</h1>
       <p className="text-sm text-[#64748b]">Version {LEGAL_VERSION}</p>
-      {operator ? (
-        <>
-          {page.sections(operator).map(([heading, body]) => (
-            <section key={heading} className="space-y-2">
-              <h2 className="text-lg font-semibold">{heading}</h2>
-              {body.map((line) => <p key={line}>{line}</p>)}
-            </section>
-          ))}
-          <section className="space-y-2 rounded-xl bg-[#fff6df] p-5">
-            <h2 className="text-lg font-semibold">Contact and grievances</h2>
+      {page.sections(operator ?? {
+        entity: "the Go2GST operator",
+        address: "India",
+        email: "the support address published in the app",
+        grievanceOfficer: { name: "the grievance officer", email: "the support address published in the app" },
+      }).map(([heading, body]) => (
+        <section key={heading} className="space-y-2">
+          <h2 className="text-lg font-semibold">{heading}</h2>
+          {body.map((line) => <p key={line}>{line}</p>)}
+        </section>
+      ))}
+      <section className="space-y-2 rounded-xl bg-[#fff6df] p-5">
+        <h2 className="text-lg font-semibold">Contact and grievances</h2>
+        {operator ? (
+          <>
             <p>Support: <a className="underline" href={`mailto:${operator.email}`}>{operator.email}</a></p>
             <p>
               Grievance officer: {operator.grievanceOfficer.name},{" "}
               <a className="underline" href={`mailto:${operator.grievanceOfficer.email}`}>{operator.grievanceOfficer.email}</a>.
               We acknowledge complaints within 48 hours and resolve them within 30 days.
             </p>
-          </section>
-        </>
-      ) : (
-        <p role="alert" className="rounded-xl bg-[#fff4e6] p-5">
-          This document is not available yet because the operator details have not been configured.
-        </p>
-      )}
+          </>
+        ) : (
+          <p>Operator contact details are completed from the business configuration before paid launch. You can still read these terms. Use Support in the app once a WhatsApp number or email is published.</p>
+        )}
+        <p><Link href="/support" className="underline">Support</Link></p>
+      </section>
     </main>
   );
 }

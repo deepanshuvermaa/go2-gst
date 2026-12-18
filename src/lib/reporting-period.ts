@@ -1,3 +1,8 @@
+export function filingYears(now = new Date()) {
+  const end = Math.max(now.getFullYear() + 1, 2027);
+  return Array.from({ length: end - 2023 }, (_, i) => 2024 + i);
+}
+
 export function currentIndianMonth(now = new Date()) {
   const parts = new Intl.DateTimeFormat("en-IN", {
     timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit",

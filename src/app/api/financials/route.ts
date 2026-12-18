@@ -35,11 +35,5 @@ export async function GET() {
     expenseByCategory,
   };
 
-  const balanceSheet = {
-    assets: { cashAndBank: totalIncome - totalExpenses, receivables: 0, itcBalance: itcClaimed },
-    liabilities: { gstPayable: Math.max(0, totalTaxPaid - itcClaimed), payables: 0 },
-    equity: { capital: 0, retainedEarnings: pl.netProfit },
-  };
-
-  return NextResponse.json({ pl, balanceSheet, period: { transactions: transactions.length } });
+  return NextResponse.json({ pl: { ...pl, netProfit: totalIncome - totalExpenses }, period: { transactions: transactions.length } });
 }

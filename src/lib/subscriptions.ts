@@ -13,7 +13,7 @@ export async function startCheckout(userId: string) {
   const now = new Date();
   const buyer = await db.organization.findUnique({ where: { ownerId: userId } });
   const invoiceContext = getInvoiceContext(buyer);
-  if (!invoiceContext) throw new CheckoutUnavailableError("Checkout requires a seller tax profile and your business billing address");
+  if (!invoiceContext) throw new CheckoutUnavailableError("Add your business address in Settings before paying. Checkout also needs the seller tax details on our side.");
 
   await db.$transaction(async (tx) => {
     const [account] = await tx.$queryRaw<{ deletionRequestedAt: Date | null }[]>`

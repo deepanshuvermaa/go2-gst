@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { IconTile } from "@/components/ui/icon-tile";
@@ -44,7 +44,7 @@ const QUICK: { href: string; title: string; body: string; icon: IconName; featur
   { href: "/scan", title: "Scan a bill", body: "Photo or PDF", icon: "scan", feature: "scan" },
   { href: "/reports", title: "Prepare returns", body: "GSTR-1 and 3B", icon: "reports", feature: "returns" },
   { href: "/reconciliation", title: "Match 2B", body: "Find missing credit", icon: "reconciliation", feature: "reconciliation" },
-  { href: "/import", title: "Import data", body: "Tally, CSV, JSON", icon: "import", feature: "scan" },
+  { href: "/import", title: "Import data", body: "Tally XML or CSV", icon: "import", feature: "scan" },
 ];
 
 function nextDue(day: number) {
@@ -55,6 +55,14 @@ function nextDue(day: number) {
 }
 
 export default function DashboardPage() {
+  return (
+    <Suspense fallback={<p>Loading home…</p>}>
+      <DashboardScreen />
+    </Suspense>
+  );
+}
+
+function DashboardScreen() {
   const unavailable = useSearchParams().get("unavailable");
   const [bills, setBills] = useState<Transaction[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
@@ -64,7 +72,7 @@ export default function DashboardPage() {
 
   useEffect(() => {
     setHideGuide(localStorage.getItem("go2gst:guide-hidden") === "1");
-    Promise.all([fetch("/api/transactions?limit=5"), fetch("/api/insights"), fetch("/api/onboarding")])
+    Promise.all([fetch("/api/transactions?limit=5&direction=EXPENSE"), fetch("/api/insights"), fetch("/api/onboarding")])
       .then(async ([tx, ins, onb]) => {
         if (tx.ok) { const d = await tx.json(); setBills(d.transactions ?? []); setSummary(d.summary ?? null); }
         else setSummary({ totalExpenses: 0, totalGST: 0, itcClaimable: 0, billCount: 0 });
@@ -159,11 +167,11 @@ export default function DashboardPage() {
       )}
 
       {/* Money first: what the user can claim and what is at risk. */}
-      <section aria-label="This year's numbers" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <section aria-label="All recorded purchases" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat icon="savings" label="Credit you can claim" value={summary ? fmt(summary.itcClaimable) : null} note="Eligible input tax credit" />
         <Stat icon="coins" label="Credit at risk" value={insights ? fmt(insights.summary.totalAtRisk) : summary ? fmt(0) : null} note="Needs action before it lapses" />
         <Stat icon="rupee" label="GST paid on purchases" value={summary ? fmt(summary.totalGST) : null} note={summary ? `${fmt(summary.totalExpenses)} spent` : ""} />
-        <Stat icon="bills" label="Bills recorded" value={summary ? String(summary.billCount) : null} note="All time" />
+        <Stat icon="bills" label="Bills recorded" value={summary ? String(summary.billCount) : null} note="All purchases so far" />
       </section>
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">

@@ -11,7 +11,8 @@ type Invitation = { organization: { id: string; name: string }; expiresAt: strin
 type Client = { id: string; name: string | null; phone: string; billCount?: number; hasStatement?: boolean };
 type Workspace = { role: "CLIENT"; invitations: Invitation[] } | { role: "CA"; hasOrganization: boolean; clients: Client[] };
 type Summary = {
-  clientId: string; billCount: number; totalExpenses: number; totalGST: number; itcEligible: number;
+  clientId: string; billCount: number; saleCount?: number; totalExpenses: number; totalSales?: number; totalGST: number; itcEligible: number;
+  sales?: { invoiceNumber: string | null; buyerName: string | null; grandTotal: string }[];
   reconciliation: { status: "review" } | {
     status: "saved"; counts: { missing_in_2b: number; missing_in_books: number; mismatch: number; review: number };
     estimatedExposure: number | null; incompleteBooks: number;
@@ -117,6 +118,11 @@ export default function CAPage() {
       )}
       {workspace?.role === "CLIENT" && (
         <div className="space-y-3">
+          <div className="rounded-xl border border-slate-200 p-4">
+            <p className="font-semibold">I am a chartered accountant</p>
+            <p className="mt-1 text-sm text-slate-600">Turn this login into a practice account so you can invite clients and review their drafts.</p>
+            <Button className="mt-3" disabled={pending} onClick={() => submit({ action: "becomeAccountant" })}>Set up my CA account</Button>
+          </div>
           {workspace.invitations.length === 0 && <p>No invitations or active accountant access.</p>}
           {workspace.invitations.map(({ organization, acceptedAt, expiresAt }) => (
             <div key={organization.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-4">
@@ -182,9 +188,29 @@ export default function CAPage() {
                   <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
                     <div><dt>Bills</dt><dd>{summary.billCount}</dd></div>
                     <div><dt>Purchase total</dt><dd>{currency.format(summary.totalExpenses)}</dd></div>
-                    <div><dt>GST</dt><dd>{currency.format(summary.totalGST)}</dd></div>
+                    <div><dt>Sales</dt><dd>{summary.saleCount ?? 0} · {currency.format(summary.totalSales ?? 0)}</dd></div>
                     <div><dt>Estimated eligible ITC</dt><dd>{currency.format(summary.itcEligible)}</dd></div>
                   </dl>
+                  {summary.sales && summary.sales.length > 0 && (
+                    <ul className="divide-y divide-slate-100 text-sm">
+                      {summary.sales.map((row, index) => (
+                        <li key={`sale-${index}`} className="flex justify-between gap-3 py-1.5">
+                          <span>Sale · {row.buyerName || "Customer"} · {row.invoiceNumber || "No number"}</span>
+                          <span>{currency.format(Number(row.grandTotal || 0))}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                  {"transactions" in summary && Array.isArray((summary as Summary & { transactions?: { invoiceNumber: string | null; sellerName: string | null; grandTotal: string }[] }).transactions) && (
+                    <ul className="divide-y divide-slate-100 text-sm">
+                      {((summary as Summary & { transactions: { invoiceNumber: string | null; sellerName: string | null; grandTotal: string; invoiceDate: string | null }[] }).transactions).map((row, index) => (
+                        <li key={index} className="flex justify-between gap-3 py-1.5">
+                          <span>{row.sellerName || "Supplier"} · {row.invoiceNumber || "No number"}</span>
+                          <span>{currency.format(Number(row.grandTotal || 0))}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                   </>
                 )}
                 {(summary?.clientId === client.id || Object.hasOwn(bulkResults, client.id)) && (

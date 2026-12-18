@@ -35,11 +35,11 @@ export default function ImportPage() {
       <PageIntro
         id="import"
         title="Bring in old records"
-        summary="Already keep accounts in Tally, Excel or another app? Upload the file and your old bills move into Go2GST, so you do not type them again."
+        summary="Already keep accounts in Tally or a spreadsheet? Upload a CSV or Tally XML and your old sales and purchase bills move into Go2GST."
         steps={[
-          "Export your data from Tally, Excel or your bank as a file.",
+          "Export purchase and sales vouchers from Tally as XML, or prepare a CSV with date, invoice, party, GST number and amount.",
           "Drop the file in the box below.",
-          "Check the count of bills added and skipped. Skipped ones are usually duplicates.",
+          "Check the count of bills added and skipped. Skipped rows are usually duplicates or unreadable dates.",
         ]}
         question="How do I export my data from Tally?"
       />
@@ -47,10 +47,10 @@ export default function ImportPage() {
       {/* Supported Formats */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-2">
         {[
-          { name: "Tally XML", desc: "Day Book / Ledger export", ext: ".xml" },
-          { name: "CSV", desc: "Any accounting CSV", ext: ".csv" },
-          { name: "GSTR-2B JSON", desc: "From GST Portal", ext: ".json" },
-          { name: "Bank CSV", desc: "Bank statement export", ext: ".csv" },
+          { name: "Tally XML", desc: "Sales and purchase vouchers", ext: ".xml" },
+          { name: "CSV", desc: "Accounting export with dates and amounts", ext: ".csv" },
+          { name: "GSTR-2B", desc: "Upload on Find missing credit", ext: "not here" },
+          { name: "Bank CSV", desc: "Upload on Bank statements", ext: "not here" },
         ].map((f) => (
           <div key={f.name} className="bg-[#ffffff] border border-[#e4e6e3] rounded-[10px] p-3">
             <p className="text-[12px] font-semibold text-[#121212]">{f.name}</p>
@@ -75,7 +75,7 @@ export default function ImportPage() {
           <>
             <IconTile name="folder" size={52} className="mx-auto mb-3" />
             <p className="text-[15px] font-semibold text-[#121212]">Drop your file or tap to upload</p>
-            <p className="text-[12px] text-[#7c817b] mt-1">Tally XML, CSV, GSTR JSON supported</p>
+            <p className="text-[12px] text-[#7c817b] mt-1">Tally XML or CSV. Excel, bank files and GSTR-2B are not imported here.</p>
           </>
         )}
       </div>
@@ -95,7 +95,7 @@ export default function ImportPage() {
               <p className="text-[10px] text-[#7c817b]">Imported</p>
             </div>
             <div className="text-center">
-              <p className="text-[20px] font-bold text-[#7c817b]">{result.total - result.imported}</p>
+              <p className="text-[20px] font-bold text-[#7c817b]">{(result.skipped || 0) + (result.failed || 0)}</p>
               <p className="text-[10px] text-[#7c817b]">Skipped</p>
             </div>
             <div className="text-center">
@@ -116,12 +116,8 @@ export default function ImportPage() {
           <li>Press Alt+E → Export → XML format</li>
           <li>Save the file and upload here</li>
         </ol>
-        <p className="text-[13px] font-semibold text-[#121212] mt-3">How to download GSTR-2B</p>
-        <ol className="text-[11px] text-[#5f635e] space-y-1 list-decimal list-inside">
-          <li>Login to gst.gov.in → Returns → GSTR-2B</li>
-          <li>Select period → Download → JSON format</li>
-          <li>Upload the downloaded file here</li>
-        </ol>
+        <p className="text-[13px] font-semibold text-[#121212] mt-3">GSTR-2B and bank files</p>
+        <p className="text-[11px] text-[#5f635e]">Upload GSTR-2B on Find missing credit, and bank statements on Bank statements. Those files are not turned into bills here.</p>
       </div>
     </div>
   );

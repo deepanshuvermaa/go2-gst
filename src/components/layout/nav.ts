@@ -12,7 +12,8 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     { href: "/import", label: "Bring in old records", icon: "import", feature: "scan" },
   ] },
   { title: "Your records", items: [
-    { href: "/bills", label: "Bills", icon: "bills", feature: "bills" },
+    { href: "/bills", label: "Bills and sales", icon: "bills", feature: "bills" },
+    { href: "/invoices/create", label: "Make a sales bill", icon: "bills", feature: "bills" },
     { href: "/vendors", label: "Suppliers", icon: "vendors", feature: "vendors" },
     { href: "/bank-statements", label: "Bank statements", icon: "bank", feature: "bank" },
   ] },
@@ -34,6 +35,7 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     { href: "/billing", label: "Your plan", icon: "wallet" },
     { href: "/account", label: "Your account", icon: "users" },
     { href: "/settings", label: "Settings", icon: "settings" },
+    { href: "/support", label: "Support", icon: "message" },
   ] },
 ];
 

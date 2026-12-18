@@ -130,8 +130,8 @@ export async function getClientSummary(organizationId: string, clientId: string,
       select: {
         ownedOrganization: { select: { gstin: true } },
         transactions: {
-          where: { transactionDirection: "EXPENSE", invoiceDate },
-          select: { invoiceNumber: true, invoiceDate: true, sellerName: true, grandTotal: true, totalCgst: true, totalSgst: true, totalIgst: true, itcEligible: true },
+          where: { invoiceDate },
+          select: { invoiceNumber: true, invoiceDate: true, sellerName: true, buyerName: true, grandTotal: true, totalCgst: true, totalSgst: true, totalIgst: true, itcEligible: true, transactionDirection: true },
           orderBy: { invoiceDate: "desc" },
         },
       },
@@ -144,13 +144,17 @@ export async function getClientSummary(organizationId: string, clientId: string,
   if (!result) return null;
 
   const { transactions, reconciliation } = result;
+  const purchases = transactions.filter((tx) => tx.transactionDirection === "EXPENSE");
+  const sales = transactions.filter((tx) => tx.transactionDirection === "INCOME");
   const tax = (tx: typeof transactions[number]) => Number(tx.totalCgst) + Number(tx.totalSgst) + Number(tx.totalIgst);
   return {
     clientId, month, year,
-    billCount: transactions.length,
-    totalExpenses: transactions.reduce((sum, tx) => sum + Number(tx.grandTotal), 0),
-    totalGST: transactions.reduce((sum, tx) => sum + tax(tx), 0),
-    itcEligible: transactions.filter((tx) => tx.itcEligible).reduce((sum, tx) => sum + tax(tx), 0),
-    transactions, reconciliation,
+    billCount: purchases.length,
+    saleCount: sales.length,
+    totalExpenses: purchases.reduce((sum, tx) => sum + Number(tx.grandTotal), 0),
+    totalSales: sales.reduce((sum, tx) => sum + Number(tx.grandTotal), 0),
+    totalGST: purchases.reduce((sum, tx) => sum + tax(tx), 0),
+    itcEligible: purchases.filter((tx) => tx.itcEligible).reduce((sum, tx) => sum + tax(tx), 0),
+    transactions: purchases, sales, reconciliation,
   };
 }

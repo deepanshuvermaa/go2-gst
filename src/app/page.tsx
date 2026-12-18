@@ -73,8 +73,8 @@ export default async function Home() {
             , and hand it to your CA.
           </h2>
           <p className="mx-auto mt-8 max-w-[600px] text-[18px] leading-[1.55] text-[#5f635e]">
-            Go2GST reads your purchase bills, checks them against GSTR-2B, and prepares GSTR-1, GSTR-3B and income tax
-            drafts for you and your accountant to review.
+            Go2GST reads your purchase bills, checks them against GSTR-2B, and prepares a GSTR-1 file plus GSTR-3B figures
+            you copy into the GST portal. Income tax drafts stay in the app for you and your accountant to review.
           </p>
           <div className="mt-9 flex flex-wrap justify-center gap-3">
             <Link href="/login" className={`rounded-[10px] bg-[#F6B02A] px-6 py-3.5 text-[15px] font-medium text-[#121212] hover:bg-[#e8a01c] ${focus}`}>Scan my first bill free</Link>
@@ -197,7 +197,7 @@ export default async function Home() {
           <h2 className={`${display} text-center text-[clamp(36px,4.6vw,56px)] leading-[1.02]`}>Start free. Upgrade when the bills pile up.</h2>
           <div className="mt-12 grid gap-5 md:grid-cols-2">
             <Plan name="Free" price="₹0" note="forever" items={["25 bill captures a month", "50 AI reads and chat answers a month", "Every feature, including GSTR-2B matching", "Share drafts with your CA"]} cta="Start free" />
-            <Plan name="Pro" price="₹299" note="a month + GST · 14-day trial" items={["Unlimited bill captures", "500 AI reads and chat answers a month", "Everything in Free", "GST invoice for every payment"]} cta="Start the 14-day trial" featured />
+            <Plan name="Pro" price="₹299" note="a month, GST included · 14-day trial" items={["Up to 250 bill scans a month", "500 AI reads and chat answers a month", "Everything in Free", "GST invoice for every payment"]} cta="Start the 14-day trial" featured />
           </div>
           <p className="mt-6 text-center text-[13px] text-[#5f635e]">Go2GST prepares drafts for your review. It does not file returns for you.</p>
         </section>
@@ -226,6 +226,7 @@ export default async function Home() {
               <Link href="/legal/privacy" className={`hover:text-white ${focus}`}>Privacy</Link>
               <Link href="/legal/terms" className={`hover:text-white ${focus}`}>Terms</Link>
               <Link href="/legal/refunds" className={`hover:text-white ${focus}`}>Refunds</Link>
+              <Link href="/support" className={`hover:text-white ${focus}`}>Support</Link>
             </nav>
             <span>© {new Date().getFullYear()} Go2GST</span>
           </div>

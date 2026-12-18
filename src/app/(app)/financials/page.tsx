@@ -9,7 +9,7 @@ const card = "rounded-[16px] border border-[#e4e6e3] bg-white p-5 md:p-6";
 export default function FinancialsPage() {
   const [data, setData] = useState<any>(null);
   const [loading, setLoading] = useState(true);
-  const [tab, setTab] = useState<"pl" | "bs">("pl");
+  const [tab] = useState<"pl">("pl");
 
   useEffect(() => {
     fetch("/api/financials").then((r) => (r.ok ? r.json() : null)).then(setData).catch(() => {}).finally(() => setLoading(false));
@@ -20,7 +20,7 @@ export default function FinancialsPage() {
     <PageIntro
       id="financials"
       title="Profit and loss"
-      summary="Are you making money? This adds up your sales and your spending from the bills in Go2GST. Banks and lenders ask for these two statements when you apply for a loan."
+      summary="Are you making money? This adds up your sales and your spending from the records in Go2GST. It is a simple profit view, not a formal balance sheet for a lender."
       question="How do I read my profit and loss statement?"
     />
   );
@@ -46,11 +46,6 @@ export default function FinancialsPage() {
         <p className={`mt-1 text-[13px] ${profit >= 0 ? "text-white/60" : "text-[#9a3412]"}`}>Based on the sales and bills recorded in Go2GST so far.</p>
       </section>
 
-      <div role="tablist" className="flex gap-1 rounded-[12px] bg-[#eceeeb] p-1">
-        <button role="tab" aria-selected={tab === "pl"} onClick={() => setTab("pl")} className={`flex-1 rounded-[9px] py-2 text-[14px] font-medium ${tab === "pl" ? "bg-white shadow-sm" : "text-[#5f635e]"}`}>Money in and out</button>
-        <button role="tab" aria-selected={tab === "bs"} onClick={() => setTab("bs")} className={`flex-1 rounded-[9px] py-2 text-[14px] font-medium ${tab === "bs" ? "bg-white shadow-sm" : "text-[#5f635e]"}`}>What you own and owe</button>
-      </div>
-
       {tab === "pl" && (
         <section className={`${card} space-y-2.5`}>
           <Row label="Sales" value={data.pl.revenue} />
@@ -73,26 +68,6 @@ export default function FinancialsPage() {
         </section>
       )}
 
-      {tab === "bs" && (
-        <section className={`${card} space-y-5`}>
-          <div className="space-y-2.5">
-            <h2 className="text-[15px] font-semibold">What you own</h2>
-            <Row label="Cash and bank" value={data.balanceSheet.assets.cashAndBank} sub />
-            <Row label="GST credit waiting to be used" value={data.balanceSheet.assets.itcBalance} sub />
-            <Divider />
-            <Row label="Total" value={data.balanceSheet.assets.cashAndBank + data.balanceSheet.assets.itcBalance} bold />
-          </div>
-          <div className="space-y-2.5">
-            <h2 className="text-[15px] font-semibold">What you owe</h2>
-            <Row label="GST to pay the government" value={data.balanceSheet.liabilities.gstPayable} sub />
-          </div>
-          <div className="space-y-2.5">
-            <h2 className="text-[15px] font-semibold">Profit kept in the business</h2>
-            <Row label="Profit so far" value={data.balanceSheet.equity.retainedEarnings} sub />
-          </div>
-          <p className="text-[13px] text-[#7c817b]">This is a simple view built from your GST records. Loans, stock and equipment are not included; add them with your accountant for a formal balance sheet.</p>
-        </section>
-      )}
     </div>
   );
 }

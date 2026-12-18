@@ -20,6 +20,30 @@ test("GSTR-1 applies the inter-state B2C threshold for the filing month", () => 
   assert.equal(count("082024", { supplyType: "INTRA_STATE", buyerStateCode: "27" }), 0);
 });
 
+test("GSTR-1 marks ordinary B2C sales as OE and splits HSN by rate", async () => {
+  const { validateGstr1 } = await import("../src/lib/gstr1.ts");
+  const sale = {
+    id: "sale", invoiceNumber: "INV-1", documentType: "TAX_INVOICE", invoiceDate: new Date("2026-03-15"),
+    sellerGstin: "27AAACR5055K1Z7", sellerStateCode: "27", buyerStateCode: "27", buyerGstin: null,
+    reverseCharge: false, supplyType: "INTRA_STATE", grandTotal: 1180, subtotal: 1000,
+    totalIgst: 0, totalCgst: 90, totalSgst: 90, totalCess: 0,
+    lineItems: [{ hsnCode: "8471", taxableValue: 1000, gstRatePercent: 18, cgstAmount: 90, sgstAmount: 90, igstAmount: 0, cessAmount: 0, quantity: 1, unit: "NOS" }],
+  };
+  const draft = generateGSTR1(sale.sellerGstin, "032026", [sale]);
+  assert.equal(draft.b2cs[0].typ, "OE");
+  assert.equal(draft.hsn.hsn_b2c[0].rt, 18);
+  assert.equal(draft.doc_issue.doc_det[0].docs[0].from, "INV-1");
+  assert.equal(validateGstr1([sale]).length, 0);
+  assert.ok(validateGstr1([{ ...sale, lineItems: [{ ...sale.lineItems[0], hsnCode: null }] }]).length > 0);
+  const gapped = generateGSTR1(sale.sellerGstin, "032026", [
+    sale,
+    { ...sale, id: "sale-2", invoiceNumber: "INV-3" },
+  ]);
+  assert.equal(gapped.doc_issue.doc_det[0].docs.length, 2);
+  assert.equal(gapped.doc_issue.doc_det[0].docs[0].totnum, 1);
+  assert.equal(gapped.doc_issue.doc_det[0].docs[1].from, "INV-3");
+});
+
 test("GSTR-3B gross credit and reversals leave eligible credit intact", () => {
   const subtotal = { documentType: "TAX_INVOICE", supplyType: "INTRA_STATE", reverseCharge: false, totalIgst: 0, totalCess: 0 };
   const sale = { ...subtotal, transactionDirection: "INCOME", subtotal: 10000, totalCgst: 900, totalSgst: 900 };

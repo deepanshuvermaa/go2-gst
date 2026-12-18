@@ -126,6 +126,9 @@ export default function LoginPage() {
     setLoading(true);
     try {
       if (!skip) await sendJSON("/api/settings", "PUT", { name: business.trim(), gstin: cleanGstin || null });
+      if (new URLSearchParams(window.location.search).get("flow") === "accountant") {
+        await sendJSON("/api/ca", "POST", { action: "becomeAccountant" });
+      }
       setStep("done");
       continueAfterSignIn();
     } catch (e) { setError(e instanceof Error ? e.message : "Could not save your business."); }

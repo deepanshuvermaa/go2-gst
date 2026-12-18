@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Badge } from "@/components/ui";
+import Link from "next/link";
 import { PageIntro } from "@/components/page-intro";
 
 interface Product {
@@ -37,7 +37,7 @@ export default function VendorsPage() {
   const [expanded, setExpanded] = useState<string | null>(null);
 
   useEffect(() => {
-    Promise.all([fetch("/api/vendors"), fetch("/api/transactions?limit=200")])
+    Promise.all([fetch("/api/vendors"), fetch("/api/transactions?limit=200&direction=EXPENSE")])
       .then(async ([vRes, tRes]) => {
         const vData = vRes.ok ? await vRes.json() : { vendors: [] };
         const tData = tRes.ok ? await tRes.json() : { transactions: [] };
@@ -63,7 +63,7 @@ export default function VendorsPage() {
           .filter((tx: any) => !tx.sellerGstin)
           .reduce(
             (s: number, tx: any) =>
-              s + Number(tx.totalCgst || 0) + Number(tx.totalSgst || 0) + Number(tx.totalIgst || 0) + Number(tx.grandTotal || 0) * 0.18,
+              s + Number(tx.totalCgst || 0) + Number(tx.totalSgst || 0) + Number(tx.totalIgst || 0),
             0
           );
 
@@ -236,6 +236,11 @@ export default function VendorsPage() {
               {expanded === v.id && v.products.length === 0 && v.gstin !== "—" && (
                 <div className="border-t border-[#e4e6e3] bg-[#fff6df]/20 p-3">
                   <p className="text-[11px] text-[#7c817b]">No line item data available for this vendor.</p>
+                </div>
+              )}
+              {expanded === v.id && v.gstin !== "—" && (
+                <div className="border-t border-[#e4e6e3] px-3 py-2">
+                  <Link href={`/bills?vendorGstin=${encodeURIComponent(v.gstin)}`} className="text-[12px] font-medium text-[#8a5a00] underline">View bills from this supplier</Link>
                 </div>
               )}
             </div>

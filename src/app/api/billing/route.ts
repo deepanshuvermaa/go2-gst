@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { getBillingSummary, TRIAL_DAYS } from "@/lib/entitlements";
 import { db } from "@/lib/db";
 import { getCheckoutConfig } from "@/lib/razorpay";
+import { getInvoiceContext } from "@/lib/billing-invoices";
 import { CheckoutConflictError, CheckoutUnavailableError, startCheckout } from "@/lib/subscriptions";
 import { reportOperationalError } from "@/lib/operational-errors";
 
@@ -17,7 +18,7 @@ export async function GET() {
       where: { userId: auth.user.id },
       select: { status: true, paidThrough: true },
     }),
-    config ? db.plan.findUnique({ where: { id: "pro" }, select: { monthlyPricePaise: true } }) : null,
+    config && getInvoiceContext(auth.user.organization) ? db.plan.findUnique({ where: { id: "pro" }, select: { monthlyPricePaise: true } }) : null,
   ]);
   const start = auth.user.trialStartedAt;
   const trialEndsAt = start ? new Date(start.getTime() + TRIAL_DAYS * 86_400_000) : null;
@@ -26,7 +27,7 @@ export async function GET() {
     select: { paymentId: true, number: true, issuedAt: true, totalPaise: true },
   });
   return NextResponse.json({
-    ...summary, subscription, offer, checkoutEnabled: !!offer, invoices,
+    ...summary, subscription, offer, checkoutEnabled: !!config, invoices,
     trial: { available: !start && !subscription, days: TRIAL_DAYS, endsAt: trialEndsAt },
   }, {
     headers: { "Cache-Control": "private, no-store" },

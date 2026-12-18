@@ -97,7 +97,7 @@ export default function AuditPage() {
         summary="We look through every bill for mistakes that cost you money: missing GST numbers, duplicate bills, tax that does not add up, and GST you cannot claim back. Fix the red ones first."
         steps={[
           "Open What to fix and start with the red items.",
-          "Most fixes are on the Bills page: correct the bill, or delete a duplicate.",
+          "Most fixes are on Bills and sales: correct the bill, or delete a duplicate.",
           "If a supplier has no GST number, ask them for it. Without it you cannot claim the GST back.",
         ]}
         question="What does my books check mean and how do I fix the problems?"
@@ -120,7 +120,7 @@ export default function AuditPage() {
         summary="We look through every bill for mistakes that cost you money: missing GST numbers, duplicate bills, tax that does not add up, and GST you cannot claim back. Fix the red ones first."
         steps={[
           "Open What to fix and start with the red items.",
-          "Most fixes are on the Bills page: correct the bill, or delete a duplicate.",
+          "Most fixes are on Bills and sales: correct the bill, or delete a duplicate.",
           "If a supplier has no GST number, ask them for it. Without it you cannot claim the GST back.",
         ]}
         question="What does my books check mean and how do I fix the problems?"
@@ -150,7 +150,7 @@ export default function AuditPage() {
         summary="We look through every bill for mistakes that cost you money: missing GST numbers, duplicate bills, tax that does not add up, and GST you cannot claim back. Fix the red ones first."
         steps={[
           "Open What to fix and start with the red items.",
-          "Most fixes are on the Bills page: correct the bill, or delete a duplicate.",
+          "Most fixes are on Bills and sales: correct the bill, or delete a duplicate.",
           "If a supplier has no GST number, ask them for it. Without it you cannot claim the GST back.",
         ]}
         question="What does my books check mean and how do I fix the problems?"
@@ -212,7 +212,7 @@ export default function AuditPage() {
               { label: "You spent", value: fmt(summary.totalExpense), sub: `${summary.totalTransactions} bills` },
               { label: "GST on your bills", value: fmt(summary.totalTaxPaid), sub: "across all bills" },
               { label: "GST you can claim back", value: fmt(summary.totalITCEligible), sub: "reduces what you pay" },
-              { label: "GST you owe", value: fmt(Math.max(0, summary.netTaxLiability)), sub: summary.netTaxLiability < 0 ? "Your credit covers it" : "after your credit" },
+              { label: "GST to pay", value: "See return", sub: "Open Monthly GST return. This page does not calculate the amount due." },
             ].map(({ label, value, sub }) => (
               <div key={label} className="bg-[#ffffff] border border-[#e4e6e3] rounded-[10px] p-3">
                 <p className="text-[11px] text-[#7c817b]">{label}</p>
@@ -298,6 +298,7 @@ export default function AuditPage() {
                   </span>
                   <div className="flex-1 min-w-0">
                     <p className="text-[12px] font-medium">{issue.message}</p>
+                    {issue.transactionId && <Link href="/bills" className="mt-1 inline-block text-[11px] underline">Fix or delete on Bills and sales</Link>}
                     <div className="flex gap-2 mt-1 flex-wrap">
                       {issue.vendorName && (
                         <span className="text-[10px] opacity-70">{issue.vendorName}</span>

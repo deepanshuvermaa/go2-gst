@@ -373,9 +373,7 @@ export default function ITRPage() {
               <a href={`/api/itr/export?ay=${AY}&format=worksheet`} target="_blank" rel="noreferrer">
                 <Button style={{ background: '#F6B02A', color: '#121212', borderRadius: '10px', height: '40px' }}>Download summary</Button>
               </a>
-              <a href={`/api/itr/export?ay=${AY}&format=json`} target="_blank" rel="noreferrer">
-                <Button style={{ background: '#495057', color: '#fff', borderRadius: '10px', height: '40px' }}>Download file for the portal</Button>
-              </a>
+              <p style={{ fontSize: '0.82rem', color: '#555' }}>This worksheet is for checking figures with your CA. It is not an income-tax portal upload file, and the 2025 Income-tax Act forms are not generated here.</p>
             </div>
             <p style={{ fontSize: '0.75rem', color: '#888', marginTop: '0.75rem' }}>
               You pay, submit and e-verify on the income-tax portal yourself — we never handle your login, OTP or payment.

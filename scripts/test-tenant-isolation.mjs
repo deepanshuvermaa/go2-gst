@@ -180,7 +180,7 @@ const protectedRoutes = {
   reconciliation: ["GET", "POST"],
   "reconciliation/follow-ups": ["GET", "POST"],
   "return-reviews": ["GET", "POST"],
-  tally: ["POST"], transactions: ["GET"], vendors: ["GET"],
+  tally: ["POST"], transactions: ["GET", "POST"], "transactions/[id]": ["GET", "PATCH", "DELETE"], vendors: ["GET"],
 };
 const serviceRoutes = {
   "auth/session": ["POST"], "auth/logout": ["POST"], health: ["GET"], ready: ["GET"],
@@ -203,7 +203,7 @@ test("every API handler has an authentication test or a service test", async () 
 for (const [route, methods] of Object.entries(protectedRoutes)) {
   for (const method of methods) {
     test(`${method} /api/${route} checks the session at the route`, async () => {
-      const url = route.replace("[id]", "unknown").replace("[ay]", ay).replace("[gstin]", "27AAACR5055K1Z7");
+      const url = route.replaceAll("[id]", "unknown").replace("[ay]", ay).replace("[gstin]", "27AAACR5055K1Z7");
       await expectStatus(await request(method, url), 401);
       await expectStatus(await request(method, url, { token: "invalid-session" }), 401);
     });
@@ -337,7 +337,7 @@ test("local GSTIN validation, untrusted invoice text and unsafe uploads", async 
   const html = await expectStatus(await request("POST", "invoices/generate", primary, { json: {
     seller,
     buyer: { ...seller, name: "<script>text</script>" },
-    invoiceNumber: "PREVIEW", invoiceDate: "2026-03-31", items: [], supplyType: "intra_state",
+    invoiceNumber: `PREVIEW-${prefix}`, invoiceDate: "2026-03-31", items: [{ description: "Item", hsnCode: "9983", quantity: 1, rate: 100, gstRate: 18 }], supplyType: "intra_state",
   } }), 200);
   assert.ok(html.includes("&lt;script&gt;text&lt;/script&gt;"));
   assert.ok(!html.includes("<script>"));
@@ -422,11 +422,12 @@ test("authenticated uploads persist exclusively to their sender and respect reso
   assert.deepEqual((await json("GET", `documents/search?q=${marker}`, other)).results, []);
 
   const countBeforeFallback = await db.transaction.count({ where: { userId: primary.id } });
+  const usageBefore = await json("GET", "billing", primary);
   const fallback = upload("capture.pdf", "application/pdf", fixturePdf(`Tax invoice ${marker} fallback text`), { userId: other.id });
-  const review = JSON.parse(await expectStatus(await request("POST", "extract", primary, fallback), 200));
-  assert.equal(review.needsReview, true);
-  assert.equal((await db.processedDocument.findUnique({ where: { id: review.documentId } })).userId, primary.id);
+  const review = JSON.parse(await expectStatus(await request("POST", "extract", primary, fallback), 503));
+  assert.match(review.error, /could not read this bill/i);
   assert.equal(await db.transaction.count({ where: { userId: primary.id } }), countBeforeFallback);
+  assert.equal((await json("GET", "billing", primary)).captureUsed, usageBefore.captureUsed);
 
   const largePdf = upload("pages.pdf", "application/pdf", fixturePdf("Page limit fixture", 41));
   await expectStatus(await request("POST", "documents/process", primary, largePdf), 413);
@@ -534,7 +535,7 @@ test("document quotas are atomic and isolated across accounts", async () => {
   await db.usageCounter.create({ data: { userId: account.id, resource: "CAPTURE", periodStart, used: 24 } });
   const valid = (suffix) => upload(`quota-${suffix}.pdf`, "application/pdf", fixturePdf(`Tax invoice for synthetic quota account ${suffix}`));
   const first = await Promise.all([
-    request("POST", "extract", account, valid("first")),
+    request("POST", "documents/process", account, valid("first")),
     request("POST", "documents/process", account, valid("second")),
   ]);
   assert.deepEqual(first.map((reply) => reply.status).sort(), [200, 429]);
@@ -543,6 +544,8 @@ test("document quotas are atomic and isolated across accounts", async () => {
   assert.equal(after.captureUsed, 25);
   assert.equal(after.aiRequestsUsed, 0);
   assert.equal(await db.processedDocument.count({ where: { userId: account.id } }), 1);
+  const unread = JSON.parse(await expectStatus(await request("POST", "extract", account, valid("third")), 429));
+  assert.match(unread.error, /limit|allowance/i);
   assert.notEqual((await json("GET", `billing?userId=${account.id}`, other)).captureUsed, 25);
 });
 
@@ -617,7 +620,7 @@ test("local checkout requires a signed paid event and handles retries and expiry
   await db.organization.update({ where: { id: account.organization.id }, data: { address: "New address after invoice" } });
   assert.equal(await expectStatus(await request("GET", `billing/invoices/${payment.id}`, account), 200), html);
   assert.equal((await json("GET", "billing", account)).id, "pro");
-  assert.equal((await json("GET", "billing", account)).captureLimit, null);
+  assert.equal((await json("GET", "billing", account)).captureLimit, 250);
   await json("POST", "account/deletion", account, { confirmation: "DELETE" }, 409);
   assert.equal((await json("GET", "billing", other)).id, "free");
   await expectStatus(await deliver("subscription.pending", { time: now - 5 }), 200);

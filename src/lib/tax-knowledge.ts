@@ -154,7 +154,7 @@ export const KNOWLEDGE: KnowledgeEntry[] = [
   {
     id: "app-import", kind: "app", asOf: "2026-12", title: "Importing existing data",
     keywords: "import tally csv excel bulk gstr json existing data migrate",
-    body: "Use Import data to bring in a Tally export, a CSV of invoices, or GSTR JSON downloaded from the portal, instead of scanning bills one by one.",
+    body: "Use Bring in old records to upload a Tally XML export or a CSV of invoices. Bank statements go on Bank statements, and GSTR-2B goes on Find missing credit. Excel files are not imported.",
     href: "/import",
   },
   {
@@ -166,7 +166,7 @@ export const KNOWLEDGE: KnowledgeEntry[] = [
   {
     id: "app-returns", kind: "app", asOf: "2026-12", title: "Preparing GSTR-1 and GSTR-3B drafts",
     keywords: "prepare return draft gstr-1 json export gstr-3b summary download file portal",
-    body: "Open GST returns, pick the month, and Go2GST builds the GSTR-1 JSON and a GSTR-3B summary from your bills and sales. Go2GST prepares drafts for review and does not file on the portal: download the JSON, review it, and upload it on the GST portal or share it with your CA.",
+    body: "Open Monthly GST return, pick last month, download the GSTR-1 JSON after the checks pass, and copy the GSTR-3B figures into the GST portal. Credit is counted only for bills that appear in the GSTR-2B you uploaded. Go2GST does not file the return for you.",
     href: "/reports",
   },
   {
@@ -184,7 +184,7 @@ export const KNOWLEDGE: KnowledgeEntry[] = [
   {
     id: "app-plans", kind: "app", asOf: "2026-12", title: "Plans and limits",
     keywords: "plan price free pro 299 limit quota usage trial upgrade",
-    body: "The Free plan includes 25 bill captures and 50 AI requests a month. Pro is ₹299 a month plus GST with unlimited captures and 500 AI requests, and new accounts can try Pro free for 14 days. See Plan and usage for what you have used this month.",
+    body: "The Free plan includes 25 bill captures and 50 AI reads a month. Pro is ₹299 a month including GST, with up to 250 bill scans and 500 AI reads and chat answers, and new accounts can try Pro free for 14 days. Each scan uses two AI reads. See Your plan for what you have used this month.",
     href: "/billing",
   },
 ];

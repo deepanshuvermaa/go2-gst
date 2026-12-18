@@ -48,15 +48,18 @@ export default function ScanPage() {
     setState("processing");
     setError("");
     const summary = { saved: 0, needsReview: 0, failed: 0 };
+    let lastError = "";
     for (const file of files) {
       try {
         const data = await scanBill(file);
         if (data.needsReview) summary.needsReview++;
         else summary.saved++;
-      } catch {
+      } catch (error) {
         summary.failed++;
+        lastError = error instanceof Error ? error.message : "Could not process the bill";
       }
     }
+    if (summary.failed && lastError) setError(lastError);
     setBatch(summary);
     setState("done");
   };
@@ -86,7 +89,7 @@ export default function ScanPage() {
         steps={[
           "Lay the bill flat in good light, with all four corners visible.",
           "Tap the box below and take a photo, or choose files from your phone.",
-          "Check what we read. If something is wrong, fix it on the Bills page.",
+          "Check what we read. If something is wrong, or this is a sale you issued, fix it on the Bills page.",
         ]}
         question="Which bills should I scan for GST?"
         action={<>{state === "done" && <Button onClick={reset}>Scan another bill</Button>}</>}
@@ -146,11 +149,10 @@ export default function ScanPage() {
           {batch.saved} bills saved, {batch.needsReview} documents need review, {batch.failed} uploads failed.
         </p>
       )}
-      {state === "done" && result?.needsReview && (
-        <div role="status" className="rounded-lg border border-slate-200 p-4 text-sm">
-          <p className="font-semibold">Please check this bill</p>
-          <p>Go2GST saved the extracted text to your account. Your bill totals and tax reports are unchanged.</p>
-        </div>
+      {state === "error" && (
+        <p className="text-[14px] text-[#5f635e]">
+          You can <Link href="/bills/new" className="font-medium text-[#8a5a00] underline">add this bill by hand</Link> instead.
+        </p>
       )}
       {state === "done" && result && !result.needsReview && (
         <div className="space-y-4">
@@ -245,10 +247,16 @@ export default function ScanPage() {
             </div>
           )}
 
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <Link href="/bills" className="flex-1 h-[36px] bg-[#fff6df] text-[#8a5a00] text-[13px] font-medium rounded-[8px] inline-flex items-center justify-center">
               View in Bills
             </Link>
+            {result.transaction?.id && (
+              <button className="flex-1 h-[36px] rounded-[8px] border border-[#d9dcd8] text-[13px] font-medium" onClick={async () => {
+                await fetch(`/api/transactions/${result.transaction.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ transactionDirection: "INCOME" }) });
+                window.location.href = "/bills";
+              }}>This is a sale I issued</button>
+            )}
             <Link href="/dashboard" className="flex-1 h-[36px] bg-[#F6B02A] text-[#121212] text-[13px] font-medium rounded-[8px] inline-flex items-center justify-center">
               Dashboard
             </Link>

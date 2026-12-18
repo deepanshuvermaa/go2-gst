@@ -10,7 +10,10 @@ export async function GET() {
   if (auth.response) return auth.response;
   const { user } = auth;
 
-  return NextResponse.json({ org: user.organization });
+  return NextResponse.json({
+    org: user.organization,
+    telegramConfigured: !!(process.env.TELEGRAM_BOT_TOKEN && process.env.TELEGRAM_WEBHOOK_SECRET),
+  });
 }
 
 export async function PUT(req: NextRequest) {

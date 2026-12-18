@@ -13,7 +13,7 @@ export async function GET() {
   const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
 
   const transactions = await db.transaction.findMany({
-    where: { userId: user.id, createdAt: { gte: monthStart, lte: monthEnd } },
+    where: { userId: user.id, transactionDirection: "EXPENSE", invoiceDate: { gte: monthStart, lte: monthEnd } },
     include: { lineItems: true },
   });
 
@@ -45,7 +45,7 @@ export async function GET() {
 
   const report = {
     period: `${now.toLocaleString("en-IN", { month: "long" })} ${now.getFullYear()}`,
-    summary: { totalExpenses, totalTax, itcClaimed, itcLost, billCount: transactions.length, netTaxLiability: totalTax - itcClaimed },
+    summary: { totalExpenses, totalTax, itcClaimed, itcLost, billCount: transactions.length, netTaxLiability: 0 },
     savings: { atRisk: savings.totalAtRisk, lost: savings.totalLost, topTips: savings.topInsights.slice(0, 5) },
     vendors: { top: vendors.map(v => ({ name: v.name, gstin: v.gstin, spend: Number(v.totalSpend || 0) })), noGstinCount: transactions.filter((t: any) => !t.sellerGstin).length },
     deadlines: { gstr1: gstr1Due.toISOString(), gstr3b: gstr3bDue.toISOString() },
@@ -55,7 +55,7 @@ export async function GET() {
   // Generate action items
   if (report.vendors.noGstinCount > 0) report.actions.push(`${report.vendors.noGstinCount} bills without GSTIN — switch to registered vendors to claim ITC`);
   if (savings.totalAtRisk > 0) report.actions.push(`₹${Math.round(savings.totalAtRisk).toLocaleString("en-IN")} ITC at risk — review flagged bills`);
-  if (report.summary.netTaxLiability > 0) report.actions.push(`Pay ₹${Math.round(report.summary.netTaxLiability).toLocaleString("en-IN")} GST before 20th to avoid penalty`);
+  if (report.summary.netTaxLiability > 0) report.actions.push("Open Monthly GST return to work out what you actually owe after sales tax and GSTR-2B credit. Do not pay the purchase-tax figure on this page.");
 
   return NextResponse.json(report);
 }

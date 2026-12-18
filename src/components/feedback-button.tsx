@@ -38,7 +38,7 @@ export function FeedbackButton({ className = "" }: { className?: string }) {
               <IconTile name="message" size={40} />
               <div>
                 <h2 className="text-[17px] font-medium">Tell us what happened</h2>
-                <p className="text-[13px] text-[#5f635e]">Something broken, confusing or missing. We read every message.</p>
+                <p className="text-[13px] text-[#5f635e]">Something broken, confusing or missing. We read every message. For a person, open Support.</p>
               </div>
             </div>
             {state === "sent" ? (

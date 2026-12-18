@@ -10,16 +10,17 @@ import { validateGSTIN } from "./validate";
 import { AIUnavailableError, isAIProcessingEnabled } from "./ai-provider";
 import { reportOperationalError } from "./operational-errors";
 import { assertCanCapture, consumeUsage } from "./entitlements";
+import { BillError, findDuplicateBill } from "./bills";
 
 export async function captureInvoice(user: Pick<AuthUser, "id" | "organizationId">, buffer: Buffer) {
+  const { mimeType, content } = await readInvoiceContent(buffer);
+  await assertCanCapture(user.id);
   if (!isAIProcessingEnabled()) {
     throw new AIUnavailableError("AI extraction is unavailable");
   }
   if (process.env.NODE_ENV === "production" && !process.env.FIREBASE_STORAGE_BUCKET) {
     throw new UploadError("Document storage is unavailable", 503);
   }
-  await assertCanCapture(user.id);
-  const { mimeType, content } = await readInvoiceContent(buffer);
   let pendingObject: string | undefined;
   try {
     const pipeline = await runExtractionPipeline(user.id, content);
@@ -33,6 +34,17 @@ export async function captureInvoice(user: Pick<AuthUser, "id" | "organizationId
       finalExtraction = ruleResult.data;
       appliedRuleIds = ruleResult.appliedRules;
     }
+
+    const org = user.organizationId ? await db.organization.findUnique({ where: { id: user.organizationId }, select: { gstin: true, name: true, state: true, stateCode: true } }) : null;
+    const issuedByUs = !!(org?.gstin && finalExtraction.seller?.gstin && org.gstin.toUpperCase() === finalExtraction.seller.gstin.toUpperCase());
+    const direction = issuedByUs ? "INCOME" as const : "EXPENSE" as const;
+    const duplicate = await findDuplicateBill(user.id, {
+      transactionDirection: direction,
+      invoiceNumber: finalExtraction.invoice_number,
+      sellerGstin: finalExtraction.seller?.gstin,
+      sellerName: finalExtraction.seller?.name,
+    });
+    if (duplicate) throw new BillError("This bill is already in your books. Open Bills to edit or delete the earlier copy.", 409);
 
     if (process.env.FIREBASE_STORAGE_BUCKET) {
       pendingObject = await uploadDocument(buffer, mimeType, user.id, user.organizationId);
@@ -88,14 +100,14 @@ export async function captureInvoice(user: Pick<AuthUser, "id" | "organizationId
           tcsApplicable: finalExtraction.tcs?.applicable || false,
           tcsSection: finalExtraction.tcs?.section,
           tcsAmount: finalExtraction.tcs?.amount,
-          itcEligible: decision.itc_eligible,
           itcType: decision.itc_type,
           itcBlockedReason: decision.itc_blocked_reason,
           extractionConfidence: decision.confidence,
           amountsMatchCheck: decision.amounts_match,
           extractionWarnings: validation.warnings,
           category: finalExtraction.suggested_category,
-          transactionDirection: "EXPENSE",
+          transactionDirection: direction,
+          itcEligible: direction === "INCOME" ? false : decision.itc_eligible,
           paymentMode: finalExtraction.payment?.mode,
           bankName: finalExtraction.payment?.bank_name,
           ifsc: finalExtraction.payment?.ifsc,
@@ -134,7 +146,7 @@ export async function captureInvoice(user: Pick<AuthUser, "id" | "organizationId
           data: { appliedCount: { increment: 1 } },
         });
       }
-      if (finalExtraction.seller?.gstin) {
+      if (direction === "EXPENSE" && finalExtraction.seller?.gstin) {
         await database.vendor.upsert({
           where: { userId_gstin: { userId: user.id, gstin: finalExtraction.seller.gstin } },
           create: {

@@ -26,5 +26,13 @@ export async function POST(req: NextRequest) {
   if (!message) return NextResponse.json({ error: "Write a few words about what happened" }, { status: 400 });
   const rating = Number.isInteger(body?.rating) && body.rating >= 1 && body.rating <= 5 ? body.rating : null;
   await db.feedback.create({ data: { userId: auth.user.id, page, rating, message } });
+  const webhook = process.env.GO2GST_FEEDBACK_WEBHOOK?.trim();
+  if (webhook) {
+    await fetch(webhook, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ page, rating, message, userId: auth.user.id }),
+    }).catch(() => undefined);
+  }
   return NextResponse.json({ ok: true }, { status: 201 });
 }

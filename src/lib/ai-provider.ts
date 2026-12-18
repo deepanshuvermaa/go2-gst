@@ -47,8 +47,9 @@ export const aiProvider: AIProvider = groq;
 
 export async function completeForAccount(userId: string, request: Completion) {
   if (!isAIProcessingEnabled()) throw new AIUnavailableError("AI processing is unavailable");
+  const result = await aiProvider.complete(request);
   await consumeUsage(userId, "AI_REQUEST");
-  return aiProvider.complete(request);
+  return result;
 }
 
 export const VISION_MODEL = process.env.GROQ_VISION_MODEL || "qwen/qwen3.8-27b";

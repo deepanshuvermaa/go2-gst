@@ -42,6 +42,12 @@ export async function POST(req: NextRequest) {
   }
   if (!data || typeof data !== "object") return NextResponse.json({ error: "Invalid request" }, { status: 400 });
 
+  if (isOwner(user.role) && data.action === "becomeAccountant") {
+    const { db } = await import("@/lib/db");
+    await db.user.update({ where: { id: user.id }, data: { role: "CA" } });
+    return NextResponse.json({ success: true, role: "CA" });
+  }
+
   if (isOwner(user.role)) {
     if (typeof data.organizationId !== "string" || !["accept", "revoke"].includes(data.action)) {
       return NextResponse.json({ error: "Invalid invitation action" }, { status: 400 });

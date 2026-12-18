@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { parseImportFile } from "@/lib/bulk-import";
+import { findDuplicateBill } from "@/lib/bills";
 import { readDocumentForm, UploadError, uploadErrorResponse } from "@/lib/uploads";
 
 export async function POST(req: NextRequest) {
@@ -13,7 +14,7 @@ export async function POST(req: NextRequest) {
   try {
     upload = await readDocumentForm(req);
     if (!/\.(csv|xml|json)$/i.test(upload.file.name) || upload.bytes.includes(0)) {
-      throw new UploadError("Use a UTF-8 CSV, XML, or JSON export", 415);
+      throw new UploadError("Use a UTF-8 CSV or Tally XML export", 415);
     }
   } catch (error) {
     return uploadErrorResponse(error);
@@ -22,18 +23,29 @@ export async function POST(req: NextRequest) {
   const result = parseImportFile(upload.bytes.toString("utf8"), upload.file.name);
 
   if (!result.success) {
-    return NextResponse.json({ error: "Failed to parse file", details: result.errors }, { status: 400 });
+    return NextResponse.json({ error: result.errors[0] || "Failed to parse file", details: result.errors }, { status: 400 });
   }
   if (result.transactions.length > 2000) {
     return NextResponse.json({ error: "Import up to 2,000 transactions per file" }, { status: 413 });
   }
 
-  // Batch insert transactions
   let imported = 0;
+  let skipped = 0;
   let failed = 0;
 
   for (const tx of result.transactions) {
     try {
+      const duplicate = await findDuplicateBill(user.id, {
+        transactionDirection: tx.direction,
+        invoiceNumber: tx.invoiceNumber,
+        sellerGstin: tx.sellerGstin,
+        sellerName: tx.sellerName,
+      });
+      if (duplicate) {
+        skipped++;
+        continue;
+      }
+      const org = user.organization;
       await db.$transaction(async (database) => {
         await database.transaction.create({
           data: {
@@ -41,11 +53,16 @@ export async function POST(req: NextRequest) {
             organizationId: user.organizationId,
             documentType: "TAX_INVOICE",
             invoiceNumber: tx.invoiceNumber,
-            invoiceDate: tx.invoiceDate ? new Date(tx.invoiceDate) : null,
-            sellerName: tx.sellerName,
-            sellerGstin: tx.sellerGstin,
-            buyerName: tx.buyerName,
-            buyerGstin: tx.buyerGstin,
+            invoiceDate: tx.invoiceDate ? new Date(`${tx.invoiceDate}T00:00:00.000Z`) : null,
+            sellerName: tx.direction === "INCOME" ? org?.name : tx.sellerName,
+            sellerGstin: tx.direction === "INCOME" ? org?.gstin : tx.sellerGstin,
+            sellerState: tx.direction === "INCOME" ? org?.state : undefined,
+            sellerStateCode: tx.direction === "INCOME" ? org?.stateCode : undefined,
+            buyerName: tx.direction === "INCOME" ? tx.buyerName : org?.name,
+            buyerGstin: tx.direction === "INCOME" ? tx.buyerGstin : org?.gstin,
+            buyerState: tx.direction === "INCOME" ? undefined : org?.state,
+            buyerStateCode: tx.direction === "INCOME" ? undefined : org?.stateCode,
+            placeOfSupplyCode: tx.direction === "INCOME" ? org?.stateCode : org?.stateCode,
             subtotal: tx.amount,
             totalCgst: tx.cgst,
             totalSgst: tx.sgst,
@@ -56,11 +73,25 @@ export async function POST(req: NextRequest) {
             transactionDirection: tx.direction,
             supplyType: tx.igst > 0 ? "INTER_STATE" : "INTRA_STATE",
             itcEligible: tx.direction === "EXPENSE" && !!tx.sellerGstin,
+            lineItems: tx.hsnCode || tx.amount ? {
+              create: [{
+                slNo: 1,
+                description: tx.description,
+                hsnCode: tx.hsnCode,
+                quantity: 1,
+                unit: "NOS",
+                taxableValue: tx.amount,
+                gstRatePercent: tx.amount ? Math.round((tx.totalTax / tx.amount) * 10000) / 100 : 0,
+                cgstAmount: tx.cgst,
+                sgstAmount: tx.sgst,
+                igstAmount: tx.igst,
+                lineTotal: tx.grandTotal,
+              }],
+            } : undefined,
           },
         });
 
-        // Upsert vendor
-        if (tx.sellerGstin) {
+        if (tx.sellerGstin && tx.direction === "EXPENSE") {
           await database.vendor.upsert({
             where: { userId_gstin: { userId: user.id, gstin: tx.sellerGstin } },
             create: { userId: user.id, gstin: tx.sellerGstin, name: tx.sellerName || "Unknown", totalSpend: tx.grandTotal, transactionCount: 1, lastTransactionAt: new Date() },
@@ -78,6 +109,7 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({
     imported,
+    skipped,
     failed,
     total: result.transactions.length,
     errors: result.errors,

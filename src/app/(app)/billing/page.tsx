@@ -23,7 +23,7 @@ const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR
 const dates = new Intl.DateTimeFormat("en-IN", { dateStyle: "medium", timeZone: "Asia/Kolkata" });
 
 function usage(used: number, limit: number | null) {
-  return limit === null ? `${used.toLocaleString("en-IN")} used · Unlimited` : `${used} of ${limit} used`;
+  return limit === null ? `${used.toLocaleString("en-IN")} used` : `${used} of ${limit} used`;
 }
 
 export default function BillingPage() {
@@ -87,8 +87,8 @@ export default function BillingPage() {
           <h2 className="text-lg font-semibold">{billing.name} plan</h2>
           <p className="text-sm text-slate-600">Usage since {billing.periodStart}. Monthly counters reset on the first day in India.</p>
           <dl className="grid gap-4 sm:grid-cols-2">
-            <div><dt>Document captures</dt><dd>{usage(billing.captureUsed, billing.captureLimit)}</dd></div>
-            <div><dt>AI requests</dt><dd>{usage(billing.aiRequestsUsed, billing.aiRequestLimit)}</dd></div>
+            <div><dt>Bill scans this month</dt><dd>{usage(billing.captureUsed, billing.captureLimit)}</dd></div>
+            <div><dt>AI reads and chat answers</dt><dd>{usage(billing.aiRequestsUsed, billing.aiRequestLimit)}</dd></div>
           </dl>
           {billing.trial.available && (
             <div className="space-y-2">
@@ -98,11 +98,16 @@ export default function BillingPage() {
           )}
           {trialActive && billing.trial.endsAt && <p className="text-sm">Trial ends {dates.format(new Date(billing.trial.endsAt))}.</p>}
           {billing.subscription?.status === "PAST_DUE" && <p role="status">The subscription renewal payment is pending. Review the payment through Razorpay.</p>}
+          {!billing.checkoutEnabled && (billing.id === "free" || trialActive) && (
+            <p className="text-sm text-slate-600">Card checkout is not switched on yet. You can keep using the free plan or trial. Contact support if you want to pay.</p>
+          )}
+          {billing.checkoutEnabled && !billing.offer && (
+            <p className="text-sm text-slate-600">Checkout needs your business address in Settings, and the seller tax details on our side.</p>
+          )}
           {billing.offer && billing.checkoutEnabled && (billing.id === "free" || trialActive) && billing.subscription?.status !== "PAST_DUE" && (
             <div className="space-y-2">
               <p className="text-sm">
-                Pro costs {money.format(billing.offer.monthlyPricePaise / 100)}
-                {" per month for up to 12 billing cycles."}
+                Pro costs {money.format(billing.offer.monthlyPricePaise / 100)} per month, GST included, for up to 12 billing cycles.
               </p>
               <Button loading={checkoutBusy} onClick={checkout}>
                 {billing.subscription?.status === "PENDING" ? "Continue checkout" : "Start Pro checkout"}

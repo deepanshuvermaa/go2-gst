@@ -112,7 +112,7 @@ export function ReturnReviewPanel({ month, parties }: { month: string; parties: 
             {review.decision === "APPROVED" && (
               <div className="flex flex-wrap gap-3">
                 <a className="underline" href={`/api/return-reviews?id=${encodeURIComponent(review.id)}&form=gstr1`}>GSTR-1 JSON</a>
-                <a className="underline" href={`/api/return-reviews?id=${encodeURIComponent(review.id)}&form=gstr3b`}>GSTR-3B JSON</a>
+                <a className="underline" href={`/api/return-reviews?id=${encodeURIComponent(review.id)}&form=gstr3b`}>GSTR-3B worksheet</a>
               </div>
             )}
             {parties.role === "CA" && !review.decision && (
