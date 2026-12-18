@@ -33,4 +33,5 @@ jobs:
       - run: npm test
       - run: node --import tsx --test scripts/test-operational-errors.mjs scripts/test-ai-provider.mjs scripts/test-financial-calculations.mjs scripts/test-gstr2b.mjs
       - run: npm run build
+      - run: node scripts/test-tenant-isolation.mjs
       - run: node scripts/test-firebase-auth.mjs
