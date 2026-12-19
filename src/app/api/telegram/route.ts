@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { captureInvoice } from "@/lib/capture-invoice";
+import { currentIndianMonth, parseReportingMonth } from "@/lib/reporting-period";
 import { BillError } from "@/lib/bills";
 import { AIUnavailableError } from "@/lib/ai-provider";
 import { QuotaExceededError } from "@/lib/entitlements";
@@ -120,22 +121,21 @@ export async function POST(req: NextRequest) {
         }
 
         const now = new Date();
-        const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-        const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0, 23, 59, 59);
+        const invoiceDate = parseReportingMonth(currentIndianMonth(now))!.invoiceDate;
 
         const [summary, itcData] = await Promise.all([
           db.transaction.aggregate({
-            where: { userId: user.id, invoiceDate: { gte: monthStart, lte: monthEnd } },
+            where: { userId: user.id, transactionDirection: "EXPENSE", invoiceDate },
             _sum: { grandTotal: true, totalTax: true },
             _count: true,
           }),
           db.transaction.aggregate({
-            where: { userId: user.id, itcEligible: true, invoiceDate: { gte: monthStart, lte: monthEnd } },
+            where: { userId: user.id, transactionDirection: "EXPENSE", itcEligible: true, invoiceDate },
             _sum: { totalTax: true },
           }),
         ]);
 
-        const month = now.toLocaleString("en-IN", { month: "long", year: "numeric" });
+        const month = now.toLocaleString("en-IN", { month: "long", year: "numeric", timeZone: "Asia/Kolkata" });
         const total = Number(summary._sum.grandTotal || 0);
         const gst = Number(summary._sum.totalTax || 0);
         const itc = Number(itcData._sum.totalTax || 0);
@@ -272,7 +272,9 @@ export async function POST(req: NextRequest) {
     const gstin = tx.sellerGstin || "No GSTIN";
     const grandTotal = tx.grandTotal ? `₹${Number(tx.grandTotal).toLocaleString("en-IN")}` : "—";
     const gstAmt = (Number(tx.totalCgst || 0) + Number(tx.totalSgst || 0) + Number(tx.totalIgst || 0));
-    const itcStatus = decision?.itc_eligible ? "ITC Eligible" : `ITC Blocked${decision?.itc_blocked_reason ? ` (${escapeHtml(decision.itc_blocked_reason)})` : ""}`;
+    const itcStatus = tx.transactionDirection === "INCOME" ? "Sale recorded" : tx.itcEligible
+      ? "Estimated credit only. Confirm against GSTR-2B."
+      : `No estimated credit${decision?.itc_blocked_reason ? ` (${escapeHtml(decision.itc_blocked_reason)})` : ""}`;
     const invoiceDate = tx.invoiceDate ? new Date(tx.invoiceDate).toLocaleDateString("en-IN") : "—";
     const category = tx.category || "Uncategorized";
     const warnings = result.pipeline?.validation?.warnings || [];
@@ -290,7 +292,7 @@ export async function POST(req: NextRequest) {
       reply += `\n\n${escapeHtml(warnings[0])}${warnings.length > 1 ? ` (+${warnings.length - 1} more)` : ""}`;
     }
 
-    reply += `\n\n<a href="${APP_URL}/bills">View all bills →</a>`;
+    reply += `\n\n<a href="${APP_URL}/bills?direction=${tx.transactionDirection}&amp;year=${tx.invoiceDate?.getUTCFullYear()}&amp;id=${tx.id}">Check record →</a>`;
 
     await sendMessage(chatId, reply);
     return NextResponse.json({ ok: true });

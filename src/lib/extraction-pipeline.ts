@@ -6,10 +6,13 @@
  * Stage 4: Decide (ITC eligibility, supply type, confidence)
  */
 
-import { AIUnavailableError, completeForAccount, VISION_MODEL } from "./ai-provider";
+import { AIUnavailableError, completeForAccount, VISION_MODEL, type aiProvider } from "./ai-provider";
+import { stateCodeFromGstin, validateGSTIN } from "./validate";
 
-async function callGroq(userId: string, systemPrompt: string, content: string | object[]) {
-  const result = await completeForAccount(userId, {
+type Complete = typeof aiProvider.complete;
+
+async function callGroq(complete: Complete, systemPrompt: string, content: string | object[]) {
+  const result = await complete({
     model: VISION_MODEL,
     messages: [{ role: "system", content: systemPrompt }, { role: "user", content }],
     temperature: 0.1,
@@ -31,15 +34,20 @@ const CLASSIFY_PROMPT = `You classify Indian business documents. Given the docum
 {"document_type": "tax_invoice"|"bill_of_supply"|"credit_note"|"debit_note"|"receipt"|"upi_screenshot"|"bank_statement"|"salary_slip"|"proforma"|"delivery_challan"|"unknown", "language": "en"|"hi"|"ta"|"te"|"mr"|"gu"|"kn"|"bn"|"other", "confidence": 0.0-1.0}
 Only output JSON.`;
 
-async function classifyDocument(userId: string, content: string | object[]): Promise<{
+export class NotAnInvoiceError extends Error {}
+
+async function classifyDocument(complete: Complete, content: string | object[]): Promise<{
   document_type: string;
   language: string;
   confidence: number;
 }> {
-  const { document_type, language, confidence } = await callGroq(userId, CLASSIFY_PROMPT, content);
+  const { document_type, language, confidence } = await callGroq(complete, CLASSIFY_PROMPT, content);
   if (typeof document_type !== "string" || typeof language !== "string" ||
     typeof confidence !== "number" || confidence < 0 || confidence > 1) {
     throw new AIUnavailableError("AI provider returned an invalid classification");
+  }
+  if (!["tax_invoice", "bill_of_supply", "credit_note", "debit_note"].includes(document_type)) {
+    throw new NotAnInvoiceError("No invoice or credit/debit note recognised. Use Bank statements for bank files and Find missing credit for GSTR-2B.");
   }
   return { document_type, language, confidence };
 }
@@ -73,17 +81,42 @@ OUTPUT JSON:
   "suggested_category":null
 }`;
 
-async function extractFields(userId: string, content: string | object[]): Promise<any> {
-  const fields = await callGroq(userId, EXTRACT_PROMPT, content);
-  if (fields.line_items != null && !Array.isArray(fields.line_items)) {
-    throw new AIUnavailableError("AI provider returned invalid line items");
+async function extractFields(complete: Complete, content: string | object[]): Promise<any> {
+  const fields = await callGroq(complete, EXTRACT_PROMPT, content);
+  const totals = fields.totals as Record<string, unknown> | null;
+  if (!totals || !Number.isFinite(totals.grand_total) ||
+      Object.values(totals).some((value) => value != null && !Number.isFinite(value)) ||
+      [fields.seller, fields.buyer].some((party) => party != null && (typeof party !== "object" || Array.isArray(party))) ||
+      (fields.suggested_category != null && typeof fields.suggested_category !== "string") ||
+      (fields.line_items != null && (!Array.isArray(fields.line_items) ||
+        fields.line_items.some((line) => !line || typeof line !== "object" || Array.isArray(line))))) {
+    throw new AIUnavailableError("AI provider returned an incomplete invoice");
+  }
+  for (const party of [fields.seller, fields.buyer] as Array<Record<string, unknown> | null>) {
+    if (party?.gstin != null) party.gstin = String(party.gstin).trim().toUpperCase() || null;
+    if (party?.state_code != null) party.state_code = String(party.state_code).trim().padStart(2, "0");
+  }
+  if (fields.invoice_number != null) fields.invoice_number = String(fields.invoice_number).trim();
+  if (fields.place_of_supply_code != null) fields.place_of_supply_code = String(fields.place_of_supply_code).trim().padStart(2, "0");
+  if (Array.isArray(fields.line_items)) {
+    for (const item of fields.line_items) {
+      for (const key of ["hsn_code", "sac_code"]) if (item[key] != null) item[key] = String(item[key]).trim();
+      for (const key of ["taxable_value", "gst_rate_percent", "cgst_amount", "sgst_amount", "igst_amount", "cess_amount", "line_total"]) {
+        if (item[key] != null && !Number.isFinite(item[key])) throw new AIUnavailableError("Invalid item amount");
+      }
+    }
   }
   return fields;
 }
 
 // ─── Stage 3: Validate ──────────────────────────────────────────────────────
 
-const GSTIN_REGEX = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
+function supplyTypeOf(extracted: any) {
+  const seller = extracted.seller?.state_code || stateCodeFromGstin(extracted.seller?.gstin);
+  const pos = extracted.place_of_supply_code || extracted.buyer?.state_code || stateCodeFromGstin(extracted.buyer?.gstin);
+  const inter = seller && pos ? String(seller).padStart(2, "0") !== String(pos).padStart(2, "0") : !!extracted.totals?.total_igst;
+  return inter ? "INTER_STATE" : "INTRA_STATE";
+}
 
 interface ValidationResult {
   valid: boolean;
@@ -96,25 +129,20 @@ export function validateExtraction(extracted: any, docType: string): ValidationR
   const corrections: Record<string, any> = {};
 
   // GSTIN format validation
-  if (extracted.seller?.gstin && !GSTIN_REGEX.test(extracted.seller.gstin)) {
-    warnings.push(`Seller GSTIN "${extracted.seller.gstin}" has invalid format`);
+  if (extracted.seller?.gstin && !validateGSTIN(extracted.seller.gstin).valid) {
+    warnings.push("Check the seller GSTIN");
   }
-  if (extracted.buyer?.gstin && !GSTIN_REGEX.test(extracted.buyer.gstin)) {
-    warnings.push(`Buyer GSTIN "${extracted.buyer.gstin}" has invalid format`);
+  if (extracted.buyer?.gstin && !validateGSTIN(extracted.buyer.gstin).valid) {
+    warnings.push("Check the buyer GSTIN");
   }
 
   // Supply type determination from state codes
-  if (extracted.seller?.state_code && extracted.buyer?.state_code) {
-    const isInterState = extracted.seller.state_code !== extracted.buyer.state_code;
-    corrections.supply_type = isInterState ? "INTER_STATE" : "INTRA_STATE";
-
-    // Tax consistency check
-    if (isInterState && (extracted.totals?.total_cgst || extracted.totals?.total_sgst)) {
-      warnings.push("Inter-state supply should have IGST, not CGST/SGST");
-    }
-    if (!isInterState && extracted.totals?.total_igst) {
-      warnings.push("Intra-state supply should have CGST+SGST, not IGST");
-    }
+  corrections.supply_type = supplyTypeOf(extracted);
+  if (corrections.supply_type === "INTER_STATE" && (extracted.totals?.total_cgst || extracted.totals?.total_sgst)) {
+    warnings.push("Inter-state supply should have IGST, not CGST/SGST");
+  }
+  if (corrections.supply_type === "INTRA_STATE" && extracted.totals?.total_igst) {
+    warnings.push("Intra-state supply should have CGST+SGST, not IGST");
   }
 
   // Math verification
@@ -128,7 +156,7 @@ export function validateExtraction(extracted: any, docType: string): ValidationR
     }
   }
 
-  if (totals.grand_total && totals.subtotal && totals.total_tax) {
+  if (totals.grand_total != null && totals.subtotal != null && totals.total_tax != null) {
     const expected = totals.subtotal + totals.total_tax + (totals.round_off || 0);
     if (Math.abs(expected - totals.grand_total) > 1) {
       warnings.push(`Grand total mismatch: expected ${expected} vs stated ${totals.grand_total}`);
@@ -137,7 +165,7 @@ export function validateExtraction(extracted: any, docType: string): ValidationR
 
   // Tax amount verification per line item
   for (const item of lineItems) {
-    if (item.taxable_value && item.gst_rate_percent) {
+    if (item.taxable_value != null && item.gst_rate_percent != null) {
       const expectedTax = item.taxable_value * item.gst_rate_percent / 100;
       const actualTax = (item.cgst_amount || 0) + (item.sgst_amount || 0) + (item.igst_amount || 0);
       if (Math.abs(expectedTax - actualTax) > 1) {
@@ -177,6 +205,9 @@ export function decideITC(extracted: any, docType: string, warnings: string[]): 
   if (!extracted.seller?.gstin) {
     itcEligible = false;
     blockedReason = "Seller GSTIN missing - unregistered dealer";
+  } else if (!validateGSTIN(extracted.seller.gstin).valid) {
+    itcEligible = false;
+    blockedReason = "Check the seller GSTIN before claiming credit";
   }
 
   // Blocked categories under Section 17(5)
@@ -189,7 +220,7 @@ export function decideITC(extracted: any, docType: string, warnings: string[]): 
   // Determine ITC type
   if (itcEligible) {
     const hasCapitalGoods = (extracted.line_items || []).some(
-      (li: any) => li.hsn_code && li.hsn_code.startsWith("84")
+      (li: any) => String(li.hsn_code ?? "").startsWith("84")
     );
     itcType = hasCapitalGoods ? "capital_goods" : "inputs";
   }
@@ -201,15 +232,11 @@ export function decideITC(extracted: any, docType: string, warnings: string[]): 
   if (!extracted.invoice_number) confidence -= 0.05;
   confidence = Math.max(0.1, Math.min(1.0, confidence));
 
-  const supplyType = extracted.seller?.state_code && extracted.buyer?.state_code
-    ? (extracted.seller.state_code !== extracted.buyer.state_code ? "INTER_STATE" : "INTRA_STATE")
-    : "INTRA_STATE";
-
   return {
     itc_eligible: itcEligible,
     itc_type: itcEligible ? itcType : null,
     itc_blocked_reason: blockedReason,
-    supply_type: supplyType,
+    supply_type: supplyTypeOf(extracted),
     confidence,
     amounts_match: warnings.filter((w) => w.includes("mismatch")).length === 0,
   };
@@ -225,11 +252,15 @@ export interface PipelineResult {
 }
 
 export async function runExtractionPipeline(userId: string, content: string | object[]): Promise<PipelineResult> {
+  return extractInvoice(content, (request) => completeForAccount(userId, request));
+}
+
+export async function extractInvoice(content: string | object[], complete: Complete): Promise<PipelineResult> {
   // Stage 1
-  const classification = await classifyDocument(userId, content);
+  const classification = await classifyDocument(complete, content);
 
   // Stage 2
-  const extraction = await extractFields(userId, content);
+  const extraction = await extractFields(complete, content);
 
   // Stage 3
   const validation = validateExtraction(extraction, classification.document_type);

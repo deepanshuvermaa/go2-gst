@@ -42,8 +42,12 @@ User → Scan Bill → 4-Stage AI Pipeline → Correction Rules → Save to DB
 | `FIREBASE_PRIVATE_KEY` | Same (from JSON key file, keep `\n` escapes) |
 | `NEXT_PUBLIC_APP_URL` | Your Railway domain (e.g. `https://go2gst.up.railway.app`) |
 
+For paid launch, use the exact JSON field names in `.env.example` for `GO2GST_LEGAL` and `GO2GST_GST_ISSUER`. Confirm that the published grievance and support contacts are monitored. Configure the live Razorpay key pair, monthly plan ID and webhook secret in the target environment. Enable checkout only after confirming the plan amount and testing the billing lifecycle in test mode. Do not commit `.env`.
+
 ### 4. Deploy
-Railway auto-detects the Dockerfile and deploys. Migrations run automatically on startup.
+Railway uses Railpack and `railway.toml`. Startup runs migrations before serving traffic. `/api/ready` checks database connectivity only.
+
+Run `npm run check:launch` inside the target environment. It checks configuration without printing values, contacting providers, or loading a local `.env`. Missing paid-launch configuration causes a nonzero exit. This is not a replacement for testing production sign-in, private storage, checkout and refunds, a database restore, or GSTN acceptance.
 
 ## Local Development
 
@@ -53,20 +57,15 @@ For an interactive localhost run, use a disposable PostgreSQL database named `go
 # Install
 npm install
 
-# Set up .env (copy from .env.example)
-cp .env.example .env
-
-# Run migrations
-npx prisma migrate dev
-
-# Start dev server
-npm run dev
+# Set DATABASE_URL in your shell to the isolated localhost go2gst_test database first.
+npm run db:migrate
+npm run dev:local
 ```
 
 ## Product workflow
 
 ```text
-Upload or scan bill → classify document → extract structured fields → validate GSTIN and tax math → apply correction rules → human review when uncertain → save and export
+Upload or scan bill → classify document → extract structured fields → validate GSTIN and tax math → apply correction rules → save with warnings → review and correct → export
 ```
 
 The important design decision is that the model is not the final authority. Extraction is followed by deterministic validation and a reviewable correction path. A failed model call, malformed response, low-confidence field, or validation mismatch must remain visible to the operator.
@@ -75,16 +74,18 @@ The important design decision is that the model is not the final authority. Extr
 
 - **Implemented product surface:** document ingestion, structured extraction pipeline, validation concepts, organization roles, rule management, and export-oriented routes.
 - **Founder-demo ready:** the core workflow can be shown end to end with seeded documents and explicit uncertainty states.
-- **Before production use:** add and run a full automated test suite, verify tenant isolation, review compliance requirements, harden upload limits and malware handling, configure provider timeouts and retries, and validate generated filing data with qualified GST professionals.
+- **Automated checks:** `npm test` exercises the invoice pipeline with simulated replies. GitHub Verify also runs financial tests, a production build, API workflows against disposable Postgres and Firebase emulator tests.
+- **Live vision check:** put one fresh `GROQ_API_KEY` in `.env` and run `npm run test:groq`. This opt-in test sends only a generated invoice image to Groq for classification and extraction. It does not use `GROQ_API_KEYS`, save a bill, or change the app's AI setting. Passing one synthetic example is not a real-world accuracy benchmark.
+- **Before filing:** validate representative returns in the GSTN offline utility and have a qualified GST professional check the results.
 
 ## Key Features
 
 - **Phone OTP Login** via Firebase Auth
-- **Multi-stage AI extraction** (Groq/Llama) with validation
+- **Multi-stage AI extraction** via Groq with validation
 - **Correction Rule Engine** — CA can teach the system new rules without code changes
 - **Eval Framework** — track extraction accuracy over time
 - **Auto vendor tracking** — vendors auto-created from scanned bills
-- **GSTR-1/3B generation** — export-ready JSON
+- **GSTR-1 JSON and GSTR-3B worksheet** — review before filing on the GST portal
 - **Multi-user** — org-based data isolation with role-based access (Client/CA/Admin)
 
 ## Demo walkthrough

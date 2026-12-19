@@ -52,8 +52,8 @@ export default function ScanPage() {
     for (const file of files) {
       try {
         const data = await scanBill(file);
-        if (data.needsReview) summary.needsReview++;
-        else summary.saved++;
+        summary.saved++;
+        if (data.pipeline?.validation?.warnings?.length) summary.needsReview++;
       } catch (error) {
         summary.failed++;
         lastError = error instanceof Error ? error.message : "Could not process the bill";
@@ -146,23 +146,23 @@ export default function ScanPage() {
       {/* Result */}
       {state === "done" && batch && (
         <p role="status" className="rounded-lg border border-slate-200 p-4 text-sm">
-          {batch.saved} bills saved, {batch.needsReview} documents need review, {batch.failed} uploads failed.
+          {batch.saved} bills saved ({batch.needsReview} need review), {batch.failed} uploads failed.
         </p>
       )}
-      {state === "error" && (
+      {(state === "error" || !!batch?.failed) && (
         <p className="text-[14px] text-[#5f635e]">
           You can <Link href="/bills/new" className="font-medium text-[#8a5a00] underline">add this bill by hand</Link> instead.
         </p>
       )}
-      {state === "done" && result && !result.needsReview && (
+      {state === "done" && result && (
         <div className="space-y-4">
           {/* Confidence & Warnings */}
           <div className="flex items-center gap-2 flex-wrap">
-            <Badge variant={result.pipeline.decision.confidence > 0.8 ? "success" : "warning"}>
-              {Math.round(result.pipeline.decision.confidence * 100)}% confidence
+            <Badge variant={result.pipeline.validation.valid ? "success" : "warning"}>
+              {result.pipeline.validation.valid ? "Saved · check against original" : "Saved · needs review"}
             </Badge>
-            <Badge variant={result.pipeline.decision.itc_eligible ? "success" : "muted"}>
-              {result.pipeline.decision.itc_eligible ? "GST can be claimed" : "GST cannot be claimed"}
+            <Badge variant="muted">
+              {result.transaction.transactionDirection === "INCOME" ? "Sale" : result.transaction.itcEligible ? "Check credit against GSTR-2B" : "No estimated credit"}
             </Badge>
             <Badge variant="info">{result.pipeline.classification.document_type.replace(/_/g, " ")}</Badge>
             {result.pipeline.appliedRules.length > 0 && (
@@ -248,13 +248,18 @@ export default function ScanPage() {
           )}
 
           <div className="flex flex-wrap gap-2">
-            <Link href="/bills" className="flex-1 h-[36px] bg-[#fff6df] text-[#8a5a00] text-[13px] font-medium rounded-[8px] inline-flex items-center justify-center">
+            <Link href={`/bills?direction=${result.transaction.transactionDirection}&year=${result.transaction.invoiceDate.slice(0, 4)}&id=${result.transaction.id}`} className="flex-1 h-[36px] bg-[#fff6df] text-[#8a5a00] text-[13px] font-medium rounded-[8px] inline-flex items-center justify-center">
               View in Bills
             </Link>
-            {result.transaction?.id && (
+            {result.transaction.transactionDirection === "EXPENSE" && (
               <button className="flex-1 h-[36px] rounded-[8px] border border-[#d9dcd8] text-[13px] font-medium" onClick={async () => {
-                await fetch(`/api/transactions/${result.transaction.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ transactionDirection: "INCOME" }) });
-                window.location.href = "/bills";
+                const response = await fetch(`/api/transactions/${result.transaction.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ transactionDirection: "INCOME" }) }).catch(() => null);
+                if (!response?.ok) {
+                  const data = await response?.json().catch(() => null);
+                  setError(data?.error || "Could not confirm this change. Check the record in Bills.");
+                  return;
+                }
+                window.location.href = `/bills?direction=INCOME&year=${result.transaction.invoiceDate.slice(0, 4)}&id=${result.transaction.id}`;
               }}>This is a sale I issued</button>
             )}
             <Link href="/dashboard" className="flex-1 h-[36px] bg-[#F6B02A] text-[#121212] text-[13px] font-medium rounded-[8px] inline-flex items-center justify-center">

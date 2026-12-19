@@ -33,7 +33,7 @@ type Step = { key: keyof Onboarding["steps"]; title: string; why: string; cta: s
 // credit they can claim; everything else builds on that.
 const STEPS: Step[] = [
   { key: "business", title: "Add your GSTIN", why: "Fills your returns and checks that bills are addressed to you.", cta: "Add business details", href: "/settings", icon: "settings" },
-  { key: "firstBill", title: "Scan your first purchase bill", why: "See exactly how much input tax credit one bill gives back.", cta: "Scan a bill", href: "/scan", icon: "scan", feature: "scan" },
+  { key: "firstBill", title: "Scan your first purchase bill", why: "Check the GST on the bill before matching it with GSTR-2B.", cta: "Scan a bill", href: "/scan", icon: "scan", feature: "scan" },
   { key: "gstr2b", title: "Match against GSTR-2B", why: "Find credit you are owed but your suppliers have not reported.", cta: "Upload GSTR-2B", href: "/reconciliation", icon: "reconciliation", feature: "reconciliation" },
   { key: "assistant", title: "Ask the tax assistant", why: "Get answers grounded in GST law and your own bills.", cta: "Ask a question", ask: "How much input tax credit can I claim this month?", icon: "ai", feature: "assistant" },
   { key: "accountant", title: "Connect your CA", why: "Share drafts for review instead of sending photos on WhatsApp.", cta: "Set up access", href: "/ca", icon: "handshake", feature: "accountant" },
@@ -69,22 +69,27 @@ function DashboardScreen() {
   const [insights, setInsights] = useState<InsightsData | null>(null);
   const [onboarding, setOnboarding] = useState<Onboarding | null>(null);
   const [hideGuide, setHideGuide] = useState(false);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [insightsFailed, setInsightsFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    setHideGuide(localStorage.getItem("go2gst:guide-hidden") === "1");
-    Promise.all([fetch("/api/transactions?limit=5&direction=EXPENSE"), fetch("/api/insights"), fetch("/api/onboarding")])
-      .then(async ([tx, ins, onb]) => {
-        if (tx.ok) { const d = await tx.json(); setBills(d.transactions ?? []); setSummary(d.summary ?? null); }
-        else setSummary({ totalExpenses: 0, totalGST: 0, itcClaimable: 0, billCount: 0 });
-        if (ins.ok) setInsights(await ins.json());
-        if (onb.ok) setOnboarding(await onb.json());
-        else setOnboarding({ name: null, role: "CLIENT", disabledFeatures: [], steps: { business: false, firstBill: false, gstr2b: false, accountant: false, itr: false, assistant: false } });
-      })
-      .catch(() => {
-        setSummary({ totalExpenses: 0, totalGST: 0, itcClaimable: 0, billCount: 0 });
-        setOnboarding({ name: null, role: "CLIENT", disabledFeatures: [], steps: { business: false, firstBill: false, gstr2b: false, accountant: false, itr: false, assistant: false } });
-      });
-  }, []);
+    const controller = new AbortController();
+    const load = async (path: string) => {
+      const response = await fetch(path, { signal: AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]) });
+      if (!response.ok) throw new Error("Data unavailable");
+      return response.json();
+    };
+    load("/api/transactions?limit=5&direction=EXPENSE").then((data) => {
+      if (!data.summary) throw new Error("Summary unavailable");
+      setBills(data.transactions);
+      setSummary(data.summary);
+    }).catch(() => { if (!controller.signal.aborted) setLoadFailed(true); });
+    load("/api/insights").then(setInsights).catch(() => { if (!controller.signal.aborted) setInsightsFailed(true); });
+    load("/api/onboarding").then(setOnboarding).catch(() => {});
+    try { setHideGuide(localStorage.getItem("go2gst:guide-hidden") === "1"); } catch { /* Storage may be disabled. */ }
+    return () => controller.abort();
+  }, [attempt]);
 
   const steps = STEPS.filter((s) => !s.feature || !onboarding?.disabledFeatures.includes(s.feature));
   const done = onboarding ? steps.filter((s) => onboarding.steps[s.key]).length : 0;
@@ -170,13 +175,17 @@ function DashboardScreen() {
         </section>
       )}
 
-      {/* Money first: what the user can claim and what is at risk. */}
+      {(loadFailed || insightsFailed) && <p role="alert" className="rounded-xl bg-[#fff6ee] p-4 text-sm text-[#9a3412]">
+        {loadFailed ? "Purchase totals are unavailable." : "Credit reminders are unavailable."}{" "}
+        <button className="underline" onClick={() => { setLoadFailed(false); setInsightsFailed(false); setAttempt((n) => n + 1); }}>Try again</button>
+      </p>}
+      {!loadFailed && (
       <section aria-label="All recorded purchases" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Stat icon="savings" label="Estimated credit in books" value={summary ? fmt(summary.itcClaimable) : null} note="Confirm against GSTR-2B before claiming" />
-        <Stat icon="coins" label="Credit at risk" value={insights ? fmt(insights.summary.totalAtRisk) : summary ? fmt(0) : null} note="Needs action before it lapses" />
+        <Stat icon="coins" label="Credit at risk" value={insightsFailed ? "—" : insights ? fmt(insights.summary.totalAtRisk) : null} note="Needs action before it lapses" />
         <Stat icon="rupee" label="GST paid on purchases" value={summary ? fmt(summary.totalGST) : null} note={summary ? `${fmt(summary.totalExpenses)} spent` : ""} />
         <Stat icon="bills" label="Bills recorded" value={summary ? String(summary.billCount) : null} note="All purchases so far" />
-      </section>
+      </section>)}
 
       <div className="grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <div className="space-y-6">
@@ -198,13 +207,13 @@ function DashboardScreen() {
               <h2 id="recent-title" className="text-[16px] font-medium">Recent bills</h2>
               {bills.length > 0 && <Link href="/bills" className="text-[13px] font-medium text-[#8a5a00]">See all bills</Link>}
             </div>
-            {loading ? (
+            {loadFailed ? <Link href="/bills" className="underline">Open Bills</Link> : loading ? (
               <div className="space-y-2">{[0, 1, 2].map((i) => <div key={i} className="h-12 animate-pulse rounded-[10px] bg-[#f4f5f3]" />)}</div>
             ) : bills.length === 0 ? (
               <div className="flex flex-col items-center gap-3 py-8 text-center">
                 <IconTile name="upload" size={52} />
                 <p className="text-[15px] font-medium">Your bills will appear here</p>
-                <p className="max-w-[340px] text-[14px] text-[#5f635e]">Scan a purchase bill and Go2GST reads the supplier, GSTIN and tax, and tells you how much credit you can claim.</p>
+                <p className="max-w-[340px] text-[14px] text-[#5f635e]">Scan a purchase bill, check the supplier and GST, then match it with GSTR-2B.</p>
                 <Link href="/scan" className="mt-1 rounded-[10px] bg-[#F6B02A] px-4 py-2.5 text-[14px] font-medium text-[#121212]">Scan your first bill</Link>
               </div>
             ) : (
@@ -254,7 +263,7 @@ function DashboardScreen() {
               <IconTile name="ai" size={36} />
               <h2 id="tips-title" className="text-[16px] font-medium">What to fix</h2>
             </div>
-            {insights?.summary.topInsights.length ? (
+            {!insights || insightsFailed ? <p className="text-sm">{insightsFailed ? "Could not load reminders." : "Checking bills…"}</p> : insights.summary.topInsights.length ? (
               <ul className="space-y-3">
                 {insights.summary.topInsights.slice(0, 4).map((tip, i) => (
                   <li key={i} className="flex gap-3">

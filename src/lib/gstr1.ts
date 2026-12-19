@@ -3,7 +3,7 @@
  * B2B, B2CL, B2CS, CDNR, CDNUR, Table 12 HSN (B2B/B2C from May 2025) and Table 13 documents issued.
  */
 
-import { isGstStateCode } from "./validate";
+import { isGstStateCode, stateCodeFromGstin, validateGSTIN } from "./validate";
 
 interface Transaction {
   id: string;
@@ -58,8 +58,10 @@ function classifyInvoice(txn: Transaction, b2cLargeThreshold: number): InvoiceTy
 function posOf(txn: Transaction) {
   if (txn.placeOfSupplyCode) return txn.placeOfSupplyCode;
   if (txn.buyerStateCode) return txn.buyerStateCode;
-  if (txn.supplyType === "INTER_STATE") return "";
-  return txn.sellerStateCode || "";
+  const customerState = stateCodeFromGstin(txn.buyerGstin);
+  if (customerState) return customerState;
+  if (txn.supplyType === "INTER_STATE" || txn.totalIgst) return "";
+  return txn.sellerStateCode || stateCodeFromGstin(txn.sellerGstin) || "";
 }
 
 function hsnOf(item: LineItem) {
@@ -67,11 +69,7 @@ function hsnOf(item: LineItem) {
 }
 
 function validHsn(code: string) {
-  return /^(?:\d{4}|\d{6}|\d{8})$/.test(code) && code !== "0000";
-}
-
-function validPos(code: string) {
-  return isGstStateCode(code);
+  return /^(?:\d{4}|\d{6}|\d{8})$/.test(code) && !/^0+$/.test(code);
 }
 
 export function validateGstr1(transactions: Transaction[]): Gstr1Issue[] {
@@ -81,12 +79,24 @@ export function validateGstr1(transactions: Transaction[]): Gstr1Issue[] {
     if (!txn.invoiceNumber) issues.push({ invoice, field: "invoiceNumber", message: "Every sale needs an invoice number." });
     if (!txn.invoiceDate) issues.push({ invoice, field: "invoiceDate", message: `${invoice} has no invoice date.` });
     const pos = posOf(txn);
-    if (!validPos(pos)) issues.push({ invoice, field: "placeOfSupply", message: `${invoice} needs a valid place-of-supply state code.` });
-    if (txn.supplyType === "INTER_STATE" && !txn.placeOfSupplyCode && !txn.buyerStateCode) {
-      issues.push({ invoice, field: "placeOfSupply", message: `${invoice} is an other-state sale and needs the customer's state code.` });
+    const sellerState = txn.sellerStateCode || stateCodeFromGstin(txn.sellerGstin);
+    if (!isGstStateCode(pos)) {
+      issues.push({ invoice, field: "placeOfSupply", message: `${invoice} needs a valid place-of-supply state code.` });
+    } else if (sellerState && (txn.supplyType === "INTER_STATE" || txn.supplyType === "INTRA_STATE")) {
+      const inter = sellerState !== pos;
+      if (inter !== (txn.supplyType === "INTER_STATE") ||
+          (inter ? txn.totalCgst || txn.totalSgst : txn.totalIgst)) {
+        issues.push({ invoice, field: "placeOfSupply", message: `${invoice}: check the place of supply and whether the tax is IGST or CGST and SGST.` });
+      }
     }
-    if (txn.buyerGstin && txn.buyerGstin.length !== 15) issues.push({ invoice, field: "buyerGstin", message: `${invoice} has an incomplete customer GST number.` });
+    if (txn.buyerGstin && !validateGSTIN(txn.buyerGstin).valid) issues.push({ invoice, field: "buyerGstin", message: `${invoice} has an invalid customer GST number.` });
     if (!txn.lineItems.length) issues.push({ invoice, field: "lineItems", message: `${invoice} has no items, so the HSN summary cannot be built.` });
+    else if ([
+      ["taxableValue", txn.subtotal], ["cgstAmount", txn.totalCgst], ["sgstAmount", txn.totalSgst],
+      ["igstAmount", txn.totalIgst], ["cessAmount", txn.totalCess],
+    ].some(([field, total]) => Math.abs(txn.lineItems.reduce((sum, item) => sum + Number(item[field as keyof LineItem] || 0), 0) - Number(total)) > 0.01)) {
+      issues.push({ invoice, field: "lineItems", message: `${invoice}: the item values or taxes do not add up to the invoice totals.` });
+    }
     for (const item of txn.lineItems) {
       const hsn = hsnOf(item);
       if (!validHsn(hsn)) issues.push({ invoice, field: "hsn", message: `${invoice} has a missing or invalid HSN/SAC code.` });

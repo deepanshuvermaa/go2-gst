@@ -1,3 +1,13 @@
+// Manual and CSV entries must distinguish malformed input from a genuine zero.
+export function readDecimal(value: unknown) {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  if (typeof value !== "string") return null;
+  const raw = value.trim().replace(/^₹\s*/, "");
+  if (!/^-?(?:(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})(?:\.\d*)?|\.\d+)$/.test(raw)) return null;
+  const n = Number(raw.replaceAll(",", ""));
+  return Number.isFinite(n) ? n : null;
+}
+
 export function parseIndianAmount(value: unknown) {
   if (typeof value === "number") return Number.isFinite(value) ? value : 0;
   if (typeof value !== "string") return 0;

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { Button, Input } from "@/components/ui";
 import { PageIntro } from "@/components/page-intro";
 import { gstRateWarning, parseGstRate } from "@/lib/gst-rates";
+import { readDecimal } from "@/lib/indian-parse";
 
 export default function NewBillPage() {
   const router = useRouter();
@@ -19,12 +20,19 @@ export default function NewBillPage() {
     setSaving(true);
     setError("");
     const form = new FormData(event.currentTarget);
-    const taxable = Number(form.get("subtotal") || 0);
-    const rate = parseGstRate(gstRate, 0);
-    const tax = taxable * rate / 100;
+    const taxable = readDecimal(form.get("subtotal")) ?? NaN;
+    const rate = parseGstRate(gstRate.trim(), NaN);
+    if (!Number.isFinite(taxable) || taxable <= 0 || !Number.isFinite(rate) || rate < 0 || rate > 100) {
+      setSaving(false);
+      setError("Enter a positive taxable amount and a valid GST rate. Use 0 for zero-rated items.");
+      return;
+    }
     const inter = String(form.get("igst") || "") === "yes";
+    const tax = inter ? Math.round(taxable * rate) / 100 : Math.round(taxable * rate / 2) * 2 / 100;
     const payload = {
       transactionDirection: direction,
+      supplyType: inter ? "INTER_STATE" : "INTRA_STATE",
+      reverseCharge: form.has("reverseCharge"),
       invoiceNumber: String(form.get("invoiceNumber") || ""),
       invoiceDate: String(form.get("invoiceDate") || ""),
       sellerName: String(form.get("partyName") || ""),
@@ -33,6 +41,7 @@ export default function NewBillPage() {
       buyerGstin: direction === "INCOME" ? String(form.get("partyGstin") || "") || null : undefined,
       buyerStateCode: String(form.get("stateCode") || ""),
       sellerStateCode: String(form.get("stateCode") || ""),
+      placeOfSupplyCode: String(form.get("placeOfSupplyCode") || ""),
       subtotal: taxable,
       totalCgst: inter ? 0 : tax / 2,
       totalSgst: inter ? 0 : tax / 2,
@@ -51,11 +60,16 @@ export default function NewBillPage() {
         igstAmount: inter ? tax : 0,
       }],
     };
-    const res = await fetch("/api/transactions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-    const data = await res.json().catch(() => ({}));
-    setSaving(false);
-    if (!res.ok) { setError(data.error || "Could not save this record."); return; }
-    router.push("/bills");
+    try {
+      const res = await fetch("/api/transactions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setError(data.error || "Could not save this record."); return; }
+      router.push(`/bills?direction=${direction}&year=${payload.invoiceDate.slice(0, 4)}`);
+    } catch {
+      setError("Could not confirm the save. Check Bills before trying again.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   return (
@@ -74,6 +88,7 @@ export default function NewBillPage() {
         <Input name="partyName" label={direction === "INCOME" ? "Customer name" : "Supplier name"} required />
         <Input name="partyGstin" label={direction === "INCOME" ? "Customer GST number (optional)" : "Supplier GST number"} />
         <Input name="stateCode" label="Other party's state code" placeholder="27" />
+        <Input name="placeOfSupplyCode" label="Place of supply code" hint="Leave blank to use the buyer’s state." />
         <Input name="description" label="Item" />
         <Input name="hsnCode" label="HSN or SAC code" />
         <Input name="subtotal" label="Amount before GST" required />
@@ -84,6 +99,7 @@ export default function NewBillPage() {
             <option value="yes">Other state (IGST)</option>
           </select>
         </label>
+        <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" name="reverseCharge" /> Reverse charge applies</label>
         <Button type="submit" disabled={saving}>{saving ? "Saving" : "Save"}</Button>
       </form>
     </div>

@@ -3,7 +3,7 @@ import { acceptedClient } from "./ca-portal";
 import { db } from "./db";
 import { normalizeGSTIN } from "./gstr2b";
 import type { parseReportingMonth } from "./reporting-period";
-import { readGstr1, readGstr3b, ReturnDraftLimitError } from "./return-drafts";
+import { inspectGstr1, readGstr3b, ReturnDraftLimitError } from "./return-drafts";
 
 type ReportingMonth = NonNullable<ReturnType<typeof parseReportingMonth>>;
 type DatabaseTransaction = Parameters<Parameters<typeof db.$transaction>[0]>[0];
@@ -66,7 +66,9 @@ export async function submitReturnReview(userId: string, organizationId: string,
       });
       if (pending) throw new ReturnReviewError("A draft is already awaiting review for this GSTIN and month", 409);
       const filingPeriod = `${String(month.month).padStart(2, "0")}${month.year}`;
-      const gstr1 = await readGstr1(tx, userId, month.invoiceDate, gstin, filingPeriod, 10_001);
+      const draft = await inspectGstr1(tx, userId, month.invoiceDate, gstin, filingPeriod, 10_001);
+      if (!draft.json) throw new ReturnReviewError(`${draft.issues[0].message} Check GSTR-1 on Monthly GST return before submitting.`, 422);
+      const gstr1 = draft.json;
       const gstr3b = await readGstr3b(tx, userId, month.invoiceDate, 10_001);
       const serialized = JSON.stringify({ version: 1, gstr1, gstr3b });
       if (Buffer.byteLength(serialized) > 4 * 1024 * 1024) {

@@ -2,7 +2,7 @@ import type { AuthUser } from "./auth";
 import type { DocType } from "@prisma/client";
 import { db } from "./db";
 import { deleteDocument, uploadDocument } from "./storage";
-import { runExtractionPipeline } from "./extraction-pipeline";
+import { decideITC, NotAnInvoiceError, runExtractionPipeline, validateExtraction } from "./extraction-pipeline";
 import { applyRules } from "./correction-rules";
 import { analyzeTransaction } from "./tax-intelligence";
 import { readInvoiceContent, UploadError } from "./uploads";
@@ -12,8 +12,6 @@ import { reportOperationalError } from "./operational-errors";
 import { assertCanCapture, consumeUsage } from "./entitlements";
 import { BillError, findDuplicateBill } from "./bills";
 import { parseIndianDate } from "./indian-parse";
-
-const NOT_A_BILL = new Set(["receipt", "upi_screenshot", "bank_statement", "salary_slip", "proforma", "delivery_challan"]);
 
 function storedDate(value: unknown) {
   const iso = parseIndianDate(value);
@@ -32,10 +30,7 @@ export async function captureInvoice(user: Pick<AuthUser, "id" | "organizationId
   let pendingObject: string | undefined;
   try {
     const pipeline = await runExtractionPipeline(user.id, content);
-    const { classification, extraction, validation, decision } = pipeline;
-    if (NOT_A_BILL.has(classification.document_type)) {
-      throw new BillError("This file is not a tax invoice. Upload bank statements on Bank statements, and keep GSTR-2B on Find missing credit.", 400);
-    }
+    const { classification, extraction } = pipeline;
 
     const orgId = user.organizationId || "";
     let finalExtraction = extraction;
@@ -46,6 +41,11 @@ export async function captureInvoice(user: Pick<AuthUser, "id" | "organizationId
       appliedRuleIds = ruleResult.appliedRules;
     }
 
+    const validation = appliedRuleIds.length ? validateExtraction(finalExtraction, classification.document_type) : pipeline.validation;
+    const decision = appliedRuleIds.length ? decideITC(finalExtraction, classification.document_type, validation.warnings) : pipeline.decision;
+    if (!storedDate(finalExtraction.invoice_date)) {
+      throw new BillError("We couldn't read the invoice date. Add the bill manually. Nothing was saved or counted as a scan.", 422);
+    }
     const org = user.organizationId ? await db.organization.findUnique({ where: { id: user.organizationId }, select: { gstin: true, name: true, state: true, stateCode: true } }) : null;
     const issuedByUs = !!(org?.gstin && finalExtraction.seller?.gstin && org.gstin.toUpperCase() === finalExtraction.seller.gstin.toUpperCase());
     const direction = issuedByUs ? "INCOME" as const : "EXPENSE" as const;
@@ -94,7 +94,7 @@ export async function captureInvoice(user: Pick<AuthUser, "id" | "organizationId
           reverseCharge: finalExtraction.reverse_charge || false,
           irn: finalExtraction.irn,
           ackNumber: finalExtraction.ack_number,
-          ackDate: finalExtraction.ack_date ? new Date(finalExtraction.ack_date) : null,
+          ackDate: storedDate(finalExtraction.ack_date),
           ewbNumber: finalExtraction.ewb_number,
           subtotal: finalExtraction.totals?.subtotal,
           totalDiscount: finalExtraction.totals?.total_discount,
@@ -222,6 +222,7 @@ export async function captureInvoice(user: Pick<AuthUser, "id" | "organizationId
     };
   } catch (error) {
     if (pendingObject) await deleteDocument(pendingObject).catch(() => reportOperationalError("document_cleanup_failed"));
+    if (error instanceof NotAnInvoiceError) throw new BillError(error.message, 400);
     throw error;
   }
 }

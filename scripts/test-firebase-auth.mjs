@@ -21,13 +21,14 @@ const result = spawnSync(command, {
   env,
   shell: true,
   windowsHide: true,
-  timeout: 180_000,
+  // Includes npm startup, all standalone API tests and emulator shutdown.
+  timeout: 360_000,
   encoding: "utf8",
 });
 
 for (const output of [result.stdout, result.stderr]) {
   for (const line of (output ?? "").split(/\r?\n/)) {
-    if (line && !line.includes(" with environment ")) console.log(line);
+    if (line && !line.includes(" with environment ") && !line.includes("To verify the phone number")) console.log(line);
   }
 }
 if (result.error) throw result.error;

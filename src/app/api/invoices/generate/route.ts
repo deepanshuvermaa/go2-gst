@@ -4,7 +4,8 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { findDuplicateBill } from "@/lib/bills";
 import { parseGstRate } from "@/lib/gst-rates";
-import { validateGSTIN } from "@/lib/validate";
+import { isGstStateCode, stateCodeFromGstin, validateGSTIN } from "@/lib/validate";
+import { parseIndianDate } from "@/lib/indian-parse";
 
 export async function POST(req: NextRequest) {
   const auth = await requireUser();
@@ -18,6 +19,8 @@ export async function POST(req: NextRequest) {
   const items = Array.isArray(data.items) ? data.items : [];
   if (!items.length) return NextResponse.json({ error: "Add at least one item" }, { status: 400 });
   const interState = data.supplyType === "inter_state";
+  const date = parseIndianDate(data.invoiceDate);
+  if (data.invoiceDate && !date) return NextResponse.json({ error: "Enter a valid invoice date" }, { status: 400 });
   const lineItems = items.map((item: Record<string, unknown>, index: number) => {
     const quantity = Number(item.quantity) || 1;
     const rate = Number(item.rate) || 0;
@@ -46,6 +49,13 @@ export async function POST(req: NextRequest) {
   const totalTax = totalCgst + totalSgst + totalIgst;
   const buyerGstin = typeof data.buyer?.gstin === "string" && data.buyer.gstin ? data.buyer.gstin.toUpperCase() : null;
   if (buyerGstin && !validateGSTIN(buyerGstin).valid) return NextResponse.json({ error: "Customer GST number is not valid" }, { status: 400 });
+  const sellerStateCode = data.seller?.stateCode || stateCodeFromGstin(data.seller?.gstin) || auth.user.organization?.stateCode;
+  const buyerStateCode = data.buyer?.stateCode || stateCodeFromGstin(buyerGstin);
+  const placeOfSupplyCode = data.placeOfSupplyCode || buyerStateCode || (interState ? null : sellerStateCode);
+  if ((interState && !placeOfSupplyCode) || (placeOfSupplyCode && (!isGstStateCode(placeOfSupplyCode) ||
+      (sellerStateCode && (sellerStateCode !== placeOfSupplyCode) !== interState)))) {
+    return NextResponse.json({ error: "Check the customer state and tax type before issuing this invoice." }, { status: 400 });
+  }
 
   const saved = await db.transaction.create({
     data: {
@@ -53,16 +63,16 @@ export async function POST(req: NextRequest) {
       organizationId: auth.user.organizationId,
       documentType: "TAX_INVOICE",
       invoiceNumber,
-      invoiceDate: data.invoiceDate ? new Date(`${data.invoiceDate}T00:00:00.000Z`) : new Date(),
+      invoiceDate: date ? new Date(`${date}T00:00:00.000Z`) : new Date(),
       sellerName: data.seller?.name,
       sellerGstin: data.seller?.gstin,
       sellerState: data.seller?.state,
-      sellerStateCode: data.seller?.stateCode,
+      sellerStateCode,
       buyerName: data.buyer?.name,
       buyerGstin,
       buyerState: data.buyer?.state,
-      buyerStateCode: data.buyer?.stateCode,
-      placeOfSupplyCode: data.buyer?.stateCode || data.seller?.stateCode,
+      buyerStateCode,
+      placeOfSupplyCode,
       supplyType: interState ? "INTER_STATE" : "INTRA_STATE",
       reverseCharge: !!data.reverseCharge,
       subtotal,

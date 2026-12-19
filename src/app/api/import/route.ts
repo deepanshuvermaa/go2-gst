@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { parseImportFile } from "@/lib/bulk-import";
 import { findDuplicateBill } from "@/lib/bills";
+import { stateCodeFromGstin, validateGSTIN } from "@/lib/validate";
 import { readDocumentForm, UploadError, uploadErrorResponse } from "@/lib/uploads";
 
 export async function POST(req: NextRequest) {
@@ -31,10 +32,18 @@ export async function POST(req: NextRequest) {
 
   let imported = 0;
   let skipped = 0;
-  let failed = 0;
+  let failed = result.errors.length;
+  const warnings: string[] = [];
 
   for (const tx of result.transactions) {
     try {
+      const sale = tx.direction === "INCOME";
+      const partyGstin = sale ? tx.buyerGstin : tx.sellerGstin;
+      if (partyGstin && !validateGSTIN(partyGstin).valid) {
+        failed++;
+        result.errors.push(`Invoice ${tx.invoiceNumber || "(unnumbered)"}: check the party GSTIN.`);
+        continue;
+      }
       const duplicate = await findDuplicateBill(user.id, {
         transactionDirection: tx.direction,
         invoiceNumber: tx.invoiceNumber,
@@ -46,10 +55,17 @@ export async function POST(req: NextRequest) {
         continue;
       }
       const org = user.organization;
-      const buyerGstin = tx.direction === "INCOME" ? (tx.buyerGstin || tx.sellerGstin) : org?.gstin;
-      const buyerStateCode = tx.direction === "INCOME"
-        ? (buyerGstin && buyerGstin.length >= 2 ? buyerGstin.slice(0, 2) : org?.stateCode)
-        : org?.stateCode;
+      const orgState = org?.stateCode || stateCodeFromGstin(org?.gstin);
+      const buyerGstin = sale ? tx.buyerGstin : org?.gstin;
+      const buyerStateCode = sale ? stateCodeFromGstin(buyerGstin) : orgState;
+      const sellerStateCode = sale ? orgState : stateCodeFromGstin(tx.sellerGstin);
+      const placeOfSupplyCode = tx.placeOfSupplyCode || buyerStateCode || (tx.igst ? null : orgState);
+      const interState = tx.igst > 0 || !!(sellerStateCode && placeOfSupplyCode && sellerStateCode !== placeOfSupplyCode);
+      if ((interState && (tx.cgst || tx.sgst)) || (tx.igst && sellerStateCode && placeOfSupplyCode === sellerStateCode)) {
+        failed++;
+        result.errors.push(`Invoice ${tx.invoiceNumber || "(unnumbered)"}: GST amounts conflict with the place of supply.`);
+        continue;
+      }
       await db.$transaction(async (database) => {
         await database.transaction.create({
           data: {
@@ -61,12 +77,12 @@ export async function POST(req: NextRequest) {
             sellerName: tx.direction === "INCOME" ? org?.name : tx.sellerName,
             sellerGstin: tx.direction === "INCOME" ? org?.gstin : tx.sellerGstin,
             sellerState: tx.direction === "INCOME" ? org?.state : undefined,
-            sellerStateCode: tx.direction === "INCOME" ? org?.stateCode : undefined,
-            buyerName: tx.direction === "INCOME" ? (tx.buyerName || tx.sellerName) : org?.name,
+            sellerStateCode,
+            buyerName: sale ? tx.buyerName : org?.name,
             buyerGstin,
             buyerState: tx.direction === "INCOME" ? undefined : org?.state,
             buyerStateCode,
-            placeOfSupplyCode: buyerStateCode || org?.stateCode,
+            placeOfSupplyCode,
             subtotal: tx.amount,
             totalCgst: tx.cgst,
             totalSgst: tx.sgst,
@@ -75,7 +91,7 @@ export async function POST(req: NextRequest) {
             grandTotal: tx.grandTotal,
             category: tx.category,
             transactionDirection: tx.direction,
-            supplyType: tx.igst > 0 ? "INTER_STATE" : "INTRA_STATE",
+            supplyType: interState ? "INTER_STATE" : "INTRA_STATE",
             itcEligible: tx.direction === "EXPENSE" && !!tx.sellerGstin,
             lineItems: tx.hsnCode || tx.amount ? {
               create: [{
@@ -105,8 +121,10 @@ export async function POST(req: NextRequest) {
       });
 
       imported++;
+      if (sale && !placeOfSupplyCode) warnings.push(`Sale ${tx.invoiceNumber || "(unnumbered)"}: add the place of supply on Bills before preparing GSTR-1.`);
     } catch {
       failed++;
+      result.errors.push(`Invoice ${tx.invoiceNumber || "(unnumbered)"} could not be saved.`);
     }
   }
   if (failed) console.error({ event: "transaction_import_failed", count: failed });
@@ -115,8 +133,9 @@ export async function POST(req: NextRequest) {
     imported,
     skipped,
     failed,
-    total: result.transactions.length,
+    total: imported + skipped + failed,
     errors: result.errors,
+    warnings,
     format: result.format,
   });
 }

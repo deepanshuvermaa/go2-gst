@@ -453,6 +453,37 @@ test("authenticated uploads persist exclusively to their sender and respect reso
   assert.equal((await json("GET", `itr/export?ay=${ay}`, other)).marker, privateMarker);
 });
 
+test("bill edits preserve original line IDs, quantity precision and discounts, and reject invalid amounts", async () => {
+  const owner = await actor({ label: `Bill-edit-${prefix}`, gstin: "27AAACR5055K1Z7" });
+  const bill = {
+    invoiceNumber: "EDIT-01", invoiceDate: "2026-11-18", transactionDirection: "INCOME",
+    subtotal: "1,000", totalIgst: 180, totalCess: 10, gstRatePercent: 18, hsnCode: "4820",
+  };
+  await json("POST", "transactions", owner, bill, 400);
+  const sale = { ...bill, placeOfSupplyCode: "29" };
+  await json("POST", "transactions", owner, { ...sale, totalIgst: "I80" }, 400);
+  const { transaction: saved } = await json("POST", "transactions", owner, sale, 201);
+  const [line] = saved.lineItems;
+  assert.equal(Number(line.lineTotal), 1190);
+  assert.equal(Number(line.cessAmount), 10);
+  await db.lineItem.update({ where: { id: line.id }, data: { discountAmount: 25, igstRate: 18 } });
+  const path = `transactions/${saved.id}`;
+  await json("PATCH", path, owner, { lineItems: [{ ...line, id: "stale" }] }, 409);
+  await json("PATCH", path, owner, { lineItems: [{ ...line, taxableValue: "oops" }] }, 400);
+  const updated = await json("PATCH", path, owner, { lineItems: [{ ...line, description: "Paper", quantity: "2.1234" }] });
+  const [edited] = updated.transaction.lineItems;
+  assert.equal(edited.id, line.id);
+  assert.equal(edited.description, "Paper");
+  assert.equal(Number(edited.discountAmount), 25);
+  assert.equal(Number(edited.igstRate), 18);
+  assert.equal(Number(edited.quantity), 2.1234);
+  await json("POST", "transactions", owner, { ...sale, invoiceNumber: "EDIT-02" }, 201);
+  const first = await json("GET", "transactions?limit=1&page=1", owner);
+  const second = await json("GET", "transactions?limit=1&page=2", owner);
+  assert.equal(first.pages, 2);
+  assert.notEqual(first.transactions[0].id, second.transactions[0].id);
+});
+
 async function firebaseAuth(method, payload) {
   const response = await fetch(`http://${authEmulator}/identitytoolkit.googleapis.com/v1/accounts:${method}?key=demo-key`, {
     method: "POST",
@@ -700,6 +731,60 @@ test("account export is scoped and deletion requires recent sign-in, revokes acc
   assert.ok(await db.user.findUnique({ where: { id: other.id } }));
 });
 
+test("sale import, repair, B2B/B2C export and reverse-charge payment survive reconciliation", async () => {
+  const account = await actor({ label: `Filing-${prefix}`, gstin: "27AABCU9603R1ZN" });
+  const supplier = "29AABCU9603R1ZJ";
+  const month = { month: 11, year: 2026 };
+  const csv = [
+    "date,type,invoice,party,gstin,amount,igst,hsn,pos",
+    `18/11/2026,Sales,B2B-1,Buyer,${supplier},1000,180,4820,`,
+    "18/11/2026,SALE,B2C-2,Walk in,,1000,180,4820,",
+    "18/11/2026,Sale,B2C-3,Buyer,,1000,180,4820,19",
+  ].join("\n");
+  const imported = JSON.parse(await expectStatus(await request("POST", "import", account, upload("sales.csv", "text/csv", csv)), 200));
+  assert.equal(imported.imported, 3);
+  assert.equal(imported.warnings.length, 1);
+  const sales = await json("GET", "transactions?direction=INCOME&year=2026", account);
+  const incomplete = sales.transactions.find((t) => t.invoiceNumber === "B2C-2");
+  assert.equal(incomplete.placeOfSupplyCode, null);
+  const check = await json("POST", "gstr1", account, { ...month, intent: "check" });
+  assert.equal(check.draft, null);
+  assert.deepEqual(check.issues.map((i) => i.invoice), ["B2C-2"]);
+  await json("POST", "gstr1", account, month, 422);
+  await json("POST", "gstr1", account, { ...month, intent: "download" }, 422);
+  await json("PATCH", `transactions/${incomplete.id}`, account, { placeOfSupplyCode: "29" });
+  const exported = await json("POST", "gstr1", account, { ...month, intent: "download" });
+  assert.equal(exported.b2b[0].ctin, supplier);
+  assert.equal(exported.b2b[0].inv[0].pos, "29");
+  assert.deepEqual(exported.b2cs.map((row) => row.pos).sort(), ["19", "29"]);
+  assert.equal(exported.hsn.hsn_b2b[0].iamt, 180);
+  assert.equal(exported.hsn.hsn_b2c[0].iamt, 360);
+
+  const bills = ["RCM", "MATCH", "MISMATCH", "UNKNOWN"];
+  for (const invoiceNumber of bills) {
+    await json("POST", "transactions", account, {
+      transactionDirection: "EXPENSE", invoiceNumber, sellerGstin: supplier, invoiceDate: "18/11/2026",
+      subtotal: 100, totalIgst: 18, grandTotal: 118, itcEligible: true, reverseCharge: invoiceNumber === "RCM",
+    }, 201);
+  }
+  const before = await json("POST", "gstr3b", account, month);
+  assert.equal(before.netITC.igst, 0);
+  assert.equal(before.reverseChargeTax.igst, 18);
+  assert.equal(before.netPayable.igst, 558);
+  const statement = { gstin: account.organization.gstin, fp: "112026", docdata: { b2b: [{ ctin: supplier,
+    inv: bills.slice(1).map((inum) => ({
+      inum, dt: "18-11-2026", txval: 100, igst: inum === "MISMATCH" ? 17 : 18, itcavl: inum === "UNKNOWN" ? undefined : "Y",
+    })),
+  }] } };
+  await expectStatus(await request("POST", "reconciliation", account, upload("2b.json", "application/json", JSON.stringify(statement))), 200);
+  const after = await json("POST", "gstr3b", account, month);
+  assert.equal(after.reverseChargeTax.igst, 18);
+  assert.equal(after.netITC.igst, 18);
+  assert.equal(after.netPayable.igst, 540);
+  assert.equal(after.pendingCreditReview, 1);
+  assert.equal(after.unmatchedPurchases, 2);
+});
+
 test("GSTR-2B import reconciles against the owner's books and saves an isolated monthly statement", async () => {
   const account = await actor({ label: `Recon-${prefix}`, gstin: "27AAACR5055K1Z7" });
   const supplier = "29AAACR5055K1Z3";
@@ -781,6 +866,12 @@ test("GST reviews preserve the submitted copy and enforce current accountant con
   const sale = await db.transaction.create({ data: {
     userId: account.id, invoiceNumber: "REVIEW-001", invoiceDate: new Date("2026-02-10"), transactionDirection: "INCOME",
     sellerGstin: account.organization.gstin, subtotal: 100, grandTotal: 118, totalCgst: 9, totalSgst: 9,
+    sellerStateCode: "27", buyerStateCode: "27", supplyType: "INTRA_STATE",
+  } });
+  await json("POST", "return-reviews", account, submit, 422);
+  await db.lineItem.create({ data: {
+    transactionId: sale.id, slNo: 1, hsnCode: "4820", taxableValue: 100, gstRatePercent: 18,
+    cgstAmount: 9, sgstAmount: 9, quantity: 1, lineTotal: 118,
   } });
   const submissions = await Promise.all([request("POST", "return-reviews", account, { json: submit }), request("POST", "return-reviews", account, { json: submit })]);
   assert.deepEqual(submissions.map(({ status }) => status).sort(), [201, 409]);
@@ -802,6 +893,8 @@ test("GST reviews preserve the submitted copy and enforce current accountant con
   assert.deepEqual(approved.snapshot, submitted.snapshot);
   assert.equal(approved.decision, "APPROVED");
   assert.deepEqual(await json("GET", `${draftRoute(review.id)}&form=gstr1`, account), approved.snapshot.gstr1);
+  await json("POST", "return-reviews", account, submit, 422);
+  await db.transaction.update({ where: { id: sale.id }, data: { subtotal: 100 } });
   const { review: revision } = await json("POST", "return-reviews", account, submit, 201);
   await decide(accountant, revision.id, "CHANGES_REQUESTED", 400, "   ");
   await decide(accountant, revision.id, "CHANGES_REQUESTED", 200, "Check the sales register.");

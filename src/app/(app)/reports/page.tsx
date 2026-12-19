@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Button } from "@/components/ui";
 import { PageIntro } from "@/components/page-intro";
-import { filingYears } from "@/lib/reporting-period";
+import { currentIndianMonth, filingYears } from "@/lib/reporting-period";
 
 type Tax = { cgst: number; sgst: number; igst: number; cess?: number };
 type Summary = {
@@ -17,13 +17,14 @@ type Summary = {
   creditSource: "gstr2b" | "unconfirmed";
   booksCredit: Tax;
   unmatchedPurchases: number;
+  pendingCreditReview: number;
+  excludedSections: string[];
   statementUploaded: boolean;
 };
 
 const lastMonth = () => {
-  const date = new Date();
-  date.setMonth(date.getMonth() - 1);
-  return { month: date.getMonth() + 1, year: date.getFullYear() };
+  const [year, month] = currentIndianMonth().split("-").map(Number);
+  return month === 1 ? { month: 12, year: year - 1 } : { month: month - 1, year };
 };
 
 export default function ReportsPage() {
@@ -33,7 +34,7 @@ export default function ReportsPage() {
   const [report, setReport] = useState<{ month: number; year: number; data: Summary } | null>(null);
   const [error, setError] = useState("");
   const [issues, setIssues] = useState<{ invoice: string; message: string }[]>([]);
-  const summary = report?.data;
+  const summary = report?.month === month && report.year === year ? report.data : null;
   const [loading, setLoading] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const years = filingYears();
@@ -97,8 +98,12 @@ export default function ReportsPage() {
   const card = "rounded-[16px] border border-[#e4e6e3] bg-white p-5 md:p-6";
 
   const copy = async (label: string, value: string) => {
-    await navigator.clipboard.writeText(value);
-    setError(`${label} copied.`);
+    try {
+      await navigator.clipboard.writeText(value);
+      setError(`${label} copied.`);
+    } catch {
+      setError("Copy is unavailable. Select the figures in the row to copy them manually.");
+    }
   };
 
   return (
@@ -119,18 +124,18 @@ export default function ReportsPage() {
       {error && <p role="alert" className="mb-4 rounded-[12px] bg-[#fff1e8] px-4 py-3 text-[14px] text-[#9a3412]">{error}</p>}
       {issues.length > 0 && (
         <ul className="mb-4 list-disc space-y-1 rounded-[12px] bg-[#fff6df] px-8 py-3 text-[14px]">
-          {issues.map((issue, i) => <li key={i}>{issue.message} <Link href="/bills" className="underline">Fix on Bills</Link></li>)}
+          {issues.map((issue, i) => <li key={i}>{issue.message} <Link href={`/bills?direction=INCOME&year=${year}`} className="underline">Fix on Bills</Link></li>)}
         </ul>
       )}
 
       <div className={`${card} flex flex-wrap items-end gap-3`}>
         <label className="grid gap-1.5 text-[14px] font-medium">Month
-          <select value={month} onChange={(e) => setMonth(Number(e.target.value))} className="h-11 rounded-[10px] border border-[#d9dcd8] bg-white px-3 text-[15px] font-normal">
+          <select value={month} disabled={loading || downloading} onChange={(e) => { setMonth(Number(e.target.value)); setIssues([]); setError(""); setReport(null); }} className="h-11 rounded-[10px] border border-[#d9dcd8] bg-white px-3 text-[15px] font-normal">
             {months.map((m, i) => <option key={i} value={i + 1}>{m}</option>)}
           </select>
         </label>
         <label className="grid gap-1.5 text-[14px] font-medium">Year
-          <select value={year} onChange={(e) => setYear(Number(e.target.value))} className="h-11 rounded-[10px] border border-[#d9dcd8] bg-white px-3 text-[15px] font-normal">
+          <select value={year} disabled={loading || downloading} onChange={(e) => { setYear(Number(e.target.value)); setIssues([]); setError(""); setReport(null); }} className="h-11 rounded-[10px] border border-[#d9dcd8] bg-white px-3 text-[15px] font-normal">
             {years.map((y) => <option key={y} value={y}>{y}</option>)}
           </select>
         </label>
@@ -146,11 +151,12 @@ export default function ReportsPage() {
           {summary.statementUploaded && summary.unmatchedPurchases > 0 && (
             <p className="mt-2 text-[14px] text-[#9a3412]">{summary.unmatchedPurchases} purchase bills are not matched in GSTR-2B, so their credit is left out.</p>
           )}
-          <div className="mt-4 grid gap-3 md:grid-cols-[1fr_auto_1fr_auto_1fr] md:items-center">
+          {summary.pendingCreditReview > 0 && <p className="mt-2 text-[14px] text-[#9a3412]">{summary.pendingCreditReview} matched records need manual review for timing, eligibility or reverse charge. Their credit is excluded.</p>}
+          {summary.excludedSections.length > 0 && <p role="alert" className="mt-2 text-[14px] text-[#9a3412]">Partial estimate. Check these excluded GSTR-2B sections on the portal: {summary.excludedSections.join(", ")}.</p>}
+          {sum(summary.reverseChargeTax) !== 0 && <p className="mt-2 text-[14px]">Cash due includes {fmt(sum(summary.reverseChargeTax))} of reverse-charge tax. Confirm payment before claiming any related credit.</p>}
+          <div className="mt-4 grid gap-3 md:grid-cols-3">
             <Figure label="GST you collected on sales" value={fmt(collected)} note={`On sales of ${fmt(summary.outputTax.taxableValue)}`} />
-            <span className="hidden text-center text-[22px] text-[#7c817b] md:block" aria-hidden>−</span>
             <Figure label="Credit confirmed in GSTR-2B" value={fmt(credit)} note="Only matched bills" tone="green" />
-            <span className="hidden text-center text-[22px] text-[#7c817b] md:block" aria-hidden>=</span>
             <Figure label={owe > 0 ? "Estimated cash to pay" : "Nothing estimated to pay"} value={fmt(owe)} note="Copy the table below into GSTR-3B. Confirm on the portal." tone="dark" />
           </div>
         </section>
@@ -160,16 +166,19 @@ export default function ReportsPage() {
         <section className={`${card} mt-5`}>
           <h2 className="text-[16px] font-semibold">Copy these figures into GSTR-3B</h2>
           <p className="mt-1 text-[14px] text-[#5f635e]">The GST portal no longer accepts a separate 3B file from this app. Open GSTR-3B on gst.gov.in and type or paste each figure. Sales tax should match the GSTR-1 you filed.</p>
-          <table className="mt-4 w-full text-left text-[14px]">
-            <thead className="text-[13px] text-[#7c817b]"><tr><th className="py-1 font-normal">Table</th><th>CGST</th><th>SGST</th><th>IGST</th><th></th></tr></thead>
+          <div className="overflow-x-auto">
+          <table className="mt-4 w-full min-w-[520px] text-left text-[14px]">
+            <thead className="text-[13px] text-[#7c817b]"><tr><th className="py-1 font-normal">Table</th><th>IGST</th><th>CGST</th><th>SGST</th><th>Cess</th><th></th></tr></thead>
             <tbody className="tabular-nums">
               <CopyRow label="3.1 Outward tax" tax={summary.outputTax.total} onCopy={copy} />
+              <CopyRow label="3.1(d) Reverse charge" tax={summary.reverseChargeTax} onCopy={copy} />
               <CopyRow label="4A ITC available" tax={summary.itcAvailable.total} onCopy={copy} />
               <CopyRow label="4B ITC reversed" tax={summary.itcReversed} onCopy={copy} />
               <CopyRow label="4C Net ITC" tax={summary.netITC} onCopy={copy} />
               <CopyRow label="Tax payable in cash" tax={summary.netPayable} onCopy={copy} />
             </tbody>
           </table>
+          </div>
         </section>
       )}
 
@@ -198,13 +207,12 @@ function Figure({ label, value, note, tone }: { label: string; value: string; no
 }
 
 function CopyRow({ label, tax, onCopy }: { label: string; tax: Tax; onCopy: (label: string, value: string) => void }) {
-  const text = `${tax.cgst.toFixed(2)}\t${tax.sgst.toFixed(2)}\t${tax.igst.toFixed(2)}`;
+  const values = [tax.igst, tax.cgst, tax.sgst, tax.cess ?? 0].map((amount) => amount.toFixed(2));
+  const text = values.join("\t");
   return (
     <tr className="border-t border-[#eceeeb]">
       <td className="py-2">{label}</td>
-      <td>{tax.cgst.toFixed(2)}</td>
-      <td>{tax.sgst.toFixed(2)}</td>
-      <td>{tax.igst.toFixed(2)}</td>
+      {values.map((value, index) => <td key={index}>{value}</td>)}
       <td><button className="text-[13px] text-[#8a5a00] underline" onClick={() => void onCopy(label, text)}>Copy</button></td>
     </tr>
   );

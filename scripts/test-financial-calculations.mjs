@@ -4,6 +4,7 @@ import { computeGSTR3B } from "../src/lib/gstr3b.ts";
 import { generateGSTR1 } from "../src/lib/gstr1.ts";
 import { buildITRInput, computeAdvanceTax, computeITR, computePresumptive } from "../src/lib/itr/index.ts";
 import { financialYear, invoiceAmounts } from "../src/lib/billing-invoices.ts";
+import { parseCSV, parseTallyXML } from "../src/lib/bulk-import.ts";
 
 test("GSTR-1 applies the inter-state B2C threshold for the filing month", () => {
   const sale = {
@@ -34,8 +35,13 @@ test("GSTR-1 marks ordinary B2C sales as OE and splits HSN by rate", async () =>
   assert.equal(draft.hsn.hsn_b2c[0].rt, 18);
   assert.equal(draft.doc_issue.doc_det[0].docs[0].from, "INV-1");
   assert.equal(validateGstr1([sale]).length, 0);
-  assert.equal(validateGstr1([{ ...sale, buyerStateCode: "29", placeOfSupplyCode: "29", supplyType: "INTER_STATE" }]).length, 0);
-  assert.equal(validateGstr1([{ ...sale, buyerStateCode: "19", placeOfSupplyCode: "19", supplyType: "INTER_STATE" }]).length, 0);
+  const inter = { ...sale, supplyType: "INTER_STATE", totalIgst: 180, totalCgst: 0, totalSgst: 0,
+    lineItems: [{ ...sale.lineItems[0], igstAmount: 180, cgstAmount: 0, sgstAmount: 0 }] };
+  for (const pos of ["29", "19"]) {
+    assert.deepEqual(validateGstr1([{ ...inter, buyerStateCode: pos, placeOfSupplyCode: pos }]), []);
+  }
+  assert.ok(validateGstr1([{ ...inter, placeOfSupplyCode: "27" }]).some((issue) => issue.field === "placeOfSupply"));
+  assert.ok(validateGstr1([{ ...sale, subtotal: 800 }]).some((issue) => issue.field === "lineItems"));
   assert.ok(validateGstr1([{ ...sale, lineItems: [{ ...sale.lineItems[0], hsnCode: null }] }]).length > 0);
   const gapped = generateGSTR1(sale.sellerGstin, "032026", [
     sale,
@@ -45,6 +51,46 @@ test("GSTR-1 marks ordinary B2C sales as OE and splits HSN by rate", async () =>
   assert.equal(gapped.doc_issue.doc_det[0].docs[0].totnum, 1);
   assert.equal(gapped.doc_issue.doc_det[0].docs[1].from, "INV-3");
   assert.ok(validateGstr1([{ ...sale, supplyType: "INTER_STATE", buyerStateCode: null, sellerStateCode: "27" }]).some((issue) => issue.field === "placeOfSupply"));
+});
+
+test("CSV sales preserve party identity, explicit destination and gross vs taxable values", () => {
+  const parsed = parseCSV([
+    "date,type,invoice,party,party gstin,total,igst,pos,hsn",
+    '18/11/2026,Sales,KA-1,Buyer,29aabcu9603r1zj,"1,180.00",180,29,4820',
+    "18/11/2026, INCOME ,KA-2,Walk in,,1180,180,Karnataka,4820",
+    "18/11/2026,Sale,KA-3,Walk in,,1180,180,,4820",
+    "18/11/2026,Purchase,PU-1,Supplier,29aabcu9603r1zj,1180,180,,4820",
+    "18/11/2026,Receipt,RE-1,Company,,100,0,,",
+  ].join("\n"));
+  assert.deepEqual(parsed.transactions.map((row) => row.direction), ["INCOME", "INCOME", "INCOME", "EXPENSE"]);
+  assert.deepEqual(parsed.transactions.map((row) => row.placeOfSupplyCode), ["29", "29", null, null]);
+  assert.equal(parsed.transactions[0].buyerGstin, "29AABCU9603R1ZJ");
+  assert.equal(parsed.transactions[0].sellerGstin, null);
+  assert.equal(parsed.transactions[0].amount, 1000);
+  assert.equal(parsed.transactions[0].grandTotal, 1180);
+  assert.equal(parsed.errors.length, 1);
+  assert.equal(parseCSV("date,type,amount,tax\n18/11/2026,Sale,1000,180").success, false);
+  assert.equal(parseCSV("date,type,amount,igst,total\n18/11/2026,Sale,1000,180,1000").success, false);
+  for (const invalid of ["I80", "not applicable", "1e3", '"1,80"']) {
+    assert.equal(parseCSV(`date,type,amount,igst\n18/11/2026,Sale,1000,${invalid}`).success, false);
+  }
+  assert.equal(parseCSV('date,type,amount,igst\n18/11/2026,Sale,"₹1,23,456.00",0').transactions[0].amount, 123456);
+});
+
+test("Tally skips cancelled and receipt vouchers and respects the sale destination", () => {
+  const voucher = (type, extra = "") => `<VOUCHER VCHTYPE="${type}"><DATE>20261118</DATE><AMOUNT>1180</AMOUNT><PLACEOFSUPPLY>Karnataka</PLACEOFSUPPLY>${extra}</VOUCHER>`;
+  const result = parseTallyXML(voucher("Receipt") + voucher("Sales", "<ISCANCELLED>Yes</ISCANCELLED>") + voucher("Sales"));
+  assert.equal(result.transactions.length, 1);
+  assert.equal(result.transactions[0].direction, "INCOME");
+  assert.equal(result.transactions[0].placeOfSupplyCode, "29");
+});
+
+test("3B keeps reverse charge payable when no 2B credit is confirmed", () => {
+  const rcm = { documentType: "TAX_INVOICE", transactionDirection: "EXPENSE", reverseCharge: true, totalIgst: 180, totalCess: 10, itcEligible: true };
+  const result = computeGSTR3B([], [rcm], []);
+  assert.deepEqual(result.netITC, { cgst: 0, sgst: 0, igst: 0, cess: 0 });
+  assert.deepEqual(result.netPayable, { cgst: 0, sgst: 0, igst: 180, cess: 10 });
+  assert.deepEqual(result.reverseChargeTax, result.netPayable);
 });
 
 test("GSTR-3B gross credit and reversals leave eligible credit intact", () => {

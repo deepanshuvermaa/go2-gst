@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, Suspense } from "react";
+import { useState, useEffect, useCallback, useRef, Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Badge, Button, Input } from "@/components/ui";
@@ -12,6 +12,10 @@ interface LineItem {
   id: string;
   description: string | null;
   hsnCode: string | null;
+  sacCode: string | null;
+  productType: string;
+  unit: string | null;
+  cessAmount: string | null;
   quantity: string | null;
   unitPrice: string | null;
   taxableValue: string | null;
@@ -31,6 +35,9 @@ interface Bill {
   buyerGstin: string | null;
   buyerState: string | null;
   buyerStateCode: string | null;
+  placeOfSupplyCode: string | null;
+  reverseCharge: boolean;
+  totalCess: string | null;
   grandTotal: string | null;
   subtotal: string | null;
   totalCgst: string | null;
@@ -60,22 +67,31 @@ function BillsScreen() {
   const params = useSearchParams();
   const [bills, setBills] = useState<Bill[]>([]);
   const [loading, setLoading] = useState(true);
-  const [expanded, setExpanded] = useState<string | null>(null);
-  const [tab, setTab] = useState<"EXPENSE" | "INCOME">("EXPENSE");
+  const [expanded, setExpanded] = useState<string | null>(params.get("id"));
+  const pending = useRef<AbortController | null>(null);
+  const [tab, setTab] = useState<"EXPENSE" | "INCOME">(params.get("direction") === "INCOME" ? "INCOME" : "EXPENSE");
   const [query, setQuery] = useState("");
   const [month, setMonth] = useState("");
-  const [year, setYear] = useState(String(now.getFullYear()));
+  const [year, setYear] = useState(params.get("year") || String(now.getFullYear()));
   const [filterState, setFilterState] = useState(params.get("state") || "");
   const [filterSupply, setFilterSupply] = useState(params.get("supplyType") || "");
   const [filterProduct, setFilterProduct] = useState(params.get("productType") || "");
   const [filterVendor, setFilterVendor] = useState(params.get("vendorGstin") || params.get("q") || "");
   const [error, setError] = useState("");
   const [saving, setSaving] = useState(false);
+  const [pagination, setPagination] = useState({ filters: "", page: 1 });
+  const [pages, setPages] = useState(0);
+  const filters = JSON.stringify([tab, filterState, filterSupply, filterProduct, filterVendor, query, month, year]);
+  const page = pagination.filters === filters ? pagination.page : 1;
   const years = filingYears(now);
 
   const fetchBills = useCallback(() => {
+    pending.current?.abort();
+    const controller = new AbortController();
+    pending.current = controller;
     setLoading(true);
-    const search = new URLSearchParams({ limit: "200", direction: tab });
+    setError("");
+    const search = new URLSearchParams({ limit: "50", page: String(page), direction: tab });
     if (filterState) search.set("state", filterState);
     if (filterSupply) search.set("supplyType", filterSupply);
     if (filterProduct) search.set("productType", filterProduct);
@@ -84,14 +100,30 @@ function BillsScreen() {
     if (filterVendor.trim() && /^[0-9A-Z]{15}$/i.test(filterVendor.trim())) search.set("vendorGstin", filterVendor.trim().toUpperCase());
     if (year) search.set("year", year);
     if (month) search.set("month", month);
-    fetch(`/api/transactions?${search}`)
-      .then((r) => r.json())
-      .then((d) => setBills(d.transactions || []))
-      .catch(() => setError("Could not load your records."))
-      .finally(() => setLoading(false));
-  }, [tab, filterState, filterSupply, filterProduct, filterVendor, query, month, year]);
+    fetch(`/api/transactions?${search}`, { signal: controller.signal })
+      .then((r) => {
+        if (!r.ok) throw new Error("Could not load your records.");
+        return r.json();
+      })
+      .then((d) => {
+        if (controller.signal.aborted) return;
+        if (page > Math.max(1, d.pages)) {
+          setPagination({ filters, page: Math.max(1, d.pages) });
+          return;
+        }
+        setPages(d.pages);
+        setBills(d.transactions);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) { setBills([]); setError("Could not load your records. Try again."); }
+      })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+  }, [tab, filterState, filterSupply, filterProduct, filterVendor, query, month, year, filters, page]);
 
-  useEffect(() => { fetchBills(); }, [fetchBills]);
+  useEffect(() => {
+    fetchBills();
+    return () => pending.current?.abort();
+  }, [fetchBills]);
 
   const fmt = (n: number) =>
     new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR", maximumFractionDigits: 2 }).format(n);
@@ -109,36 +141,49 @@ function BillsScreen() {
       buyerGstin: String(form.get("buyerGstin") || "") || null,
       buyerState: String(form.get("buyerState") || ""),
       buyerStateCode: String(form.get("buyerStateCode") || ""),
-      placeOfSupplyCode: String(form.get("direction") || bill.transactionDirection) === "INCOME" ? String(form.get("buyerStateCode") || "") : undefined,
+      placeOfSupplyCode: bill.transactionDirection === "INCOME" ? String(form.get("placeOfSupplyCode") || form.get("buyerStateCode") || "") : undefined,
+      reverseCharge: form.get("reverseCharge") === "on",
       subtotal: String(form.get("subtotal") || ""),
       totalCgst: String(form.get("totalCgst") || ""),
       totalSgst: String(form.get("totalSgst") || ""),
       totalIgst: String(form.get("totalIgst") || ""),
+      totalCess: String(form.get("totalCess") || ""),
       grandTotal: String(form.get("grandTotal") || ""),
       transactionDirection: String(form.get("direction") || bill.transactionDirection),
       itcEligible: form.get("itcEligible") === "on",
-      lineItems: bill.lineItems.map((item, index) => ({
+      lineItems: bill.lineItems.length ? bill.lineItems.map((item, index) => ({
+        id: item.id,
         description: String(form.get(`desc-${index}`) || item.description || ""),
-        hsnCode: String(form.get(`hsn-${index}`) || item.hsnCode || ""),
+        hsnCode: item.sacCode && !item.hsnCode ? null : String(form.get(`hsn-${index}`) || ""),
+        sacCode: item.sacCode && !item.hsnCode ? String(form.get(`hsn-${index}`) || "") : item.sacCode,
+        unit: item.unit,
+        productType: item.productType,
+        unitPrice: item.unitPrice,
         quantity: String(form.get(`qty-${index}`) || item.quantity || "1"),
         taxableValue: String(form.get(`taxable-${index}`) || item.taxableValue || ""),
         gstRatePercent: String(form.get(`rate-${index}`) || item.gstRatePercent || "0"),
-        cgstAmount: item.cgstAmount,
-        sgstAmount: item.sgstAmount,
-        igstAmount: item.igstAmount,
-      })),
+        cgstAmount: form.get(bill.lineItems.length === 1 ? "totalCgst" : `cgst-${index}`),
+        sgstAmount: form.get(bill.lineItems.length === 1 ? "totalSgst" : `sgst-${index}`),
+        igstAmount: form.get(bill.lineItems.length === 1 ? "totalIgst" : `igst-${index}`),
+        cessAmount: form.get(bill.lineItems.length === 1 ? "totalCess" : `cess-${index}`),
+      })) : undefined,
     };
-    const res = await fetch(`/api/transactions/${bill.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
-    const data = await res.json().catch(() => ({}));
-    setSaving(false);
-    if (!res.ok) { setError(data.error || "Could not save this record."); return; }
-    fetchBills();
+    try {
+      const res = await fetch(`/api/transactions/${bill.id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setError(data.error || "Could not save this record."); return; }
+      fetchBills();
+    } catch {
+      setError("Could not confirm the save. Check your connection and reopen the bill.");
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function remove(id: string) {
     if (!confirm("Delete this record? This cannot be undone.")) return;
-    const res = await fetch(`/api/transactions/${id}`, { method: "DELETE" });
-    if (!res.ok) { setError("Could not delete this record."); return; }
+    const res = await fetch(`/api/transactions/${id}`, { method: "DELETE" }).catch(() => null);
+    if (!res?.ok) { setError("Could not confirm deletion. Check your connection and reopen Bills."); return; }
     fetchBills();
   }
 
@@ -181,7 +226,9 @@ function BillsScreen() {
         </div>
       </div>
 
-      {loading ? <div className="h-24 animate-pulse rounded-[10px] bg-[#fff6df]" /> : bills.length === 0 ? (
+      {loading ? <div className="h-24 animate-pulse rounded-[10px] bg-[#fff6df]" /> : error && !bills.length ? (
+        <Button variant="secondary" onClick={fetchBills}>Try again</Button>
+      ) : bills.length === 0 ? (
         <div className="rounded-[12px] bg-[#fff6df] p-8 text-center">
           <p className="text-[14px] text-[#5f635e]">{tab === "INCOME" ? "No sales recorded yet." : "No purchase bills yet."}</p>
         </div>
@@ -213,10 +260,13 @@ function BillsScreen() {
                     <Input name="buyerGstin" label="Customer GST number" defaultValue={bill.buyerGstin || ""} />
                     <Input name="buyerState" label="Customer state" defaultValue={bill.buyerState || ""} />
                     <Input name="buyerStateCode" label="Customer state code" defaultValue={bill.buyerStateCode || ""} />
+                    {bill.transactionDirection === "INCOME" && <Input name="placeOfSupplyCode" label="Place of supply code" defaultValue={bill.placeOfSupplyCode || ""} hint="Leave blank to use the customer state." />}
                     <Input name="subtotal" label="Amount before GST" defaultValue={bill.subtotal || ""} />
                     <Input name="totalCgst" label="CGST" defaultValue={bill.totalCgst || ""} />
                     <Input name="totalSgst" label="SGST" defaultValue={bill.totalSgst || ""} />
                     <Input name="totalIgst" label="IGST" defaultValue={bill.totalIgst || ""} />
+                    <Input name="totalCess" label="Cess" defaultValue={bill.totalCess || ""} />
+                    <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" name="reverseCharge" defaultChecked={bill.reverseCharge} /> Reverse charge applies</label>
                     <Input name="grandTotal" label="Total" defaultValue={bill.grandTotal || ""} />
                     <label className="grid gap-1.5 text-[13px] font-medium">This is a
                       <select name="direction" defaultValue={bill.transactionDirection} className="h-11 rounded-[10px] border border-[#e4e6e3] px-3">
@@ -225,7 +275,7 @@ function BillsScreen() {
                       </select>
                     </label>
                     {bill.transactionDirection === "EXPENSE" && (
-                      <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" name="itcEligible" defaultChecked={!!bill.itcEligible} /> GST on this bill can be claimed</label>
+                      <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" name="itcEligible" defaultChecked={!!bill.itcEligible} /> Include in estimated credit, subject to GSTR-2B</label>
                     )}
                   </div>
                   {bill.lineItems.map((item, index) => {
@@ -233,10 +283,16 @@ function BillsScreen() {
                     return (
                       <div key={item.id} className="grid gap-2 md:grid-cols-4">
                         <Input name={`desc-${index}`} label="Item" defaultValue={item.description || ""} />
-                        <Input name={`hsn-${index}`} label="HSN/SAC" defaultValue={item.hsnCode || ""} />
+                        <Input name={`hsn-${index}`} label="HSN/SAC" defaultValue={item.hsnCode || item.sacCode || ""} />
                         <Input name={`taxable-${index}`} label="Taxable value" defaultValue={item.taxableValue || ""} />
                         <Input name={`rate-${index}`} label="GST %" defaultValue={item.gstRatePercent || "0"} hint={warning || undefined} />
                         <input type="hidden" name={`qty-${index}`} value={item.quantity || "1"} />
+                        {bill.lineItems.length > 1 && <>
+                          <Input name={`cgst-${index}`} label="Item CGST" defaultValue={item.cgstAmount || ""} />
+                          <Input name={`sgst-${index}`} label="Item SGST" defaultValue={item.sgstAmount || ""} />
+                          <Input name={`igst-${index}`} label="Item IGST" defaultValue={item.igstAmount || ""} />
+                          <Input name={`cess-${index}`} label="Item cess" defaultValue={item.cessAmount || ""} />
+                        </>}
                       </div>
                     );
                   })}
@@ -248,6 +304,13 @@ function BillsScreen() {
               )}
             </div>
           ))}
+          {pages > 1 && (
+            <nav aria-label="Bill pages" className="flex items-center justify-between gap-2">
+              <Button variant="secondary" disabled={page === 1} onClick={() => setPagination({ filters, page: page - 1 })}>Previous</Button>
+              <span aria-live="polite">Page {page} of {pages}</span>
+              <Button variant="secondary" disabled={page === pages} onClick={() => setPagination({ filters, page: page + 1 })}>Next</Button>
+            </nav>
+          )}
         </div>
       )}
     </div>

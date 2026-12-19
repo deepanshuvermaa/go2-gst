@@ -3,7 +3,15 @@
  * Bank statements and GSTR-2B files are rejected here so they do not become bills.
  */
 
-import { looksLikeBankCsv, parseIndianAmount, parseIndianDate } from "./indian-parse";
+import { looksLikeBankCsv, parseIndianAmount, parseIndianDate, readDecimal } from "./indian-parse";
+import { isGstStateCode, STATE_CODES } from "./validate";
+
+function parseState(value?: string | null) {
+  if (!value) return null;
+  const code = value.trim().padStart(2, "0");
+  if (isGstStateCode(code)) return code;
+  return Object.entries(STATE_CODES).find(([, name]) => name.toLowerCase() === value.trim().toLowerCase())?.[0] ?? null;
+}
 
 export interface ImportedTransaction {
   invoiceNumber: string | null;
@@ -12,6 +20,7 @@ export interface ImportedTransaction {
   sellerGstin: string | null;
   buyerName: string | null;
   buyerGstin: string | null;
+  placeOfSupplyCode: string | null;
   description: string | null;
   amount: number;
   cgst: number;
@@ -62,38 +71,66 @@ export function parseCSV(content: string): ImportResult {
 
   for (let i = 1; i < lines.length; i++) {
     try {
+      if (!lines[i].trim()) continue;
       const values = splitCsvLine(lines[i]);
+      if (values.length !== headers.length) {
+        errors.push(`Row ${i + 1}: check the column count and quote amounts containing commas`);
+        continue;
+      }
       const row: Record<string, string> = {};
       headers.forEach((h, idx) => { row[h] = values[idx] || ""; });
 
-      const amount = Math.abs(parseIndianAmount(row.amount || row.debit || row.credit || row.total || row.value || "0"));
-      if (amount === 0) {
-        errors.push(`Row ${i + 1}: no amount`);
+      const type = (row.type || row.direction || row["voucher type"] || "").toLowerCase();
+      const sale = ["income", "sales", "sale"].includes(type);
+      if (!sale && !["", "expense", "expenses", "purchase", "purchases"].includes(type)) {
+        errors.push(`Row ${i + 1}: expected Sale or Purchase, not another voucher type`);
         continue;
       }
       const invoiceDate = parseIndianDate(row.date || row["invoice date"] || row["txn date"] || "");
-      if ((row.date || row["invoice date"] || row["txn date"]) && !invoiceDate) {
+      if (!invoiceDate) {
         errors.push(`Row ${i + 1}: date could not be read`);
         continue;
       }
 
-      const cgst = parseIndianAmount(row.cgst);
-      const sgst = parseIndianAmount(row.sgst);
-      const igst = parseIndianAmount(row.igst);
+      const amountOf = (value: string) => value ? readDecimal(value) ?? NaN : 0;
+      const cgst = amountOf(row.cgst);
+      const sgst = amountOf(row.sgst);
+      const igst = amountOf(row.igst);
+      const totalTax = cgst + sgst + igst;
+      const statedTax = row.tax || row["gst amount"];
+      const gross = row.total || row["grand total"] || row["gross amount"];
+      const base = row["taxable value"] || row.subtotal || row.amount || row.debit || row.credit || row.value;
+      const amount = base ? amountOf(base) : amountOf(gross) - totalTax;
+      const grandTotal = gross ? amountOf(gross) : amount + totalTax;
+      if (![amount, grandTotal, totalTax, amountOf(statedTax)].every(Number.isFinite) ||
+          amount <= 0 || [cgst, sgst, igst].some((n) => n < 0) || (igst && (cgst || sgst)) ||
+          (statedTax && Math.abs(amountOf(statedTax) - totalTax) > 0.005) ||
+          Math.abs(grandTotal - amount - totalTax) > 0.005) {
+        errors.push(`Row ${i + 1}: check taxable amount, CGST, SGST, IGST and total. Enter tax in separate columns.`);
+        continue;
+      }
+      const pos = row.pos || row["place of supply"] || row["place of supply code"] || row["buyer state code"];
+      const placeOfSupplyCode = parseState(pos);
+      if (pos && !placeOfSupplyCode) {
+        errors.push(`Row ${i + 1}: enter a valid place of supply code`);
+        continue;
+      }
+      const partyGstin = (row["party gstin"] || row.gstin || "").toUpperCase();
       transactions.push({
         invoiceNumber: row.invoice || row["invoice no"] || row["invoice number"] || row.voucher || null,
         invoiceDate,
-        sellerName: row.party || row.vendor || row["seller name"] || row.name || row.particular || null,
-        sellerGstin: row.gstin || row["seller gstin"] || row["party gstin"] || null,
-        buyerName: row.buyer || row["buyer name"] || ((row.type === "income" || row.type === "sales" || row.type === "sale") ? (row.party || row.name || null) : null),
-        buyerGstin: row["buyer gstin"] || ((row.type === "income" || row.type === "sales" || row.type === "sale") ? (row.gstin || row["party gstin"] || null) : null),
+        sellerName: sale ? null : row.party || row.vendor || row["seller name"] || row.name || row.particular || null,
+        sellerGstin: sale ? null : row["seller gstin"]?.toUpperCase() || partyGstin || null,
+        buyerName: sale ? row.buyer || row["buyer name"] || row.party || row.name || null : null,
+        buyerGstin: sale ? row["buyer gstin"]?.toUpperCase() || partyGstin || null : null,
+        placeOfSupplyCode,
         description: row.narration || row.description || row.particular || row.remarks || null,
         amount,
         cgst, sgst, igst,
-        totalTax: cgst + sgst + igst || parseIndianAmount(row.tax || row["gst amount"] || "0"),
-        grandTotal: parseIndianAmount(row.total || row["grand total"] || row["gross amount"] || "0") || (amount + cgst + sgst + igst),
+        totalTax,
+        grandTotal,
         category: row.category || row.group || row["ledger group"] || null,
-        direction: (row.type === "income" || row.type === "sales" || row.type === "sale") ? "INCOME" : "EXPENSE",
+        direction: sale ? "INCOME" : "EXPENSE",
         hsnCode: row.hsn || row["hsn code"] || row["hsn/sac"] || null,
       });
     } catch {
@@ -107,12 +144,12 @@ export function parseCSV(content: string): ImportResult {
 export function parseTallyXML(content: string): ImportResult {
   const transactions: ImportedTransaction[] = [];
   const errors: string[] = [];
-  const voucherRegex = /<VOUCHER[^>]*>([\s\S]*?)<\/VOUCHER>/gi;
+  const voucherRegex = /<VOUCHER\b([^>]*)>([\s\S]*?)<\/VOUCHER>/gi;
   let match;
 
   while ((match = voucherRegex.exec(content)) !== null) {
     try {
-      const voucher = match[1];
+      const voucher = match[2];
       const getTag = (tag: string) => {
         const m = voucher.match(new RegExp(`<${tag}[^>]*>([^<]*)<\/${tag}>`, "i"));
         return m ? m[1].trim() : null;
@@ -123,10 +160,18 @@ export function parseTallyXML(content: string): ImportResult {
       const partyGstin = getTag("PARTYGSTIN") || getTag("GSTIN") || getTag("PARTYGSTINNUMBER");
       const narration = getTag("NARRATION");
       const voucherNumber = getTag("VOUCHERNUMBER");
-      const voucherType = (getTag("VOUCHERTYPENAME") || "").toLowerCase();
+      const voucherType = (getTag("VOUCHERTYPENAME") || match[1].match(/\bVCHTYPE=["']([^"']+)/i)?.[1] || "").toLowerCase();
       const hsnMatch = voucher.match(/<(?:GSTHSNNAME|HSNCODE|HSN)[^>]*>([^<]*)<\/(?:GSTHSNNAME|HSNCODE|HSN)>/i);
       const hsnCode = hsnMatch?.[1]?.replace(/\s/g, "") || null;
-      if (voucherType.includes("receipt") || voucherType.includes("payment") || voucherType.includes("contra") || voucherType.includes("journal")) {
+      if (!/^(sales?|purchases?)\b/.test(voucherType) || /\b(order|return|cancelled)\b/.test(voucherType) || /^yes$/i.test(getTag("ISCANCELLED") || "")) {
+        errors.push(`Voucher ${voucherNumber || "(unnumbered)"}: skipped non-invoice or cancelled voucher`);
+        continue;
+      }
+      const invoiceDate = parseIndianDate(date);
+      const pos = getTag("PLACEOFSUPPLY");
+      const placeOfSupplyCode = parseState(pos);
+      if (!invoiceDate || (pos && !placeOfSupplyCode)) {
+        errors.push(`Voucher ${voucherNumber || "(unnumbered)"}: check date and place of supply`);
         continue;
       }
 
@@ -162,10 +207,11 @@ export function parseTallyXML(content: string): ImportResult {
         }
       }
 
-      const direction = voucherType.includes("sales") ? "INCOME" as const : "EXPENSE" as const;
+      const direction = voucherType.startsWith("sale") ? "INCOME" as const : "EXPENSE" as const;
       transactions.push({
         invoiceNumber: voucherNumber,
-        invoiceDate: parseIndianDate(date),
+        invoiceDate,
+        placeOfSupplyCode,
         sellerName: direction === "EXPENSE" ? partyName : null,
         sellerGstin: direction === "EXPENSE" ? partyGstin : null,
         buyerName: direction === "INCOME" ? partyName : null,

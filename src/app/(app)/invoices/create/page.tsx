@@ -4,6 +4,7 @@ import { useState, useEffect } from "react";
 import { Input, Button, Badge } from "@/components/ui";
 import { PageIntro } from "@/components/page-intro";
 import { gstRateWarning, parseGstRate } from "@/lib/gst-rates";
+import { stateCodeFromGstin } from "@/lib/validate";
 
 interface LineItem { description: string; hsnCode: string; quantity: string; rate: string; gstRate: string }
 interface CompanyProfile { name: string; gstin: string; address: string; city: string; state: string; stateCode: string; phone: string; email: string; bankName: string; bankAccount: string; bankIfsc: string; upiId: string }
@@ -39,7 +40,8 @@ export default function CreateInvoicePage() {
   const removeItem = (idx: number) => items.length > 1 && setItems(items.filter((_, i) => i !== idx));
 
   // Calculations
-  const isInterState = company?.stateCode && buyer.stateCode && company.stateCode !== buyer.stateCode;
+  const customerState = buyer.stateCode.trim() || stateCodeFromGstin(buyer.gstin);
+  const isInterState = company?.stateCode && customerState && company.stateCode !== customerState;
   const computedItems = items.map((item) => {
     const qty = parseFloat(item.quantity) || 0;
     const rate = parseFloat(item.rate) || 0;
@@ -64,7 +66,7 @@ export default function CreateInvoicePage() {
           invoiceNumber: invoiceNo,
           invoiceDate,
           seller: { name: company.name, gstin: company.gstin, address: `${company.address}, ${company.city}`, state: company.state, stateCode: company.stateCode, phone: company.phone, email: company.email },
-          buyer: { name: buyer.name, gstin: buyer.gstin || undefined, address: buyer.address, state: buyer.state, stateCode: buyer.stateCode },
+          buyer: { name: buyer.name, gstin: buyer.gstin.trim() || undefined, address: buyer.address, state: buyer.state, stateCode: customerState },
           items: computedItems.map((i) => ({ description: i.description, hsnCode: i.hsnCode, quantity: parseFloat(i.quantity) || 1, unit: "NOS", rate: parseFloat(i.rate) || 0, gstRate: parseGstRate(i.gstRate, 0) })),
           supplyType: isInterState ? "inter_state" : "intra_state",
           reverseCharge: false,
@@ -116,7 +118,7 @@ export default function CreateInvoicePage() {
         <Input label="Address" value={buyer.address} onChange={(e) => setBuyer({ ...buyer, address: e.target.value })} placeholder="Full address" />
         <div className="grid grid-cols-2 gap-3">
           <Input label="State" value={buyer.state} onChange={(e) => setBuyer({ ...buyer, state: e.target.value })} placeholder="Maharashtra" />
-          <Input label="State Code" value={buyer.stateCode} onChange={(e) => setBuyer({ ...buyer, stateCode: e.target.value })} placeholder="27" />
+          <Input label="State Code" value={buyer.stateCode} onChange={(e) => setBuyer({ ...buyer, stateCode: e.target.value })} placeholder={customerState || "27"} />
         </div>
       </div>
 

@@ -13,8 +13,11 @@ export async function GET(req: NextRequest) {
   const url = req.nextUrl;
   const month = url.searchParams.get("month") ? parseInt(url.searchParams.get("month")!) : undefined;
   const year = url.searchParams.get("year") ? parseInt(url.searchParams.get("year")!) : undefined;
-  const page = parseInt(url.searchParams.get("page") || "1");
-  const limit = Math.min(parseInt(url.searchParams.get("limit") || "20"), 200);
+  const page = Number(url.searchParams.get("page") || "1");
+  const limit = Math.min(Number(url.searchParams.get("limit") || "20"), 200);
+  if (!Number.isInteger(page) || page < 1 || !Number.isInteger(limit) || limit < 1 || page * limit > 2_147_483_647) {
+    return NextResponse.json({ error: "Invalid page or page size." }, { status: 400 });
+  }
   const state = url.searchParams.get("state");
   const supplyType = url.searchParams.get("supplyType");
   const productType = url.searchParams.get("productType");
@@ -49,10 +52,10 @@ export async function GET(req: NextRequest) {
   const [rows, total] = await Promise.all([
     db.transaction.findMany({
       where,
-      orderBy: { createdAt: "desc" },
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
       skip: (page - 1) * limit,
       take: limit,
-      include: { lineItems: true },
+      include: { lineItems: { orderBy: [{ slNo: "asc" }, { id: "asc" }] } },
       omit: { imageUrl: false },
     }),
     db.transaction.count({ where }),
@@ -105,23 +108,35 @@ export async function POST(req: NextRequest) {
     if (duplicate) throw new BillError(`This ${direction === "INCOME" ? "sale" : "bill"} is already recorded.`, 409);
 
     const org = auth.user.organization;
-    const buyerStateCode = direction === "INCOME" ? (patch.buyerStateCode || stateCodeFromGstin(patch.buyerGstin)) : org?.stateCode;
-    const sellerStateCode = direction === "INCOME" ? org?.stateCode : (patch.sellerStateCode || stateCodeFromGstin(patch.sellerGstin));
-    const interState = !!(org?.stateCode && (direction === "INCOME" ? buyerStateCode : sellerStateCode) && org.stateCode !== (direction === "INCOME" ? buyerStateCode : sellerStateCode));
-    const items = patch.lineItems?.length ? lineItemCreate(patch.lineItems) : [{
-      slNo: 1,
+    const orgState = org?.stateCode || stateCodeFromGstin(org?.gstin);
+    const buyerStateCode = direction === "INCOME" ? (patch.buyerStateCode || stateCodeFromGstin(patch.buyerGstin)) : orgState;
+    const sellerStateCode = direction === "INCOME" ? orgState : (patch.sellerStateCode || stateCodeFromGstin(patch.sellerGstin));
+    const placeOfSupplyCode = patch.placeOfSupplyCode || buyerStateCode;
+    const interState = sellerStateCode && placeOfSupplyCode ? sellerStateCode !== placeOfSupplyCode : !!patch.totalIgst || patch.supplyType === "INTER_STATE";
+    if (direction === "INCOME" && interState && !placeOfSupplyCode) {
+      throw new BillError("Enter the place of supply for an inter-state sale.");
+    }
+    if ((patch.supplyType === "INTER_STATE" || patch.supplyType === "INTRA_STATE") && interState !== (patch.supplyType === "INTER_STATE")) {
+      throw new BillError("Check the selected tax type and place of supply.");
+    }
+    if ((interState && (patch.totalCgst || patch.totalSgst)) || (!interState && patch.totalIgst)) {
+      throw new BillError("Check the party state and tax type. Use IGST for other-state supplies, CGST and SGST for same-state supplies.");
+    }
+    const items = lineItemCreate(patch.lineItems?.length ? patch.lineItems : [{
       description: patch.category || (direction === "INCOME" ? "Sale" : "Purchase"),
       hsnCode: typeof body.hsnCode === "string" ? body.hsnCode : null,
       quantity: 1,
-      unit: "NOS",
       taxableValue: patch.subtotal ?? 0,
-      gstRatePercent: Number(body.gstRatePercent) || 0,
+      gstRatePercent: body.gstRatePercent,
       cgstAmount: patch.totalCgst,
       sgstAmount: patch.totalSgst,
       igstAmount: patch.totalIgst,
-      lineTotal: patch.grandTotal ?? 0,
-    }];
-    const tax = (patch.totalCgst ?? 0) + (patch.totalSgst ?? 0) + (patch.totalIgst ?? 0);
+      cessAmount: patch.totalCess,
+    }]);
+    const tax = (patch.totalCgst ?? 0) + (patch.totalSgst ?? 0) + (patch.totalIgst ?? 0) + (patch.totalCess ?? 0);
+    if (patch.totalTax != null && Math.abs(patch.totalTax - tax) > 0.005) {
+      throw new BillError("The tax total must match CGST, SGST, IGST and cess.");
+    }
     const created = await db.transaction.create({
       data: {
         userId: auth.user.id,
@@ -138,13 +153,14 @@ export async function POST(req: NextRequest) {
         buyerGstin: direction === "INCOME" ? patch.buyerGstin : org?.gstin,
         buyerState: direction === "INCOME" ? patch.buyerState : org?.state,
         buyerStateCode,
-        placeOfSupplyCode: patch.placeOfSupplyCode ?? (direction === "INCOME" ? buyerStateCode : org?.stateCode),
+        placeOfSupplyCode,
         supplyType: patch.supplyType ?? (interState ? "INTER_STATE" : "INTRA_STATE"),
         reverseCharge: patch.reverseCharge ?? false,
         subtotal: patch.subtotal,
         totalCgst: patch.totalCgst,
         totalSgst: patch.totalSgst,
         totalIgst: patch.totalIgst,
+        totalCess: patch.totalCess,
         totalTax: patch.totalTax ?? tax,
         grandTotal: patch.grandTotal ?? (Number(patch.subtotal || 0) + tax),
         itcEligible: direction === "EXPENSE" ? (patch.itcEligible ?? !!patch.sellerGstin) : false,

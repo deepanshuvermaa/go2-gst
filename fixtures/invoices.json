@@ -4,11 +4,11 @@
     "document_type": "tax_invoice",
     "extracted": {
       "invoice_number": "CG-2026-001",
-      "seller": { "gstin": "27AAAAA0000A1Z5", "state_code": "27", "name": "Atlas Office Systems" },
-      "buyer": { "gstin": "29BBBBB0000B1Z6", "state_code": "29", "name": "Northstar Labs" },
+      "seller": { "gstin": "27AABCU9603R1ZN", "state_code": "27", "name": "Atlas Office Systems" },
+      "buyer": { "gstin": "29AABCU9603R1ZJ", "state_code": "29", "name": "Northstar Labs" },
       "suggested_category": "office equipment",
-      "line_items": [{ "description": "Laptop workstation", "hsn_code": "8471", "taxable_value": 100000, "gst_rate_percent": 18 }],
-      "totals": { "subtotal": 100000, "total_tax": 18000, "grand_total": 118000 }
+      "line_items": [{ "description": "Laptop workstation", "hsn_code": "8471", "taxable_value": 100000, "gst_rate_percent": 18, "igst_amount": 18000 }],
+      "totals": { "subtotal": 100000, "total_igst": 18000, "total_tax": 18000, "grand_total": 118000 }
     },
     "expected": { "itcEligible": true, "itcType": "capital_goods", "supplyType": "INTER_STATE", "minConfidence": 0.9 }
   },
@@ -17,12 +17,50 @@
     "document_type": "tax_invoice",
     "extracted": {
       "invoice_number": "FOOD-2026-007",
-      "seller": { "gstin": "27CCCCC0000C1Z7", "state_code": "27", "name": "Canteen Services" },
-      "buyer": { "gstin": "27DDDDD0000D1Z8", "state_code": "27", "name": "Northstar Labs" },
+      "seller": { "gstin": "27AABCU9603R1ZN", "state_code": "27", "name": "Canteen Services" },
+      "buyer": { "state_code": "27", "name": "Northstar Labs" },
       "suggested_category": "food & beverage",
-      "line_items": [{ "description": "Team lunch", "hsn_code": "9963", "taxable_value": 10000, "gst_rate_percent": 5 }],
+      "line_items": [{ "description": "Team lunch", "hsn_code": "9963", "taxable_value": 10000, "gst_rate_percent": 5, "cgst_amount": 250, "sgst_amount": 250 }],
       "totals": { "subtotal": 10000, "total_tax": 500, "grand_total": 10500 }
     },
     "expected": { "itcEligible": false, "itcType": null, "supplyType": "INTRA_STATE", "minConfidence": 0.75 }
+  },
+  {
+    "name": "explicit-destination-overrides-billing-state",
+    "document_type": "tax_invoice",
+    "extracted": {
+      "invoice_number": "POS-1", "seller": { "gstin": "27AABCU9603R1ZN" },
+      "buyer": { "state_code": "27" }, "place_of_supply_code": "29",
+      "totals": { "subtotal": 1000, "total_igst": 180, "total_tax": 180, "grand_total": 1180 }
+    },
+    "expected": { "itcEligible": true, "itcType": "inputs", "supplyType": "INTER_STATE", "minConfidence": 0.9 }
+  },
+  {
+    "name": "zero-tax-bill-of-supply",
+    "document_type": "bill_of_supply",
+    "extracted": {
+      "invoice_number": "EX-1", "seller": { "gstin": "27AABCU9603R1ZN" },
+      "totals": { "subtotal": 100, "total_tax": 0, "grand_total": 100 }
+    },
+    "expected": { "itcEligible": false, "itcType": null, "supplyType": "INTRA_STATE", "minConfidence": 0.85 }
+  },
+  {
+    "name": "invalid-checksum-is-not-eligible",
+    "document_type": "tax_invoice",
+    "extracted": {
+      "invoice_number": "BAD-1", "seller": { "gstin": "27AABCU9603R1ZX" },
+      "totals": { "grand_total": 118, "total_igst": 18 }
+    },
+    "expected": { "itcEligible": false, "itcType": null, "supplyType": "INTER_STATE", "minConfidence": 0.75, "warning": "seller GSTIN" }
+  },
+  {
+    "name": "zero-rate-tax-mismatch",
+    "document_type": "tax_invoice",
+    "extracted": {
+      "invoice_number": "ZERO-1", "seller": { "name": "Cash supplier" },
+      "line_items": [{ "taxable_value": 500, "gst_rate_percent": 0, "cgst_amount": 45 }],
+      "totals": { "subtotal": 500, "total_tax": 0, "grand_total": 545 }
+    },
+    "expected": { "itcEligible": false, "itcType": null, "supplyType": "INTRA_STATE", "minConfidence": 0.7, "warning": "mismatch" }
   }
 ]

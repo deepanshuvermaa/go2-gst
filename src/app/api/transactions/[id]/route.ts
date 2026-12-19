@@ -40,6 +40,10 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
     if (duplicate) throw new BillError("Another record already uses this invoice number.", 409);
 
     const data = Object.fromEntries(Object.entries(patch).filter(([key, value]) => key !== "lineItems" && value !== undefined));
+    if ([patch.totalCgst, patch.totalSgst, patch.totalIgst, patch.totalCess].some((value) => value !== undefined)) {
+      data.totalTax = ["totalCgst", "totalSgst", "totalIgst", "totalCess"].reduce((sum, key) =>
+        sum + Number((key in data ? data[key] : current[key as keyof typeof current]) ?? 0), 0);
+    }
     if (direction === "INCOME") data.itcEligible = false;
     const orgGstin = auth.user.organization?.gstin?.toUpperCase();
     const sellerGstin = (patch.sellerGstin === undefined ? current.sellerGstin : patch.sellerGstin)?.toUpperCase();
@@ -52,23 +56,42 @@ export async function PATCH(req: NextRequest, { params }: { params: Promise<{ id
       data.buyerName = patch.sellerName === undefined ? current.sellerName : patch.sellerName;
       data.buyerGstin = patch.sellerGstin === undefined ? current.sellerGstin : patch.sellerGstin;
       data.buyerState = patch.sellerState === undefined ? current.sellerState : patch.sellerState;
-      data.buyerStateCode = current.sellerStateCode;
-      data.placeOfSupplyCode = current.sellerStateCode ?? current.buyerStateCode ?? auth.user.organization?.stateCode;
+      data.buyerStateCode = current.sellerStateCode || stateCodeFromGstin(sellerGstin);
+      data.placeOfSupplyCode = patch.placeOfSupplyCode || data.buyerStateCode;
     } else if (direction === "INCOME") {
-      const nextBuyerGstin = (data.buyerGstin as string | null | undefined) ?? current.buyerGstin;
-      const nextBuyerState = (data.buyerStateCode as string | null | undefined) ?? current.buyerStateCode ?? stateCodeFromGstin(nextBuyerGstin);
-      if (nextBuyerState && data.buyerStateCode === undefined) data.buyerStateCode = nextBuyerState;
-      if (patch.placeOfSupplyCode === undefined && nextBuyerState) data.placeOfSupplyCode = nextBuyerState;
-      const orgState = auth.user.organization?.stateCode;
-      const pos = (data.placeOfSupplyCode as string | null | undefined) ?? current.placeOfSupplyCode ?? nextBuyerState;
+      const nextBuyerState = patch.buyerStateCode === undefined && patch.buyerGstin === undefined
+        ? current.buyerStateCode : patch.buyerStateCode || stateCodeFromGstin(buyerGstin);
+      const pos = patch.placeOfSupplyCode === undefined
+        ? current.placeOfSupplyCode || nextBuyerState : patch.placeOfSupplyCode || nextBuyerState;
+      data.buyerStateCode = nextBuyerState;
+      data.placeOfSupplyCode = pos;
+      const orgState = auth.user.organization?.stateCode || stateCodeFromGstin(orgGstin);
       if (patch.supplyType === undefined && orgState && pos && (current.supplyType === "INTRA_STATE" || current.supplyType === "INTER_STATE" || !current.supplyType)) {
         data.supplyType = pos === orgState ? "INTRA_STATE" : "INTER_STATE";
       }
     }
     const updated = await db.$transaction(async (tx) => {
       if (patch.lineItems) {
-        await tx.lineItem.deleteMany({ where: { transactionId: id } });
-        await tx.lineItem.createMany({ data: lineItemCreate(patch.lineItems).map((item) => ({ ...item, transactionId: id })) });
+        const items = lineItemCreate(patch.lineItems);
+        const ids = patch.lineItems.map((item) => item.id);
+        if (ids.some((itemId) => itemId !== undefined)) {
+          // The bill editor sends the complete set. Keep original IDs, discounts and rate metadata.
+          const existing = new Set(current.lineItems.map((item) => item.id));
+          if (ids.length !== existing.size || new Set(ids).size !== ids.length ||
+              ids.some((itemId) => typeof itemId !== "string" || !existing.has(itemId))) {
+            throw new BillError("The items have changed. Reopen the bill before saving.", 409);
+          }
+          for (const [index, item] of items.entries()) {
+            const { count } = await tx.lineItem.updateMany({
+              where: { transactionId: id, id: ids[index] as string },
+              data: item,
+            });
+            if (count !== 1) throw new BillError("Reopen the bill before saving.", 409);
+          }
+        } else {
+          await tx.lineItem.deleteMany({ where: { transactionId: id } });
+          if (items.length) await tx.lineItem.createMany({ data: items.map((item) => ({ ...item, transactionId: id })) });
+        }
       }
       return tx.transaction.update({ where: { id }, data, include: { lineItems: true } });
     });

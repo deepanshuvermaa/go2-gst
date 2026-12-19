@@ -1,7 +1,7 @@
 import type { Direction, Prisma, SupplyType } from "@prisma/client";
 import { db } from "./db";
-import { parseIndianDate } from "./indian-parse";
-import { validateGSTIN } from "./validate";
+import { parseIndianDate, readDecimal } from "./indian-parse";
+import { isGstStateCode, validateGSTIN } from "./validate";
 
 export class BillError extends Error {
   constructor(message: string, readonly status = 400) {
@@ -9,10 +9,12 @@ export class BillError extends Error {
   }
 }
 
-const money = (value: unknown) => {
-  if (value == null || value === "") return null;
-  const n = typeof value === "number" ? value : Number(String(value).replace(/[₹,\s]/g, ""));
-  return Number.isFinite(n) ? Math.round(n * 100) / 100 : null;
+const money = (value: unknown, decimals = 2) => {
+  if (value == null || (typeof value === "string" && !value.trim())) return null;
+  const n = readDecimal(value) ?? NaN;
+  const scaled = Math.round(n * 10 ** decimals);
+  if (!Number.isSafeInteger(scaled) || Math.abs(scaled) >= 1e12) throw new BillError("Enter a valid amount or quantity. No changes were saved.");
+  return scaled / 10 ** decimals;
 };
 
 const text = (value: unknown, max = 200) => (typeof value === "string" ? value.trim().slice(0, max) || null : null);
@@ -51,6 +53,7 @@ export async function findDuplicateBill(userId: string, input: Parameters<typeof
 }
 
 type LineInput = {
+  id?: unknown;
   description?: unknown;
   hsnCode?: unknown;
   quantity?: unknown;
@@ -60,18 +63,30 @@ type LineInput = {
   cgstAmount?: unknown;
   sgstAmount?: unknown;
   igstAmount?: unknown;
+  cessAmount?: unknown;
+  unitPrice?: unknown;
+  sacCode?: unknown;
+  productType?: unknown;
 };
 
 export function parseBillPatch(body: Record<string, unknown>) {
-  const invoiceDate = body.invoiceDate === null ? null : parseIndianDate(body.invoiceDate) ?? (typeof body.invoiceDate === "string" && /^\d{4}-\d{2}-\d{2}/.test(body.invoiceDate) ? body.invoiceDate.slice(0, 10) : undefined);
+  if (!body || typeof body !== "object" || Array.isArray(body)) throw new BillError("Enter bill details.");
+  if (body.lineItems !== undefined && !Array.isArray(body.lineItems)) throw new BillError("Check the items on this bill.");
+  const invoiceDate = body.invoiceDate === undefined ? undefined : parseIndianDate(body.invoiceDate);
   if (body.invoiceDate !== undefined && body.invoiceDate !== null && !invoiceDate) throw new BillError("Enter a valid bill date");
   const direction: Direction | undefined = body.transactionDirection === "INCOME" || body.transactionDirection === "EXPENSE" ? body.transactionDirection : undefined;
   const supplyType = typeof body.supplyType === "string" && ["INTRA_STATE", "INTER_STATE", "EXPORT", "SEZ_WITH_PAYMENT", "SEZ_WITHOUT_PAYMENT"].includes(body.supplyType)
     ? body.supplyType as SupplyType : undefined;
   const gstin = (value: unknown) => {
-    const raw = text(value, 15)?.toUpperCase() ?? null;
+    const raw = text(value, 16)?.toUpperCase() ?? null;
     if (raw && !validateGSTIN(raw).valid) throw new BillError("That GST number is not valid");
     return raw;
+  };
+  const state = (value: unknown) => {
+    if (value === undefined) return undefined;
+    const code = text(value, 3)?.padStart(2, "0") || null;
+    if (code && !isGstStateCode(code)) throw new BillError("Enter a valid GST state code");
+    return code;
   };
 
   return {
@@ -80,12 +95,12 @@ export function parseBillPatch(body: Record<string, unknown>) {
     sellerName: body.sellerName === undefined ? undefined : text(body.sellerName),
     sellerGstin: body.sellerGstin === undefined ? undefined : gstin(body.sellerGstin),
     sellerState: body.sellerState === undefined ? undefined : text(body.sellerState, 80),
-    sellerStateCode: body.sellerStateCode === undefined ? undefined : text(body.sellerStateCode, 2),
+    sellerStateCode: state(body.sellerStateCode),
     buyerName: body.buyerName === undefined ? undefined : text(body.buyerName),
     buyerGstin: body.buyerGstin === undefined ? undefined : gstin(body.buyerGstin),
     buyerState: body.buyerState === undefined ? undefined : text(body.buyerState, 80),
-    buyerStateCode: body.buyerStateCode === undefined ? undefined : text(body.buyerStateCode, 2),
-    placeOfSupplyCode: body.placeOfSupplyCode === undefined ? undefined : text(body.placeOfSupplyCode, 2),
+    buyerStateCode: state(body.buyerStateCode),
+    placeOfSupplyCode: state(body.placeOfSupplyCode),
     supplyType,
     reverseCharge: typeof body.reverseCharge === "boolean" ? body.reverseCharge : undefined,
     transactionDirection: direction,
@@ -103,24 +118,32 @@ export function parseBillPatch(body: Record<string, unknown>) {
 }
 
 export function lineItemCreate(items: LineInput[]) {
-  return items.slice(0, 50).map((item, index) => {
+  if (items.length > 500) throw new BillError("A bill can have at most 500 items. No changes were saved.");
+  return items.map((item, index) => {
+    if (!item || typeof item !== "object" || Array.isArray(item)) throw new BillError(`Check item ${index + 1}.`);
     const taxable = money(item.taxableValue) ?? 0;
     const rate = money(item.gstRatePercent) ?? 0;
+    if (rate < 0 || rate > 100) throw new BillError(`Check the GST rate on item ${index + 1}.`);
     const cgst = money(item.cgstAmount);
     const sgst = money(item.sgstAmount);
     const igst = money(item.igstAmount);
+    const cess = money(item.cessAmount);
     return {
       slNo: index + 1,
       description: text(item.description, 200),
       hsnCode: text(item.hsnCode, 8),
-      quantity: money(item.quantity) ?? 1,
+      sacCode: text(item.sacCode, 8),
+      productType: item.productType === "SERVICES" ? "SERVICES" as const : "GOODS" as const,
+      unitPrice: money(item.unitPrice),
+      quantity: money(item.quantity, 4) ?? 1,
       unit: text(item.unit, 12) ?? "NOS",
       taxableValue: taxable,
       gstRatePercent: rate,
       cgstAmount: cgst,
       sgstAmount: sgst,
       igstAmount: igst,
-      lineTotal: taxable + (cgst ?? 0) + (sgst ?? 0) + (igst ?? 0),
+      cessAmount: cess,
+      lineTotal: taxable + (cgst ?? 0) + (sgst ?? 0) + (igst ?? 0) + (cess ?? 0),
     };
   });
 }

@@ -56,7 +56,8 @@ interface GSTR3BSummary {
 
 export function computeGSTR3B(
   salesTransactions: TaxTransaction[],
-  purchaseTransactions: TaxTransaction[]
+  purchaseTransactions: TaxTransaction[],
+  creditCandidates: TaxTransaction[] = purchaseTransactions
 ): GSTR3BSummary {
   // 3.1 - Output tax from sales
   // Under reverse charge the recipient pays the tax, so it is not our output tax.
@@ -64,8 +65,10 @@ export function computeGSTR3B(
   const outputTax = computeOutputTax(sales);
 
   const purchases = purchaseTransactions.filter((t) => t.transactionDirection === "EXPENSE");
-  const eligible = purchases.filter((t) => t.itcEligible && !t.itcBlockedReason);
-  const blocked = purchases.filter((t) => t.itcBlockedReason?.startsWith("Blocked under Section 17(5):"));
+  // Matching restricts the credit side only. It must never remove a cash liability.
+  const candidates = creditCandidates.filter((t) => t.transactionDirection === "EXPENSE");
+  const eligible = candidates.filter((t) => t.itcEligible && !t.itcBlockedReason);
+  const blocked = candidates.filter((t) => t.itcBlockedReason?.startsWith("Blocked under Section 17(5):"));
   // The captured-document estimate includes section 17(5) amounts in gross
   // credit and reverses them once. Portal reconciliation is still required.
   const itcAvailable = computeITC([...eligible, ...blocked]);
@@ -108,12 +111,7 @@ function computeOutputTax(txns: TaxTransaction[]) {
     taxableValue: txns.reduce((s, t) => s + noteSign(t) * Math.abs(t.subtotal || 0), 0),
     interState: interTax,
     intraState: intraTax,
-    total: {
-      cgst: interTax.cgst + intraTax.cgst,
-      sgst: interTax.sgst + intraTax.sgst,
-      igst: interTax.igst + intraTax.igst,
-      cess: interTax.cess + intraTax.cess,
-    },
+    total: sumTax(txns),
   };
 }
 

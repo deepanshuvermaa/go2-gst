@@ -59,7 +59,7 @@ function mapSale(t: {
   };
 }
 
-export async function readGstr1(tx: DatabaseReader, userId: string, invoiceDate: DateRange, gstin: string, filingPeriod: string, take?: number) {
+export async function inspectGstr1(tx: DatabaseReader, userId: string, invoiceDate: DateRange, gstin: string, filingPeriod: string, take?: number) {
   const transactions = await tx.transaction.findMany({
     where: { userId, transactionDirection: "INCOME", invoiceDate },
     orderBy: { id: "asc" },
@@ -69,17 +69,8 @@ export async function readGstr1(tx: DatabaseReader, userId: string, invoiceDate:
 
   checkLimit(transactions.length, take);
   const mapped = transactions.map(mapSale);
-  return generateGSTR1(gstin, filingPeriod, mapped);
-}
-
-export async function inspectGstr1(tx: DatabaseReader, userId: string, invoiceDate: DateRange, gstin: string, filingPeriod: string) {
-  const transactions = await tx.transaction.findMany({
-    where: { userId, transactionDirection: "INCOME", invoiceDate },
-    orderBy: { id: "asc" },
-    include: { lineItems: { orderBy: { id: "asc" } } },
-  });
-  const mapped = transactions.map(mapSale);
-  return { json: generateGSTR1(gstin, filingPeriod, mapped), issues: validateGstr1(mapped), saleCount: mapped.length };
+  const issues = validateGstr1(mapped);
+  return { json: issues.length ? null : generateGSTR1(gstin, filingPeriod, mapped), issues, saleCount: mapped.length };
 }
 
 export async function readGstr3b(tx: DatabaseReader, userId: string, invoiceDate: DateRange, take?: number) {
@@ -110,17 +101,25 @@ export async function readGstr3b(tx: DatabaseReader, userId: string, invoiceDate
   const purchases = mapped.filter((t) => t.transactionDirection === "EXPENSE");
   const profile = await tx.organization.findFirst({ where: { ownerId: userId }, select: { gstin: true } });
   const gstin = normalizeGSTIN(profile?.gstin);
-  const report = gstin ? await findReport(userId, gstin, periodKey(invoiceDate), tx as never).catch(() => null) : null;
-  const matchedIds = new Set((report?.rows ?? []).flatMap((row) => row.status === "matched" ? row.books.map((book) => book.bookId).filter((id): id is string => !!id) : []));
-  const confirmed = report ? purchases.filter((purchase) => matchedIds.has(purchase.id)) : [];
-  const summary = computeGSTR3B(sales, report ? confirmed : []);
+  const period = periodKey(invoiceDate);
+  const report = gstin ? await findReport(userId, gstin, period, tx) : null;
+  const matches = (report?.rows ?? []).filter((row) => row.status === "matched");
+  const matchedIds = new Set(matches.map((row) => row.books[0].bookId));
+  const availableIds = new Set(matches
+    .filter((row) => row.statement[0].eligible === true && !row.statement[0].reverseCharge)
+    .map((row) => row.books[0].bookId));
+  const confirmed = purchases.filter((purchase) => availableIds.has(purchase.id));
+  const summary = computeGSTR3B(sales, purchases, confirmed);
   const booksCredit = computeGSTR3B(sales, purchases);
 
   return {
     ...summary,
     creditSource: report ? "gstr2b" as const : "unconfirmed" as const,
     booksCredit: booksCredit.netITC,
-    unmatchedPurchases: report ? purchases.length - confirmed.length : purchases.length,
+    unmatchedPurchases: purchases.filter((purchase) => !matchedIds.has(purchase.id)).length,
+    pendingCreditReview: matches.filter((row) => !availableIds.has(row.books[0].bookId) ||
+      !row.books[0].date.startsWith(period)).length,
+    excludedSections: report?.excluded ?? [],
     statementUploaded: !!report,
   };
 }
