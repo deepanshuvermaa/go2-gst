@@ -42,7 +42,7 @@ interface LineItem {
 }
 
 type InvoiceType = "B2B" | "B2CL" | "B2CS" | "CDNR" | "CDNUR";
-export type Gstr1Issue = { invoice: string; field: string; message: string };
+type Gstr1Issue = { invoice: string; field: string; message: string };
 
 function classifyInvoice(txn: Transaction, b2cLargeThreshold: number): InvoiceType {
   const isCreditNote = txn.documentType === "CREDIT_NOTE" || txn.documentType === "DEBIT_NOTE";

@@ -1,11 +1,11 @@
 import type { IconName } from "@/components/ui/icon";
 import type { FeatureKey } from "@/lib/features";
 
-export type NavItem = { href: string; label: string; icon: IconName; feature?: FeatureKey };
+type NavItem = { href: string; label: string; icon: IconName; feature?: FeatureKey };
 
 // Named for what a business owner wants to do, not for the form names the tax
 // department uses. Grouped in the order they usually do it.
-export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
+const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   { title: "Start", items: [
     { href: "/dashboard", label: "Home", icon: "dashboard" },
     { href: "/scan", label: "Scan a bill", icon: "scan", feature: "scan" },
@@ -39,7 +39,7 @@ export const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   ] },
 ];
 
-export const ADMIN_ITEM: NavItem = { href: "/admin", label: "Admin console", icon: "users" };
+const ADMIN_ITEM: NavItem = { href: "/admin", label: "Admin console", icon: "users" };
 
 export type Me = { name: string | null; role: string; plan: string; disabledFeatures: string[] };
 

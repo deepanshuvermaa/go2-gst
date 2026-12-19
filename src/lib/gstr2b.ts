@@ -38,7 +38,7 @@ export function normalizeGSTIN(value: unknown) {
   return gstin && validateGSTIN(gstin).valid ? gstin : null;
 }
 
-export function statementDate(value: unknown) {
+function statementDate(value: unknown) {
   if (typeof value !== "string") return null;
   const source = value.trim();
   const gst = /^(\d{2})[-/](\d{2})[-/](20\d{2})$/.exec(source);
@@ -149,7 +149,7 @@ export function parseGstr2b(input: unknown): Statement {
   return { gstin, period, documents, excluded: [...new Set(excluded)].sort() };
 }
 
-export const reconStatuses = ["matched", "mismatch", "missing_in_books", "missing_in_2b", "review"] as const;
+const reconStatuses = ["matched", "mismatch", "missing_in_books", "missing_in_2b", "review"] as const;
 type ReconStatus = typeof reconStatuses[number];
 type Row = {
   status: ReconStatus; books: ReconDocument[]; statement: ReconDocument[];

@@ -3,7 +3,7 @@
  * Top 200 most-used HSN codes with descriptions and default GST rates
  */
 
-export interface HSNEntry {
+interface HSNEntry {
   code: string;
   description: string;
   rate: number; // GST rate %
@@ -92,15 +92,6 @@ export function searchHSN(query: string, limit = 10): HSNEntry[] {
   return [...byCode, ...byDesc].slice(0, limit);
 }
 
-export function getHSNByCode(code: string): HSNEntry | undefined {
-  return HSN_DATABASE.find((h) => h.code === code);
-}
-
-export function getDefaultRate(code: string): number | null {
-  const entry = getHSNByCode(code);
-  return entry ? entry.rate : null;
-}
-
 // ─── Indian Number Formatting ───
 
 export function formatINR(amount: number, showSymbol = true): string {
@@ -129,14 +120,6 @@ export function formatINR(amount: number, showSymbol = true): string {
   const result = decPart === "00" ? formatted : `${formatted}.${decPart}`;
   const signed = isNegative ? `-${result}` : result;
   return showSymbol ? `₹${signed}` : signed;
-}
-
-export function formatINRCompact(amount: number): string {
-  const abs = Math.abs(amount);
-  if (abs >= 10000000) return `₹${(amount / 10000000).toFixed(1)}Cr`;
-  if (abs >= 100000) return `₹${(amount / 100000).toFixed(1)}L`;
-  if (abs >= 1000) return `₹${(amount / 1000).toFixed(1)}K`;
-  return formatINR(amount);
 }
 
 const ONES = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];

@@ -125,7 +125,7 @@ interface ValidationResult {
   corrections: Record<string, any>;
 }
 
-export function validateExtraction(extracted: any, docType: string): ValidationResult {
+export function validateExtraction(extracted: any): ValidationResult {
   const warnings: string[] = [];
   const corrections: Record<string, any> = {};
 
@@ -180,7 +180,7 @@ export function validateExtraction(extracted: any, docType: string): ValidationR
 
 // ─── Stage 4: Decide ────────────────────────────────────────────────────────
 
-export interface PipelineDecision {
+interface PipelineDecision {
   itc_eligible: boolean;
   itc_type: string | null;
   itc_blocked_reason: string | null;
@@ -245,7 +245,7 @@ export function decideITC(extracted: any, docType: string, warnings: string[]): 
 
 // ─── Full Pipeline ──────────────────────────────────────────────────────────
 
-export interface PipelineResult {
+interface PipelineResult {
   classification: { document_type: string; language: string; confidence: number };
   extraction: any;
   validation: ValidationResult;
@@ -264,7 +264,7 @@ export async function extractInvoice(content: string | object[], complete: Compl
   const extraction = await extractFields(complete, content);
 
   // Stage 3
-  const validation = validateExtraction(extraction, classification.document_type);
+  const validation = validateExtraction(extraction);
 
   // Apply corrections from validation
   if (validation.corrections.supply_type) {

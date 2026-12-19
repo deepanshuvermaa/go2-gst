@@ -21,7 +21,6 @@ import type {
   Regime,
   RegimeResult,
   ITRComputationResult,
-  IncomeHeads,
   Deductions,
 } from "./types";
 

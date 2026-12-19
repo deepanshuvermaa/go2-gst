@@ -4,7 +4,7 @@
  * Each insight has: type, severity, title, explanation (simple language), action, and savings amount.
  */
 
-export interface TaxInsight {
+interface TaxInsight {
   type: "itc_exception" | "hsn_rate" | "vendor_alert" | "rcm" | "itc_expiry" | "scheme" | "credit_note" | "restructure";
   severity: "high" | "medium" | "low";
   title: string;
@@ -251,7 +251,7 @@ export function analyzeTransaction(tx: {
 
 // ─── Aggregate Insights for Dashboard ────────────────────────────────────────
 
-export interface SavingsSummary {
+interface SavingsSummary {
   totalSaved: number;
   totalAtRisk: number;
   totalLost: number;
@@ -291,7 +291,7 @@ export function computeSavingsSummary(allInsights: { txId: string; insights: Tax
 
 // ─── Scheme Optimizer ────────────────────────────────────────────────────────
 
-export interface SchemeRecommendation {
+interface SchemeRecommendation {
   currentScheme: "regular" | "composition";
   recommendedScheme: "regular" | "composition" | "no_change";
   annualTurnover: number;

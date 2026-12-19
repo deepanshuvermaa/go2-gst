@@ -2,6 +2,9 @@
   "name": "go2gst",
   "version": "0.1.0",
   "private": true,
+  "knip": {
+    "entry": ["public/sw.js"]
+  },
   "scripts": {
     "dev": "next dev",
     "dev:local": "node scripts/start-local.mjs",
@@ -12,9 +15,11 @@
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:push": "prisma db push",
-    "test": "prisma generate && tsx scripts/test-invoice-corpus.ts",
-    "test:groq": "node --import tsx scripts/test-groq-vision.mjs",
-    "test:vision": "node --import tsx scripts/test-groq-vision.mjs",
+    "test": "tsx tests/test-invoice-corpus.ts && node --import tsx --test tests/test-ai-provider.mjs tests/test-calculators.mjs tests/test-financial-calculations.mjs tests/test-gstr2b.mjs tests/test-operational-errors.mjs tests/test-tax-assistant.mjs",
+    "test:db": "node tests/test-phase0-upgrade.mjs && node --import tsx --test tests/test-capture.mjs",
+    "test:app": "node tests/test-firebase-auth.mjs",
+    "test:vision": "node --import tsx scripts/check-vision.mjs",
+    "db:migrate-documents": "tsx scripts/migrate-legacy-documents.ts",
     "check:launch": "node --import tsx scripts/check-launch.mjs",
     "jobs:account-deletions": "node --import tsx scripts/process-account-deletions.ts"
   },
@@ -26,8 +31,6 @@
     "@types/react": "^19.2.15",
     "@types/react-dom": "^19.2.3",
     "dotenv": "^17.4.2",
-    "eslint": "^9.39.4",
-    "eslint-config-next": "^16.4.6",
     "firebase": "^12.13.0",
     "firebase-admin": "^13.10.0",
     "lucide-react": "^1.88.0",

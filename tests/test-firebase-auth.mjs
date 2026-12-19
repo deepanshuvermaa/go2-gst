@@ -16,13 +16,13 @@ for (const key of [
 }
 
 const command = "npm exec --yes --package=firebase-tools@15.37.0 -- firebase emulators:exec --only auth " +
-  '--project demo-go2gst --config scripts/firebase-emulator.json "node --test --test-reporter=dot scripts/test-tenant-isolation.mjs"';
+  '--project demo-go2gst --config tests/firebase-emulator.json "node --test --test-reporter=dot tests/test-tenant-isolation.mjs"';
 const result = spawnSync(command, {
   env,
   shell: true,
   windowsHide: true,
   // Includes npm startup, all standalone API tests and emulator shutdown.
-  timeout: 360_000,
+  timeout: process.platform === "win32" ? 720_000 : 360_000,
   encoding: "utf8",
 });
 

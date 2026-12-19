@@ -17,7 +17,7 @@
 import { PdfPageLimitError, pdfExtractText } from "./pdf-text";
 import { categorizeTransaction, detectBank } from "./bank-parser";
 
-export interface ExtractedTxn {
+interface ExtractedTxn {
   date: string;
   description: string;
   reference: string;
@@ -30,7 +30,7 @@ export interface ExtractedTxn {
   balanceVerified: boolean;
 }
 
-export interface Reconciliation {
+interface Reconciliation {
   /** opening + credits − debits ≈ closing */
   statementBalanced: boolean;
   openingBalance: number;
@@ -42,7 +42,7 @@ export interface Reconciliation {
   confidence: number; // 0..1 — share of rows whose amount matched the balance delta
 }
 
-export interface ExtractResult {
+interface ExtractResult {
   ok: boolean;
   needsPassword?: boolean;
   wrongPassword?: boolean;

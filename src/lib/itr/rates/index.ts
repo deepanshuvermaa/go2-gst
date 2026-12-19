@@ -97,12 +97,3 @@ export function resolveRates(assessmentYear: string): RateConfig {
   }
   return cfg;
 }
-
-export function availableAssessmentYears(): string[] {
-  return Object.keys(REGISTRY).sort().reverse();
-}
-
-/** FY "2025-26" ↔ AY "2026-27" helpers. */
-export function financialYearForAY(assessmentYear: string): string {
-  return resolveRates(assessmentYear).financialYear;
-}

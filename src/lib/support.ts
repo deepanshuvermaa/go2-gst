@@ -1,4 +1,4 @@
-export type SupportContact = {
+type SupportContact = {
   email: string | null;
   whatsapp: string | null;
 };

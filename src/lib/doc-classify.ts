@@ -1,12 +1,6 @@
-/**
- * Go2GST Document Classification Engine
- * Pattern-based + learning classifier for vendors, document types, and categories
- * Improves accuracy with every user correction
- */
+type DocumentClass = "tax_invoice" | "bill_of_supply" | "credit_note" | "debit_note" | "receipt" | "bank_statement" | "salary_slip" | "delivery_challan" | "proforma" | "upi_screenshot" | "unknown";
 
-export type DocumentClass = "tax_invoice" | "bill_of_supply" | "credit_note" | "debit_note" | "receipt" | "bank_statement" | "salary_slip" | "delivery_challan" | "proforma" | "upi_screenshot" | "unknown";
-
-export interface ClassificationResult {
+interface ClassificationResult {
   documentType: DocumentClass;
   documentTypeConfidence: number;
   vendor: { name: string; gstin: string | null; confidence: number } | null;
@@ -30,7 +24,7 @@ const DOC_TYPE_PATTERNS: { type: DocumentClass; patterns: RegExp[]; weight: numb
   { type: "upi_screenshot", patterns: [/upi|google\s*pay|phonepe|paytm/i, /transaction\s*id/i, /utr/i], weight: 1.1 },
 ];
 
-export function classifyDocumentType(text: string): { type: DocumentClass; confidence: number } {
+function classifyDocumentType(text: string): { type: DocumentClass; confidence: number } {
   let bestType: DocumentClass = "unknown";
   let bestScore = 0;
 
@@ -53,30 +47,6 @@ export function classifyDocumentType(text: string): { type: DocumentClass; confi
 
 const GSTIN_REGEX = /\d{2}[A-Z]{5}\d{4}[A-Z]\d[Z][A-Z\d]/g;
 
-export function detectVendor(text: string, knownVendors: { name: string; gstin: string; patterns: string[] }[]): ClassificationResult["vendor"] {
-  // Extract GSTINs from text
-  const gstins = Array.from(text.matchAll(GSTIN_REGEX)).map((m) => m[0]);
-
-  // Match against known vendors
-  for (const vendor of knownVendors) {
-    if (gstins.includes(vendor.gstin)) {
-      return { name: vendor.name, gstin: vendor.gstin, confidence: 0.98 };
-    }
-    for (const pattern of vendor.patterns) {
-      if (text.toLowerCase().includes(pattern.toLowerCase())) {
-        return { name: vendor.name, gstin: vendor.gstin, confidence: 0.85 };
-      }
-    }
-  }
-
-  // If GSTIN found but no known vendor, return partial match
-  if (gstins.length > 0) {
-    return { name: "", gstin: gstins[0], confidence: 0.6 };
-  }
-
-  return null;
-}
-
 // ─── Category Classification ───
 
 const CATEGORY_PATTERNS: { category: string; keywords: string[] }[] = [
@@ -96,7 +66,7 @@ const CATEGORY_PATTERNS: { category: string; keywords: string[] }[] = [
   { category: "medical", keywords: ["hospital", "medical", "pharmacy", "medicine", "doctor", "clinic"] },
 ];
 
-export function classifyCategory(text: string): { category: string; confidence: number } {
+function classifyCategory(text: string): { category: string; confidence: number } {
   const lower = text.toLowerCase();
   let bestCategory = "other";
   let bestScore = 0;
@@ -118,9 +88,10 @@ export function classifyCategory(text: string): { category: string; confidence: 
 
 // ─── Full Classification Pipeline ───
 
-export function classifyDocument(text: string, knownVendors: { name: string; gstin: string; patterns: string[] }[] = []): ClassificationResult {
+export function classifyDocument(text: string): ClassificationResult {
   const { type, confidence: typeConf } = classifyDocumentType(text);
-  const vendor = detectVendor(text, knownVendors);
+  const gstin = text.match(GSTIN_REGEX)?.[0];
+  const vendor = gstin ? { name: "", gstin, confidence: 0.6 } : null;
   const { category, confidence: catConf } = classifyCategory(text);
 
   const tags: string[] = [];
@@ -136,30 +107,4 @@ export function classifyDocument(text: string, knownVendors: { name: string; gst
     categoryConfidence: catConf,
     suggestedTags: tags,
   };
-}
-
-// ─── Learning: Store corrections to improve future classification ───
-
-interface CorrectionEntry {
-  textSnippet: string; // first 200 chars
-  correctedCategory: string;
-  correctedType: DocumentClass;
-  vendorGstin: string | null;
-  timestamp: number;
-}
-
-const corrections: CorrectionEntry[] = [];
-
-export function recordCorrection(text: string, category: string, type: DocumentClass, vendorGstin: string | null) {
-  corrections.push({
-    textSnippet: text.slice(0, 200).toLowerCase(),
-    correctedCategory: category,
-    correctedType: type,
-    vendorGstin: vendorGstin,
-    timestamp: Date.now(),
-  });
-}
-
-export function getLearnedPatterns(): CorrectionEntry[] {
-  return corrections;
 }

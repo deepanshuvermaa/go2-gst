@@ -6,7 +6,7 @@ import { AIUnavailableError } from '../src/lib/ai-provider'
 type Case = { name: string; document_type: string; extracted: unknown; expected: { itcEligible: boolean; itcType: string | null; supplyType: string; minConfidence: number; warning?: string } }
 
 async function main() {
-  const cases = JSON.parse(await readFile(new URL('../fixtures/invoices.json', import.meta.url), 'utf8')) as Case[]
+  const cases = JSON.parse(await readFile(new URL('./invoices.json', import.meta.url), 'utf8')) as Case[]
   for (const testCase of cases) {
     const replies = [{ document_type: testCase.document_type, language: "en", confidence: 0.95 }, testCase.extracted]
     const { decision: result, validation } = await extractInvoice("synthetic document", async () => JSON.stringify(replies.shift()))

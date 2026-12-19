@@ -2,15 +2,8 @@
  * India-specific validation utilities for GST compliance
  */
 
-// PAN format: 3 letters + entity type + 1 letter + 4 digits + 1 letter
-const PAN_REGEX = /^[A-Z]{3}[ABCFGHLJPTF][A-Z]\d{4}[A-Z]$/;
-
 // GSTIN: 2-digit state + 10-char PAN + entity number + Z + checksum
 const GSTIN_REGEX = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z][ZS][A-Z\d]$/;
-
-export function validatePAN(pan: string): boolean {
-  return PAN_REGEX.test(pan);
-}
 
 export function validateGSTIN(gstin: string): { valid: boolean; stateCode: string | null; pan: string | null } {
   if (!gstin || gstin.length !== 15) {
@@ -28,11 +21,6 @@ export function validateGSTIN(gstin: string): { valid: boolean; stateCode: strin
     stateCode,
     pan,
   };
-}
-
-export function validateIFSC(ifsc: string): boolean {
-  // Format: 4 letters (bank) + 0 + 6 alphanumeric (branch)
-  return /^[A-Z]{4}0[A-Z0-9]{6}$/.test(ifsc);
 }
 
 export function crossCheckAmounts(

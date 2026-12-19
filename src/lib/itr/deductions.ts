@@ -6,7 +6,7 @@
  * Adapted from the file-itr deduction checklist, made data-driven.
  */
 
-export interface DeductionItem {
+interface DeductionItem {
   /** Maps to a key on the engine's Deductions interface (or "" for HP/salary items). */
   field:
     | "s80C"
@@ -31,7 +31,7 @@ export interface DeductionItem {
   examples: string;
 }
 
-export const DEDUCTION_CHECKLIST: DeductionItem[] = [
+const DEDUCTION_CHECKLIST: DeductionItem[] = [
   {
     field: "s80C",
     section: "80C",

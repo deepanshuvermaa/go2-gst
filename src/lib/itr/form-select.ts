@@ -9,7 +9,7 @@
 
 import type { ITRForm } from "./types";
 
-export interface FormSelectionProfile {
+interface FormSelectionProfile {
   totalIncome: number;
   isResident: boolean;
   hasSalary: boolean;
@@ -23,7 +23,7 @@ export interface FormSelectionProfile {
   hasBroughtForwardLosses: boolean;
 }
 
-export interface FormSelection {
+interface FormSelection {
   form: ITRForm;
   reasons: string[];
   blockers: string[]; // conditions that pushed us off a simpler form

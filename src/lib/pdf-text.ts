@@ -35,8 +35,3 @@ export async function pdfExtractText(buffer: Uint8Array, password?: string, maxP
     return { text: result.text, pages: pdf.numPages };
   });
 }
-
-/** Page count only. */
-export async function pdfPageCount(buffer: Buffer | Uint8Array): Promise<number> {
-  return readPdf(buffer, undefined, async (pdf) => pdf.numPages);
-}

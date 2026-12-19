@@ -1,16 +1,15 @@
+import { randomUUID } from "node:crypto";
 import { db } from "./db";
-import { ingestFromUpload } from "./doc-ingest";
 import { processDocument } from "./doc-pipeline";
-import { imageMimeType, isPdf, MAX_PDF_PAGES, UploadError } from "./uploads";
+import { imageMimeType, isPdf, UploadError } from "./uploads";
 import { assertCanCapture, consumeUsage } from "./entitlements";
 import { isAIProcessingEnabled } from "./ai-provider";
 
 export async function previewDocument(userId: string, bytes: Buffer, file: Pick<File, "name">, { skipAI = false } = {}) {
   await assertCanCapture(userId);
-  const mimeType = isPdf(bytes) ? "application/pdf" : await imageMimeType(bytes);
-  const document = await ingestFromUpload(bytes, file.name, mimeType);
-  if (document.pageCount > MAX_PDF_PAGES) throw new UploadError("PDF has too many pages", 413);
-  const result = await processDocument(userId, document, { skipAI });
+  const pdf = isPdf(bytes);
+  if (!pdf) await imageMimeType(bytes);
+  const result = await processDocument(userId, bytes, pdf ? "pdf" : "image", skipAI);
   if (!skipAI && isAIProcessingEnabled() && !result.extraction) {
     throw new UploadError("We could not read this document. Nothing was saved and this scan was not counted.", 503);
   }
@@ -20,11 +19,12 @@ export async function previewDocument(userId: string, bytes: Buffer, file: Pick<
   const amount = Number(totals?.grand_total);
   const date = result.extraction?.invoice_date;
   const category = result.extraction?.suggested_category;
+  const documentId = randomUUID();
   await db.$transaction(async (tx) => {
     await consumeUsage(userId, "CAPTURE", tx);
     await tx.processedDocument.create({
       data: {
-        id: result.id,
+        id: documentId,
         userId,
         title: file.name.slice(0, 255),
         text: result.ocrText.replaceAll("\0", "").slice(0, 100_000),
@@ -40,7 +40,7 @@ export async function previewDocument(userId: string, bytes: Buffer, file: Pick<
 
   return {
     success: true,
-    documentId: result.id,
+    documentId,
     ocrConfidence: result.ocrConfidence,
     classification: result.classification,
     extraction: result.extraction,

@@ -3,92 +3,28 @@
  * Orchestrates preprocessing, OCR, classification, extraction, and validation.
  */
 
-import type { IngestedDocument } from "./doc-ingest";
-import { extractText, preprocessImage, cleanOCRText, detectLanguage } from "./doc-ocr";
-import { classifyDocument, type ClassificationResult } from "./doc-classify";
+import { extractText, cleanOCRText } from "./doc-ocr";
+import { classifyDocument } from "./doc-classify";
 import { validateGSTIN, crossCheckAmounts } from "./validate";
 import { AIUnavailableError, completeForAccount, TEXT_MODEL } from "./ai-provider";
 import { QuotaExceededError } from "./entitlements";
 
-export interface ProcessedDocument {
-  id: string;
-  fileName: string;
-  source: string;
-  ocrText: string;
-  ocrConfidence: number;
-  language: string;
-  classification: ClassificationResult;
-  extraction: Record<string, unknown> | null;
-  validations: { gstinValid: boolean | null; amountsMatch: boolean | null; warnings: string[] };
-  processedAt: Date;
-  processingTimeMs: number;
-}
-
-export type PipelineStage = "ingest" | "ocr" | "classify" | "extract" | "validate" | "index" | "save";
-
-export interface PipelineProgress {
-  documentId: string;
-  stage: PipelineStage;
-  progress: number; // 0-100
-  message: string;
-}
-
-type ProgressCallback = (progress: PipelineProgress) => void;
-
-// ─── Main Processing Pipeline ───
-
 export async function processDocument(
   userId: string,
-  doc: IngestedDocument,
-  options: { skipAI?: boolean; languages?: string[]; onProgress?: ProgressCallback } = {}
-): Promise<ProcessedDocument> {
+  bytes: Buffer,
+  format: "image" | "pdf",
+  skipAI: boolean
+) {
   const startTime = Date.now();
-  const { skipAI = false, languages = ["english", "hindi"], onProgress } = options;
-
-  const emit = (stage: PipelineStage, progress: number, message: string) => {
-    onProgress?.({ documentId: doc.id, stage, progress, message });
-  };
-
-  // Stage 1: Preprocess
-  emit("ingest", 10, "Preprocessing document...");
-  let buffer = doc.rawBuffer;
-  if (doc.format === "image") {
-    try { buffer = await preprocessImage(buffer); } catch { /* use original */ }
-  }
-
-  // Stage 2: OCR
-  emit("ocr", 30, "Extracting text...");
-  const ocrResult = await extractText({ ...doc, rawBuffer: buffer }, languages);
+  const ocrResult = await extractText(bytes, format);
   const cleanText = cleanOCRText(ocrResult.text);
-  const language = detectLanguage(cleanText);
-
-
-  // Stage 3: Classify
-  emit("classify", 50, "Classifying document...");
   const classification = classifyDocument(cleanText);
-
-
-  // Stage 4: AI extraction through the account's approved text provider.
-  emit("extract", 65, skipAI ? "Skipping AI extraction..." : "Extracting GST data with AI...");
-  let extraction: Record<string, unknown> | null = null;
-
-  if (!skipAI && cleanText.length > 20) {
-    extraction = await callAIExtraction(userId, cleanText);
-  }
-
-  // Stage 5: Validate
-  emit("validate", 80, "Validating data...");
+  const extraction = !skipAI && cleanText.length > 20 ? await callAIExtraction(userId, cleanText) : null;
   const validations = validateExtractedData(extraction);
 
-  emit("save", 100, "Complete");
-
   return {
-    id: doc.id,
-    fileName: doc.fileName,
-    source: doc.source,
     ocrText: cleanText,
     ocrConfidence: ocrResult.confidence,
-    language,
     classification,
     extraction,
     validations,

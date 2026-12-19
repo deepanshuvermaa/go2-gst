@@ -17,7 +17,7 @@
 
 import { db } from "../db";
 
-export interface HeadSource {
+interface HeadSource {
   head: string;
   amount: number;
   transactionIds: string[];
@@ -25,7 +25,7 @@ export interface HeadSource {
   note: string;
 }
 
-export interface ReconciledIncome {
+interface ReconciledIncome {
   financialYear: string;
   assessmentYear: string;
   businessReceipts: number;
@@ -44,7 +44,7 @@ export interface ReconciledIncome {
 }
 
 /** FY "2025-26" → [1-Apr-2025, 31-Mar-2026]. */
-export function financialYearRange(fy: string): { start: Date; end: Date } {
+function financialYearRange(fy: string): { start: Date; end: Date } {
   const startYear = parseInt(fy.split("-")[0], 10);
   return {
     start: new Date(startYear, 3, 1, 0, 0, 0), // 1 April
@@ -53,7 +53,7 @@ export function financialYearRange(fy: string): { start: Date; end: Date } {
 }
 
 /** AY "2026-27" → FY "2025-26". */
-export function fyForAY(assessmentYear: string): string {
+function fyForAY(assessmentYear: string): string {
   const ayStart = parseInt(assessmentYear.split("-")[0], 10);
   return `${ayStart - 1}-${String(ayStart).slice(-2)}`;
 }

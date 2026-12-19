@@ -41,7 +41,7 @@ export async function captureInvoice(user: Pick<AuthUser, "id" | "organizationId
       appliedRuleIds = ruleResult.appliedRules;
     }
 
-    const validation = appliedRuleIds.length ? validateExtraction(finalExtraction, classification.document_type) : pipeline.validation;
+    const validation = appliedRuleIds.length ? validateExtraction(finalExtraction) : pipeline.validation;
     const decision = appliedRuleIds.length ? decideITC(finalExtraction, classification.document_type, validation.warnings) : pipeline.decision;
     if (!storedDate(finalExtraction.invoice_date)) {
       throw new BillError("We couldn't read the invoice date. Add the bill manually. Nothing was saved or counted as a scan.", 422);

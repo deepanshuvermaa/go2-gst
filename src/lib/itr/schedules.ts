@@ -13,14 +13,14 @@
 
 import type { ITRInput, ITRComputationResult, RegimeResult, Regime } from "./types";
 
-export interface ScheduleLine {
+interface ScheduleLine {
   schedule: string;
   head: string;
   amount: number;
   note?: string;
 }
 
-export function buildScheduleMap(input: ITRInput, result: ITRComputationResult, regime: Regime): ScheduleLine[] {
+function buildScheduleMap(input: ITRInput, result: ITRComputationResult, regime: Regime): ScheduleLine[] {
   const r = regime === "old" ? result.oldRegime : result.newRegime;
   const inc = input.income;
   const lines: ScheduleLine[] = [];
@@ -51,7 +51,7 @@ export function buildScheduleMap(input: ITRInput, result: ITRComputationResult, 
   return lines;
 }
 
-export interface ITRJsonExport {
+interface ITRJsonExport {
   version: string;
   assessmentYear: string;
   financialYear: string;

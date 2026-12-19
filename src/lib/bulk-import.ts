@@ -13,7 +13,7 @@ function parseState(value?: string | null) {
   return Object.entries(STATE_CODES).find(([, name]) => name.toLowerCase() === value.trim().toLowerCase())?.[0] ?? null;
 }
 
-export interface ImportedTransaction {
+interface ImportedTransaction {
   invoiceNumber: string | null;
   invoiceDate: string | null;
   sellerName: string | null;
@@ -33,7 +33,7 @@ export interface ImportedTransaction {
   hsnCode: string | null;
 }
 
-export interface ImportResult {
+interface ImportResult {
   success: boolean;
   transactions: ImportedTransaction[];
   errors: string[];

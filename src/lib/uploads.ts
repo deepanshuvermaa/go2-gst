@@ -3,7 +3,7 @@ import sharp from "sharp";
 import { PdfPageLimitError, pdfExtractText } from "./pdf-text";
 
 export const MAX_DOCUMENT_BYTES = 8 * 1024 * 1024;
-export const MAX_PDF_PAGES = 40;
+const MAX_PDF_PAGES = 40;
 const BODY_TIMEOUT_MS = 15_000;
 
 export class UploadError extends Error {
@@ -69,15 +69,19 @@ export async function imageMimeType(bytes: Buffer) {
   throw new UploadError("Use a JPEG, PNG, or WebP image", 415);
 }
 
+export async function readDocumentPdf(bytes: Buffer) {
+  const { text } = await pdfExtractText(bytes, undefined, MAX_PDF_PAGES).catch((error: unknown) => {
+    if (error instanceof PdfPageLimitError) throw new UploadError("PDF has too many pages", 413);
+    throw new UploadError("Invalid or encrypted PDF", 422);
+  });
+  if (!text.trim()) throw new UploadError("Use a digital PDF or upload the scanned page as an image", 422);
+  return text;
+}
+
 export async function readInvoiceContent(bytes: Buffer) {
   if (!bytes.length || bytes.length > MAX_DOCUMENT_BYTES) throw new UploadError("Invalid document size", 413);
   if (isPdf(bytes)) {
-    const { text } = await pdfExtractText(bytes, undefined, MAX_PDF_PAGES)
-      .catch((error: unknown) => {
-        if (error instanceof PdfPageLimitError) throw new UploadError("PDF has too many pages", 413);
-        throw new UploadError("Invalid or encrypted PDF", 422);
-      });
-    if (!text.trim()) throw new UploadError("Use a digital PDF or upload the scanned page as an image", 422);
+    const text = await readDocumentPdf(bytes);
     return { mimeType: "application/pdf", content: text.slice(0, 30_000) };
   }
   const mimeType = await imageMimeType(bytes);

@@ -6,7 +6,7 @@
 
 import { resolveRates } from "./rates";
 
-export interface AdvanceTaxInstallment {
+interface AdvanceTaxInstallment {
   label: string;
   dueDate: string; // "MM-DD"
   dueDateLabel: string; // "15 Jun 2025"
@@ -17,7 +17,7 @@ export interface AdvanceTaxInstallment {
   shortfall: number;
 }
 
-export interface AdvanceTaxSchedule {
+interface AdvanceTaxSchedule {
   required: boolean;
   totalLiability: number;
   presumptive: boolean;

@@ -2,8 +2,8 @@
 // the first visit and keeps it; a new account is credited to the variants that
 // visitor was shown. Change an experiment id whenever its copy changes, so old
 // results are not mixed with new ones.
-export type Variant = { id: string; lead: string; punch: string; sub: string };
-export type Experiment = { id: string; name: string; cookie: string; variants: readonly Variant[] };
+type Variant = { id: string; lead: string; punch: string; sub: string };
+type Experiment = { id: string; name: string; cookie: string; variants: readonly Variant[] };
 
 export const EXPERIMENTS = {
   hero: {

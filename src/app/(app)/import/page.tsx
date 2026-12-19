@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef } from "react";
-import { Button, Badge } from "@/components/ui";
+import { Badge } from "@/components/ui";
 import { IconTile } from "@/components/ui/icon-tile";
 import { PageIntro } from "@/components/page-intro";
 

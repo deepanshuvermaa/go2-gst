@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
-import { AppShell } from "@/components/layout";
+import { AppShell } from "@/components/layout/app-shell";
 import { TaxAssistant } from "@/components/tax-assistant";
 import { ErrorReporter } from "@/components/error-reporter";
 import { getCurrentUser } from "@/lib/auth";

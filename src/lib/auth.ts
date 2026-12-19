@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import type { User, Organization } from "@prisma/client";
 import { db } from "./db";
 import { hashToken } from "./service-auth";
-import { featureForPath, isSuperAdminPhone } from "./features";
+import { featureForPath } from "./features";
 
 type UserWithOrg = User & { organization: Organization | null };
 
@@ -97,8 +97,4 @@ export async function requireUser(role?: AuthUser["role"]) {
     return { response: NextResponse.json({ error: "This feature is turned off for your account" }, { status: 403 }) } as const;
   }
   return { user } as const;
-}
-
-export function isSuperAdmin(user: { role: string; phone: string }) {
-  return user.role === "ADMIN" && isSuperAdminPhone(user.phone);
 }

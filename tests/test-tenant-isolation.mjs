@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFile, spawn } from "node:child_process";
 import { createHash, createHmac, generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import { createServer as createHttpServer } from "node:http";
 import { readdir, readFile } from "node:fs/promises";
 import { createServer } from "node:net";
 import { after, before, test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
+import { promisify } from "node:util";
 import { PrismaClient } from "@prisma/client";
 import { PrismaPg } from "@prisma/adapter-pg";
 
@@ -24,6 +25,8 @@ const period = { month, year };
 const prefix = randomUUID().replaceAll("-", "").slice(0, 12);
 const privateMarker = `Private-${prefix}`;
 const authEmulator = process.env.FIREBASE_AUTH_EMULATOR_HOST;
+// Cold route loads and emulator startup take longer on Windows hosts.
+const localTimeout = (ms) => process.platform === "win32" ? ms * 3 : ms;
 if (authEmulator && !/^127\.0\.0\.1:\d{1,5}$/.test(authEmulator)) throw new Error("Use a local Firebase Auth emulator");
 const demoProject = "demo-go2gst";
 let server;
@@ -56,7 +59,7 @@ async function request(method, route, actor, { json, body, headers = {} } = {}) 
   return fetch(`${base}/api/${route}`, {
     method, headers: requestHeaders, redirect: "manual",
     body: json === undefined ? body : JSON.stringify(json),
-    signal: AbortSignal.timeout(10_000),
+    signal: AbortSignal.timeout(localTimeout(10_000)),
   });
 }
 
@@ -121,10 +124,13 @@ before(async () => {
   server.stdout.on("data", (chunk) => { output += chunk; });
   server.stderr.on("data", (chunk) => { output += chunk; });
   let ready = false;
-  for (let attempt = 0; attempt < 60 && server.exitCode === null; attempt++) {
-    ready = (await fetch(`${base}/api/ready`, { signal: AbortSignal.timeout(1_000) }).catch(() => null))?.ok ?? false;
+  const startupDeadline = Date.now() + 60_000;
+  while (Date.now() < startupDeadline && server.exitCode === null) {
+    const response = await fetch(`${base}/api/ready`, { signal: AbortSignal.timeout(3_000) }).catch(() => null);
+    ready = response?.ok ?? false;
+    await response?.body?.cancel();
     if (ready) break;
-    await delay(200);
+    await delay(500);
   }
   assert.ok(ready, `Production server did not become ready: ${output}`);
 
@@ -523,7 +529,7 @@ async function firebaseAuth(method, payload) {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
-    signal: AbortSignal.timeout(5000),
+    signal: AbortSignal.timeout(localTimeout(5_000)),
   });
   assert.equal(response.status, 200, `Firebase emulator ${method} failed with HTTP ${response.status}`);
   return response.json();
@@ -532,7 +538,7 @@ async function firebaseAuth(method, payload) {
 async function verifyDemoPhone(phoneNumber) {
   const { sessionInfo } = await firebaseAuth("sendVerificationCode", { phoneNumber });
   const response = await fetch(`http://${authEmulator}/emulator/v1/projects/${demoProject}/verificationCodes`, {
-    signal: AbortSignal.timeout(5000),
+    signal: AbortSignal.timeout(localTimeout(5_000)),
   });
   assert.equal(response.status, 200);
   const { verificationCodes } = await response.json();
@@ -587,7 +593,7 @@ test("Firebase phone OTP binds the legacy account and a replacement Firebase ide
   await json("POST", "account/deletion", { token: newToken }, { confirmation: "DELETE" }, 202);
   await json("POST", "auth/session", undefined, { idToken: newcomer.idToken, acceptedTerms }, 409);
   await db.user.update({ where: { id: registration.user.id }, data: { deletionRequestedAt: new Date(0) } });
-  assert.equal(processDeletionJobs().deleted, 1);
+  assert.equal((await processDeletionJobs()).deleted, 1);
   await json("POST", "auth/session", undefined, { idToken: newcomer.idToken, acceptedTerms }, 401);
 });
 
@@ -700,7 +706,7 @@ test("local checkout requires a signed paid event and handles retries and expiry
 
   await json("POST", "account/deletion", account, { confirmation: "DELETE" }, 202);
   await db.user.update({ where: { id: account.id }, data: { deletionRequestedAt: new Date(0) } });
-  processDeletionJobs();
+  await processDeletionJobs();
   assert.equal((await db.billingInvoice.findUnique({ where: { paymentId: payment.id } })).userId, null);
   assert.equal(await db.user.findUnique({ where: { id: account.id } }), null);
 });
@@ -720,10 +726,12 @@ test("the one-time trial grants Pro without a checkout and expires automatically
   await json("POST", "billing/trial", account, undefined, 409);
 });
 
-function processDeletionJobs() {
-  return JSON.parse(execFileSync(process.execPath, ["--import", "tsx", "scripts/process-account-deletions.ts"], {
-    encoding: "utf8", timeout: process.platform === "win32" ? 60_000 : 20_000, env: { ...process.env, ...emulatorCredentials },
-  }).trim());
+async function processDeletionJobs() {
+  // Let the HTTP pool retire idle connections while the worker runs.
+  const { stdout } = await promisify(execFile)(process.execPath, ["--import", "tsx", "scripts/process-account-deletions.ts"], {
+    encoding: "utf8", timeout: localTimeout(20_000), env: { ...process.env, ...emulatorCredentials },
+  });
+  return JSON.parse(stdout);
 }
 
 test("account export is scoped and deletion requires recent sign-in, revokes access and purges data after the grace period", async () => {
@@ -753,10 +761,10 @@ test("account export is scoped and deletion requires recent sign-in, revokes acc
   await json("POST", "account/deletion", other, { confirmation: "DELETE" }, 409);
   await json("POST", "account/deletion", account, { confirmation: "DELETE" }, 202);
   await json("GET", "account/export", account, undefined, 401);
-  processDeletionJobs();
+  await processDeletionJobs();
   assert.ok(await db.user.findUnique({ where: { id: account.id } }));
   await db.user.update({ where: { id: account.id }, data: { deletionRequestedAt: new Date(0) } });
-  assert.equal(processDeletionJobs().deleted, 1);
+  assert.equal((await processDeletionJobs()).deleted, 1);
   assert.equal(await db.user.findUnique({ where: { id: account.id } }), null);
   assert.equal(await db.transaction.findUnique({ where: { id: owned.id } }), null);
   assert.equal(await db.gstr2bStatement.findUnique({ where: { userId_gstin_period: statementKey } }), null);

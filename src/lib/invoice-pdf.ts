@@ -5,7 +5,7 @@
 
 import { formatINR, amountInWords } from "./hsn";
 
-export interface InvoiceData {
+interface InvoiceData {
   invoiceNumber: string;
   invoiceDate: string;
   dueDate?: string;

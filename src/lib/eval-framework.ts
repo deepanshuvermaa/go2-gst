@@ -65,7 +65,7 @@ function compareField(expected: any, got: any): boolean {
   return expected === got;
 }
 
-export function evaluateCase(extracted: Record<string, any>, groundTruth: Record<string, any>): EvalCaseResult {
+function evaluateCase(extracted: Record<string, any>, groundTruth: Record<string, any>): EvalCaseResult {
   const fieldResults: FieldResult[] = [];
 
   for (const [group, fields] of Object.entries(FIELD_GROUPS)) {

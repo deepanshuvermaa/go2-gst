@@ -8,23 +8,17 @@ export * from "./types";
 export * from "./rates";
 export { computeITR } from "./engine";
 export { computeAdvanceTax } from "./advance-tax";
-export type { AdvanceTaxSchedule, AdvanceTaxInstallment } from "./advance-tax";
-// reconcile.ts touches the database; import it directly so this barrel stays client-safe.
-export type { ReconciledIncome, HeadSource } from "./reconcile";
 export { computePresumptive } from "./presumptive";
-export type { PresumptiveInput, PresumptiveResult, PresumptiveScheme } from "./presumptive";
+export type { PresumptiveScheme } from "./presumptive";
 export { selectITRForm } from "./form-select";
-export type { FormSelection, FormSelectionProfile } from "./form-select";
-export { DEDUCTION_CHECKLIST, checklistForRegime } from "./deductions";
-export type { DeductionItem } from "./deductions";
-export { buildScheduleMap, buildITRJson, buildWorksheetHtml } from "./schedules";
-export type { ScheduleLine, ITRJsonExport } from "./schedules";
+export { checklistForRegime } from "./deductions";
+export { buildITRJson, buildWorksheetHtml } from "./schedules";
 
 // ── Input builders ──────────────────────────────────────────────────────────
 import type { ITRInput, IncomeHeads, Deductions, PrepaidTaxes } from "./types";
 
 /** Zeroed income heads — spread and override the fields you have. */
-export function emptyIncome(): IncomeHeads {
+function emptyIncome(): IncomeHeads {
   return {
     salary: 0,
     salaryExemptions: 0,
@@ -40,7 +34,7 @@ export function emptyIncome(): IncomeHeads {
   };
 }
 
-export function emptyDeductions(): Deductions {
+function emptyDeductions(): Deductions {
   return {
     s80C: 0,
     s80CCD1B: 0,
@@ -58,7 +52,7 @@ export function emptyDeductions(): Deductions {
   };
 }
 
-export function emptyPrepaid(): PrepaidTaxes {
+function emptyPrepaid(): PrepaidTaxes {
   return { tds: 0, tcs: 0, advanceTaxPaid: 0, selfAssessmentPaid: 0 };
 }
 

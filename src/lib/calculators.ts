@@ -22,7 +22,7 @@ export function hra({ basic, hraReceived, rentPaid, metro }: { basic: number; hr
   return { exempt: round2(exempt), taxable: round2(Math.max(0, hraReceived - exempt)), limits };
 }
 
-export const GRATUITY_TAX_FREE_LIMIT = 2_000_000;
+const GRATUITY_TAX_FREE_LIMIT = 2_000_000;
 
 // Payment of Gratuity Act: 15 days' pay per year of service, a month taken as
 // 26 working days, and a final part-year of 6 months or more counts as a year.

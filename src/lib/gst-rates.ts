@@ -1,5 +1,5 @@
-export const CURRENT_GST_RATES = [0, 5, 18, 40] as const;
-export const RETIRED_GST_RATES = [12, 28] as const;
+const CURRENT_GST_RATES = [0, 5, 18, 40] as const;
+const RETIRED_GST_RATES = [12, 28] as const;
 
 export function gstRateWarning(rate: number) {
   if (!Number.isFinite(rate) || rate < 0) return "Enter a GST rate.";

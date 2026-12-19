@@ -11,7 +11,7 @@ import { resolveRates } from "./rates";
 
 export type PresumptiveScheme = "44AD" | "44ADA";
 
-export interface PresumptiveInput {
+interface PresumptiveInput {
   assessmentYear: string;
   scheme: PresumptiveScheme;
   grossReceipts: number;
@@ -21,7 +21,7 @@ export interface PresumptiveInput {
   actualNetProfit?: number;
 }
 
-export interface PresumptiveResult {
+interface PresumptiveResult {
   scheme: PresumptiveScheme;
   eligible: boolean;
   ineligibleReason: string | null;

@@ -17,15 +17,6 @@ interface Action {
   value: any;
 }
 
-interface Rule {
-  id: string;
-  name: string;
-  conditions: Condition[];
-  actions: Action[];
-  priority: number;
-  scope: string | null;
-}
-
 function getNestedValue(obj: any, path: string): any {
   return path.split(".").reduce((value, key) => value && Object.hasOwn(value, key) ? value[key] : undefined, obj);
 }
