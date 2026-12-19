@@ -3,6 +3,9 @@ import { getLegalOperator } from "../src/lib/legal.ts";
 import { getSupportContact } from "../src/lib/support.ts";
 import { getInvoiceContext } from "../src/lib/billing-invoices.ts";
 import { getCheckoutConfig } from "../src/lib/razorpay.ts";
+import { isAIProcessingEnabled, sharedProviders } from "../src/lib/ai-provider.ts";
+import { aiCatalog, isProvider } from "../src/lib/ai-catalog.ts";
+import { keyStorageReady } from "../src/lib/ai-keys.ts";
 
 const env = process.env;
 const present = (...names) => names.every((name) => !!env[name]?.trim());
@@ -17,8 +20,11 @@ const checks = [
     "NEXT_PUBLIC_FIREBASE_API_KEY", "NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN", "NEXT_PUBLIC_FIREBASE_PROJECT_ID",
     "NEXT_PUBLIC_FIREBASE_APP_ID") && env.FIREBASE_PROJECT_ID === env.NEXT_PUBLIC_FIREBASE_PROJECT_ID],
   ["Document bucket configured", present("FIREBASE_STORAGE_BUCKET")],
-  ["One Groq credential, no legacy list", present("GROQ_API_KEY") && !/[,\s]/.test(env.GROQ_API_KEY) && !present("GROQ_API_KEYS")],
-  ["AI processing enabled", env.AI_PROCESSING_ENABLED === "true"],
+  ["Approved AI providers", (env.AI_PROVIDERS ?? "groq").split(",").every((p) => isProvider(p.trim().toLowerCase()))],
+  ["Shared AI with image support", sharedProviders().some((p) => aiCatalog[p].vision)],
+  ["AI processing enabled", isAIProcessingEnabled()],
+  ["Encrypted personal AI key storage", keyStorageReady()],
+  ["Shared monthly allowance", /^[1-9]\d{0,6}$/.test(env.AI_SHARED_MONTHLY_LIMIT?.trim() || "50")],
   ["Legal operator and grievance contact", operator && email(operator.email) && email(operator.grievanceOfficer.email)],
   ["Public support", email(support.email) || !!support.whatsapp],
   ["GST issuer", !!getInvoiceContext({ name: "Validation only", address: "Validation only", stateCode: "27", gstin: null })],

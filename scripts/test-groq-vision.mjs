@@ -1,17 +1,26 @@
-// Explicit, opt-in live test. Only a synthetic image goes to Groq; no database or storage calls.
+// Explicit, opt-in live test. Pin a single provider and key; never use fallback here.
 import { config } from "dotenv";
 import sharp from "sharp";
+import { aiCatalog, isProvider } from "../src/lib/ai-catalog.ts";
 
 const local = {};
 config({ path: ".env", processEnv: local, quiet: true });
-const key = local.GROQ_API_KEY?.trim();
-if (!key || /[,\s]/.test(key)) {
-  console.error("Live test not run: set one new GROQ_API_KEY in .env. Lists are not used.");
+const provider = process.argv[2] || "groq";
+if (!isProvider(provider) || !aiCatalog[provider].vision) {
+  console.error("Select one vision provider: groq, gemini, nvidia or openrouter.");
   process.exit(1);
 }
-process.env.GROQ_API_KEY = key;
+const prefix = provider.toUpperCase();
+const key = (local[`${prefix}_TEST_API_KEY`] || local[`${prefix}_API_KEY`])?.trim();
+if (!key || /[,\s]/.test(key)) {
+  console.error(`Live test not run: set one new ${prefix}_TEST_API_KEY in .env. Lists are not used.`);
+  process.exit(1);
+}
+process.env.AI_PROVIDERS = provider;
+process.env[`${prefix}_API_KEY`] = key;
+delete process.env[`${prefix}_API_KEYS`];
 process.env.AI_PROCESSING_ENABLED = "true";
-if (local.GROQ_VISION_MODEL) process.env.GROQ_VISION_MODEL = local.GROQ_VISION_MODEL;
+process.env[`${prefix}_VISION_MODEL`] = local[`${prefix}_VISION_MODEL`] || "";
 const { aiProvider } = await import("../src/lib/ai-provider.ts");
 const { extractInvoice } = await import("../src/lib/extraction-pipeline.ts");
 const lines = [
@@ -43,8 +52,8 @@ try {
   if (failed.length) {
     console.error(`Synthetic invoice failed: ${failed.join(", ")}`);
     process.exitCode = 1;
-  } else console.log("Groq vision: all synthetic invoice fields passed.");
+  } else console.log(`${aiCatalog[provider].name} vision: all synthetic invoice fields passed.`);
 } catch {
-  console.error("Live Groq extraction failed. Check model access, network and account configuration.");
+  console.error("Live extraction failed. Check model access, network and account configuration.");
   process.exitCode = 1;
 }

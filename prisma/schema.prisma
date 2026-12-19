@@ -29,6 +29,7 @@ model User {
   clientLinks     CAClientLink[]  @relation("ClientAccount")
   subscription    Subscription?
   usageCounters   UsageCounter[]
+  aiCredential    AiCredential?
   billingInvoices BillingInvoice[]
   gstr2bStatements Gstr2bStatement[]
   vendorFollowUps VendorFollowUp[]
@@ -45,6 +46,16 @@ model User {
 
   @@index([phone])
   @@index([telegramChatId])
+}
+
+// Separate from User so profile, session and export queries cannot include the secret by default.
+model AiCredential {
+  userId        String   @id
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  provider      String
+  encryptedKey  Bytes
+  allowFallback Boolean  @default(false)
+  updatedAt     DateTime @updatedAt
 }
 
 model Session {

@@ -23,7 +23,8 @@ const DOCS: Record<string, { title: string; sections: (op: LegalOperator) => Sec
       ]],
       ["Who processes it for us", [
         "Google Firebase (sign-in and private document storage), our database host, Razorpay (payments), and Telegram if you choose to link it.",
-        "If AI reading is switched on, the image or text of a document you upload is sent to Groq to extract invoice fields. Groq may process it outside India. We do not send your phone number or account details with it.",
+        "When AI is enabled, we send uploaded document images or text for extraction, or your question, recent messages and relevant account context for chat, to an AI provider. Providers may include Groq, Google Gemini, NVIDIA, Cerebras and OpenRouter and its model hosts. They may process information outside India. Review the provider list and backup preference in Settings before use.",
+        "If you supply an API key, we encrypt it for your account and use it only with the selected provider. Your provider’s usage fees and data terms apply. When backup is enabled, a shared provider may also receive your request. Remove your key in Settings and revoke it at the provider to stop further use.",
         "Your accountant (CA) sees your purchases and return drafts only after you accept their invitation, and loses access as soon as you revoke it.",
       ]],
       ["Your rights", [

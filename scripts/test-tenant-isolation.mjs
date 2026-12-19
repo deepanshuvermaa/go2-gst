@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
-import { createHash, createHmac, generateKeyPairSync, randomUUID } from "node:crypto";
+import { createHash, createHmac, generateKeyPairSync, randomBytes, randomUUID } from "node:crypto";
 import { createServer as createHttpServer } from "node:http";
 import { readdir, readFile } from "node:fs/promises";
 import { createServer } from "node:net";
@@ -108,6 +108,7 @@ before(async () => {
     env: {
       ...process.env, ...emulatorCredentials, NODE_ENV: "production", PORT: String(port), HOSTNAME: "127.0.0.1",
       DISABLE_AUTH: "false", AI_PROCESSING_ENABLED: "false", CRON_SECRET: "", TELEGRAM_WEBHOOK_SECRET: "",
+      AI_KEY_ENCRYPTION_KEY: randomBytes(32).toString("base64"), AI_PROVIDERS: "groq,gemini", AI_SHARED_MONTHLY_LIMIT: "50",
       RAZORPAY_ENABLE_CHECKOUT: "true", RAZORPAY_KEY_ID: "rzp_test_local", RAZORPAY_KEY_SECRET: "synthetic-key",
       RAZORPAY_PRO_MONTHLY_PLAN_ID: razorpayPlan, RAZORPAY_WEBHOOK_SECRET: paymentSecret,
       RAZORPAY_LOCAL_API_PORT: String(paymentServer.address().port),
@@ -177,6 +178,7 @@ const protectedRoutes = {
   "itr/[ay]": ["GET", "PATCH", "DELETE"], "itr/deductions": ["GET", "POST"],
   "itr/export": ["GET"], "itr/reconcile": ["POST"], "reports/pl": ["GET"],
   rules: ["GET", "POST", "DELETE"], segregation: ["GET"], settings: ["GET", "POST", "PUT"],
+  "settings/ai": ["GET", "PUT", "DELETE"],
   reconciliation: ["GET", "POST"],
   "reconciliation/follow-ups": ["GET", "POST"],
   "return-reviews": ["GET", "POST"],
@@ -453,6 +455,38 @@ test("authenticated uploads persist exclusively to their sender and respect reso
   assert.equal((await json("GET", `itr/export?ay=${ay}`, other)).marker, privateMarker);
 });
 
+test("personal AI settings are account-bound, encrypted, replaceable and absent from exports", async () => {
+  const owner = await actor({ label: `AI-${prefix}` });
+  const key = `gsk_${randomUUID()}`;
+  const set = { provider: "groq", allowFallback: false, key, userId: other.id };
+  const path = "settings/ai";
+  const initial = await json("GET", path, owner);
+  assert.equal(initial.provider, null);
+  assert.equal(initial.limit, 50);
+  assert.equal(initial.storageReady, true);
+  await json("PUT", path, owner, { ...set, provider: "openrouter" }, 400);
+  await json("PUT", path, owner, { ...set, provider: "gemini" }, 400);
+  await json("PUT", path, owner, { ...set, key: `${key},${key}` }, 400);
+  const saved = await json("PUT", path, owner, set);
+  assert.equal(saved.provider, "groq");
+  assert.equal(saved.allowFallback, false);
+  assert.ok(!JSON.stringify(saved).includes(key));
+  assert.equal((await json("GET", path, other)).provider, null);
+  const lookup = () => db.aiCredential.findUnique({ where: { userId: owner.id } });
+  const first = await lookup();
+  assert.ok(!Buffer.from(first.encryptedKey).includes(key));
+  const exported = JSON.stringify(await json("GET", "account/export", owner));
+  assert.ok(!exported.includes(key) && !exported.includes("encryptedKey"));
+  await json("PUT", path, owner, { provider: "groq", allowFallback: true });
+  assert.equal((await lookup()).allowFallback, true);
+  await json("PUT", path, owner, { ...set, key: `gsk_${randomUUID()}` });
+  assert.notDeepEqual((await lookup()).encryptedKey, first.encryptedKey);
+  await json("DELETE", path, other, { userId: owner.id });
+  assert.ok(await lookup());
+  assert.equal((await json("DELETE", path, owner)).provider, null);
+  assert.equal(await lookup(), null);
+});
+
 test("bill edits preserve original line IDs, quantity precision and discounts, and reject invalid amounts", async () => {
   const owner = await actor({ label: `Bill-edit-${prefix}`, gstin: "27AAACR5055K1Z7" });
   const bill = {
@@ -688,7 +722,7 @@ test("the one-time trial grants Pro without a checkout and expires automatically
 
 function processDeletionJobs() {
   return JSON.parse(execFileSync(process.execPath, ["--import", "tsx", "scripts/process-account-deletions.ts"], {
-    encoding: "utf8", timeout: 20000, env: { ...process.env, ...emulatorCredentials },
+    encoding: "utf8", timeout: process.platform === "win32" ? 60_000 : 20_000, env: { ...process.env, ...emulatorCredentials },
   }).trim());
 }
 

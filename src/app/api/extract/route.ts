@@ -26,7 +26,7 @@ export async function POST(req: NextRequest) {
       }
       return NextResponse.json({
         error: error instanceof QuotaExceededError
-          ? "This month's bill-reading allowance is used up. Add the bill yourself, or wait until next month."
+          ? error.message
           : "We could not read this bill. Nothing was saved and this scan was not counted. Add the bill yourself or try again later.",
         canEnterManually: true,
       }, { status: error instanceof QuotaExceededError ? 429 : 503 });

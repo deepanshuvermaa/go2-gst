@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Input, Button } from "@/components/ui";
+import { AiKeySettings } from "@/components/ai-key-settings";
 import { STATE_CODES, validateGSTIN } from "@/lib/validate";
 
 export interface OrgProfile {
@@ -141,6 +142,8 @@ export function SettingsForm({ initial, telegramConfigured }: { initial: OrgProf
           <Button onClick={handleSave} disabled={saving}>{saving ? "Saving" : "Save changes"}</Button>
         </div>
       </div>
+
+      <AiKeySettings />
 
       {telegramConfigured && (
       <section className="space-y-3 rounded-[16px] border border-[#e4e6e3] bg-white p-5 md:p-6">

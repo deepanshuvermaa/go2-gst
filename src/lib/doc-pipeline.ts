@@ -68,7 +68,7 @@ export async function processDocument(
   const classification = classifyDocument(cleanText);
 
 
-  // Stage 4: AI Extraction (optional — uses Groq)
+  // Stage 4: AI extraction through the account's approved text provider.
   emit("extract", 65, skipAI ? "Skipping AI extraction..." : "Extracting GST data with AI...");
   let extraction: Record<string, unknown> | null = null;
 

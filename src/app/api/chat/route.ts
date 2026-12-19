@@ -59,7 +59,7 @@ export async function POST(req: NextRequest) {
       sources: sources.map(({ id, title, href }, i) => ({ n: i + 1, id, title, href: href ?? null })),
     });
   } catch (error) {
-    if (error instanceof QuotaExceededError) return NextResponse.json({ error: "You have used this month's AI answers. Upgrade in Plan and usage for more." }, { status: 429 });
+    if (error instanceof QuotaExceededError) return NextResponse.json({ error: error.message }, { status: 429 });
     await reportOperationalError("ai_chat_failed", { route: "/api/chat", method: "POST", userId: user.id });
     if (error instanceof AIUnavailableError) {
       // Still useful without the model: point to the matching guidance.

@@ -6,15 +6,16 @@
  * Stage 4: Decide (ITC eligibility, supply type, confidence)
  */
 
-import { AIUnavailableError, completeForAccount, VISION_MODEL, type aiProvider } from "./ai-provider";
+import { AIUnavailableError, completeForAccount, TEXT_MODEL, VISION_MODEL, type aiProvider } from "./ai-provider";
 import { stateCodeFromGstin, validateGSTIN } from "./validate";
 
 type Complete = typeof aiProvider.complete;
 
-async function callGroq(complete: Complete, systemPrompt: string, content: string | object[]) {
+async function callModel(complete: Complete, systemPrompt: string, content: string | object[]) {
   const result = await complete({
-    model: VISION_MODEL,
-    messages: [{ role: "system", content: systemPrompt }, { role: "user", content }],
+    model: typeof content === "string" ? TEXT_MODEL : VISION_MODEL,
+    messages: [{ role: "system", content: systemPrompt }, { role: "user", content: typeof content === "string"
+      ? content : [{ type: "text", text: "Read this document and respond in JSON." }, ...content] }],
     temperature: 0.1,
     maxTokens: 4500,
     json: true,
@@ -41,7 +42,7 @@ async function classifyDocument(complete: Complete, content: string | object[]):
   language: string;
   confidence: number;
 }> {
-  const { document_type, language, confidence } = await callGroq(complete, CLASSIFY_PROMPT, content);
+  const { document_type, language, confidence } = await callModel(complete, CLASSIFY_PROMPT, content);
   if (typeof document_type !== "string" || typeof language !== "string" ||
     typeof confidence !== "number" || confidence < 0 || confidence > 1) {
     throw new AIUnavailableError("AI provider returned an invalid classification");
@@ -82,7 +83,7 @@ OUTPUT JSON:
 }`;
 
 async function extractFields(complete: Complete, content: string | object[]): Promise<any> {
-  const fields = await callGroq(complete, EXTRACT_PROMPT, content);
+  const fields = await callModel(complete, EXTRACT_PROMPT, content);
   const totals = fields.totals as Record<string, unknown> | null;
   if (!totals || !Number.isFinite(totals.grand_total) ||
       Object.values(totals).some((value) => value != null && !Number.isFinite(value)) ||

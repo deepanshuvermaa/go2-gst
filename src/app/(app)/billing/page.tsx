@@ -88,8 +88,9 @@ export default function BillingPage() {
           <p className="text-sm text-slate-600">Usage since {billing.periodStart}. Monthly counters reset on the first day in India.</p>
           <dl className="grid gap-4 sm:grid-cols-2">
             <div><dt>Bill scans this month</dt><dd>{usage(billing.captureUsed, billing.captureLimit)}</dd></div>
-            <div><dt>AI reads and chat answers</dt><dd>{usage(billing.aiRequestsUsed, billing.aiRequestLimit)}</dd></div>
+            <div><dt>Shared AI requests</dt><dd>{usage(billing.aiRequestsUsed, billing.aiRequestLimit)}</dd></div>
           </dl>
+          <p className="text-sm text-slate-600">Each shared attempt counts. Personal AI requests don’t use this allowance. <a href="/settings#ai-key" className="underline">Manage your AI key</a></p>
           {billing.trial.available && (
             <div className="space-y-2">
               <p className="text-sm">Try Pro for {billing.trial.days} days. No card is required.</p>

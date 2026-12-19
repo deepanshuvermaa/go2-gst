@@ -6,16 +6,18 @@ export const TRIAL_DAYS = 14;
 
 export class QuotaExceededError extends Error {
   constructor(readonly resource: UsageResource) {
-    super(resource === "CAPTURE" ? "Monthly document limit reached" : "Monthly AI request limit reached");
+    super(resource === "CAPTURE" ? "Monthly document limit reached" : "Monthly shared AI limit reached. Add your own key in Settings or wait until next month.");
   }
 }
 
 function entitlement(userId: string) {
+  const configured = process.env.AI_SHARED_MONTHLY_LIMIT?.trim() || "50";
+  const ceiling = /^\d{1,7}$/.test(configured) ? Number(configured) : 0;
   return Prisma.sql`
     -- An admin override on the account replaces the plan's limit.
     SELECT p.id, p.name, p."monthlyPricePaise",
       COALESCE(o."captureLimitOverride", p."captureLimit") AS "captureLimit",
-      COALESCE(o."aiRequestLimitOverride", p."aiRequestLimit") AS "aiRequestLimit",
+      LEAST(COALESCE(o."aiRequestLimitOverride", p."aiRequestLimit"), ${ceiling}::int) AS "aiRequestLimit",
       date_trunc('month', timezone('Asia/Kolkata', CURRENT_TIMESTAMP))::date AS "periodStart"
     FROM "Plan" p
     LEFT JOIN "User" o ON o.id = ${userId}
@@ -51,7 +53,7 @@ export async function getBillingSummary(userId: string) {
     name: string;
     monthlyPricePaise: number;
     captureLimit: number | null;
-    aiRequestLimit: number | null;
+    aiRequestLimit: number;
     periodStart: string;
     captureUsed: number;
     aiRequestsUsed: number;

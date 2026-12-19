@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { IconTile } from "@/components/ui/icon-tile";
 import type { IconName } from "@/components/ui/icon";
 import { askAssistant } from "@/components/tax-assistant";
+import { AiKeySettings } from "@/components/ai-key-settings";
 
 interface Transaction {
   id: string;
@@ -174,6 +175,9 @@ function DashboardScreen() {
           </div>
         </section>
       )}
+
+      {onboarding && !hideGuide && done < steps.length && steps.some((step) => step.key === "firstBill" || step.key === "assistant") &&
+        <AiKeySettings onboarding />}
 
       {(loadFailed || insightsFailed) && <p role="alert" className="rounded-xl bg-[#fff6ee] p-4 text-sm text-[#9a3412]">
         {loadFailed ? "Purchase totals are unavailable." : "Credit reminders are unavailable."}{" "}

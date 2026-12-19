@@ -78,6 +78,7 @@ export async function requestAccountDeletion(userId: string) {
       data: { deletionRequestedAt: requestedAt, telegramChatId: null, telegramLinkToken: null, telegramLinkExpiresAt: null },
     });
     await tx.session.deleteMany({ where: { userId } });
+    await tx.aiCredential.deleteMany({ where: { userId } });
     return new Date(requestedAt.getTime() + DELETION_GRACE_MS);
   });
 }

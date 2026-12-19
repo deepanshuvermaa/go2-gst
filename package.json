@@ -14,6 +14,7 @@
     "db:push": "prisma db push",
     "test": "prisma generate && tsx scripts/test-invoice-corpus.ts",
     "test:groq": "node --import tsx scripts/test-groq-vision.mjs",
+    "test:vision": "node --import tsx scripts/test-groq-vision.mjs",
     "check:launch": "node --import tsx scripts/check-launch.mjs",
     "jobs:account-deletions": "node --import tsx scripts/process-account-deletions.ts"
   },

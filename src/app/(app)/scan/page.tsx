@@ -131,8 +131,8 @@ export default function ScanPage() {
       )}
       {state !== "done" && (
         <p className="text-xs text-slate-600">
-          When AI extraction is enabled, Go2GST sends the bill image or PDF text to GroqCloud. Groq stores any retained customer data in the United States.{" "}
-          <a className="underline" href="https://console.groq.com/docs/your-data" rel="noreferrer" target="_blank">Groq data controls</a>
+          AI reading sends your bill image or PDF text to your selected provider or a shared provider, which may process it outside India.{" "}
+          <a className="underline" href="/settings#ai-key">Check providers and backup settings</a>
         </p>
       )}
 

@@ -28,7 +28,9 @@ User → Scan Bill → 4-Stage AI Pipeline → Correction Rules → Save to DB
 
 | Variable | Where to get it |
 |----------|----------------|
-| `GROQ_API_KEY` | One credential from the approved GroqCloud account |
+| `AI_PROVIDERS` | Approved providers in order. Default `groq`. See AI setup below. |
+| `AI_KEY_ENCRYPTION_KEY` | Dedicated server secret for storing personal credentials; never a provider key. |
+| `AI_SHARED_MONTHLY_LIMIT` | Interim ceiling on shared requests per account per Indian calendar month (default 50). |
 | `AI_PROCESSING_ENABLED` | False by default. See the [security handoff](docs/system-architecture.md#phase-0-operations) before enabling. |
 | `FIREBASE_STORAGE_BUCKET` | Private Cloud Storage bucket with public access prevention and uniform bucket-level access |
 | `TELEGRAM_WEBHOOK_SECRET` | Telegram `setWebhook` secret for the configured bot |
@@ -48,6 +50,13 @@ For paid launch, use the exact JSON field names in `.env.example` for `GO2GST_LE
 Railway uses Railpack and `railway.toml`. Startup runs migrations before serving traffic. `/api/ready` checks database connectivity only.
 
 Run `npm run check:launch` inside the target environment. It checks configuration without printing values, contacting providers, or loading a local `.env`. Missing paid-launch configuration causes a nonzero exit. This is not a replacement for testing production sign-in, private storage, checkout and refunds, a database restore, or GSTN acceptance.
+
+## AI setup
+
+1. After checking data retention, training, cost and commercial-use terms, set `AI_PROVIDERS` to the approved subset of `groq,gemini,nvidia,openrouter,cerebras`. This list controls both personal choices and shared fallback order. Cerebras handles text and digital PDFs only. OpenRouter defaults to `openrouter/free` with data collection denied and required parameters enforced; suitable hosts may be unavailable. A free tier does not guarantee free or compliant use of financial records.
+2. For each shared provider use either `<PROVIDER>_API_KEY` for one key or `<PROVIDER>_API_KEYS` for comma-separated fresh keys from the same approved account. Example: `GEMINI_API_KEYS`. Do not set both. Rotation is round-robin per server process, not a way to retry rate-limited calls. Optional model overrides use `<PROVIDER>_TEXT_MODEL` and `<PROVIDER>_VISION_MODEL`. No provider credential is needed on the server for personal-only access.
+3. Generate **one dedicated secret** with `openssl rand -base64 32` in a private terminal. Store it as `AI_KEY_ENCRYPTION_KEY` in Railway and back it up separately from the database. Keep it stable across deployments and replicas. Replacing it without migrating credentials requires users to enter their keys again. Never paste secrets in chat or commit them. Saving personal keys is disabled if this secret is absent.
+4. Set `AI_PROCESSING_ENABLED=true` only when ready. In Settings or the dashboard guide, users can save one personal key and opt out of shared fallback. Go2GST tries it first. Network failures, timeouts, 5xx errors or missing image support can use approved backup providers. Authentication failures and rate limits stop the call. Without a personal key the shared allowance applies directly. Each outbound shared attempt is reserved atomically before sending, including failures. A normal invoice takes two calls. The lower of the account/plan allowance and interim ceiling applies; zero disables shared calls. Personal requests do not use shared credits. Document capture limits still apply.
 
 ## Local Development
 
@@ -75,13 +84,13 @@ The important design decision is that the model is not the final authority. Extr
 - **Implemented product surface:** document ingestion, structured extraction pipeline, validation concepts, organization roles, rule management, and export-oriented routes.
 - **Founder-demo ready:** the core workflow can be shown end to end with seeded documents and explicit uncertainty states.
 - **Automated checks:** `npm test` exercises the invoice pipeline with simulated replies. GitHub Verify also runs financial tests, a production build, API workflows against disposable Postgres and Firebase emulator tests.
-- **Live vision check:** put one fresh `GROQ_API_KEY` in `.env` and run `npm run test:groq`. This opt-in test sends only a generated invoice image to Groq for classification and extraction. It does not use `GROQ_API_KEYS`, save a bill, or change the app's AI setting. Passing one synthetic example is not a real-world accuracy benchmark.
+- **Live vision check:** set a fresh `GROQ_TEST_API_KEY` in `.env` and run `npm run test:groq`, or use `npm run test:vision -- gemini` with `GEMINI_TEST_API_KEY` (also supports `nvidia` and `openrouter`). The test accepts a single provider key if the test key is absent. It sends a generated image only to that provider, never uses a list or backup, and does not save a bill. Passing one example is not a real-world accuracy benchmark.
 - **Before filing:** validate representative returns in the GSTN offline utility and have a qualified GST professional check the results.
 
 ## Key Features
 
 - **Phone OTP Login** via Firebase Auth
-- **Multi-stage AI extraction** via Groq with validation
+- **Multi-stage AI extraction** with personal keys, shared fallback and validation
 - **Correction Rule Engine** — CA can teach the system new rules without code changes
 - **Eval Framework** — track extraction accuracy over time
 - **Auto vendor tracking** — vendors auto-created from scanned bills

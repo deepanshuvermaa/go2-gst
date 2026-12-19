@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { test } from "node:test";
 import sharp from "sharp";
 import { db } from "../src/lib/db.ts";
 import { captureInvoice } from "../src/lib/capture-invoice.ts";
 import { getBillingSummary } from "../src/lib/entitlements.ts";
 import { inspectGstr1 } from "../src/lib/return-drafts.ts";
+import { completeForAccount, TEXT_MODEL, VISION_MODEL } from "../src/lib/ai-provider.ts";
+import { encryptKey, decryptKey } from "../src/lib/ai-keys.ts";
 
 const url = new URL(process.env.DATABASE_URL ?? "");
 if (!["localhost", "127.0.0.1"].includes(url.hostname) || url.pathname !== "/go2gst_test" || process.env.NODE_ENV === "production") {
@@ -14,6 +16,9 @@ if (!["localhost", "127.0.0.1"].includes(url.hostname) || url.pathname !== "/go2
 
 test("synthetic scan → saved sale → GSTR-1; rejected and duplicate scans leave capture quota intact", async (t) => {
   process.env.GROQ_API_KEY = "synthetic-test-only";
+  delete process.env.GROQ_API_KEYS;
+  process.env.AI_PROVIDERS = "groq";
+  process.env.AI_SHARED_MONTHLY_LIMIT = "50";
   process.env.AI_PROCESSING_ENABLED = "true";
   process.env.FIREBASE_STORAGE_BUCKET = "";
   const replies = [];
@@ -68,4 +73,56 @@ test("synthetic scan → saved sale → GSTR-1; rejected and duplicate scans lea
   assert.equal(draft.json.b2b[0].ctin, buyer);
   assert.equal(draft.json.b2b[0].inv[0].pos, "29");
   assert.equal(draft.json.b2b[0].inv[0].itms[0].itm_det.iamt, 180);
+});
+
+test("personal first, opt-in fallback, shared budget enforced before concurrent outbound calls", async (t) => {
+  process.env.AI_KEY_ENCRYPTION_KEY = randomBytes(32).toString("base64");
+  process.env.AI_PROCESSING_ENABLED = "true";
+  process.env.AI_PROVIDERS = "groq,gemini,cerebras";
+  process.env.AI_SHARED_MONTHLY_LIMIT = "2";
+  process.env.GROQ_API_KEY = "synthetic-shared";
+  for (const name of ["GROQ_API_KEYS", "GEMINI_API_KEY", "GEMINI_API_KEYS", "CEREBRAS_API_KEY", "CEREBRAS_API_KEYS"]) delete process.env[name];
+  const actor = () => db.user.create({ data: { phone: "+1" + BigInt("0x" + randomUUID().slice(0, 8)).toString().padStart(10, "0") } });
+  const [owner, other] = await Promise.all([actor(), actor()]);
+  t.after(async () => {
+    await db.user.deleteMany({ where: { id: { in: [owner.id, other.id] } } });
+    await db.$disconnect();
+  });
+  const userId = owner.id;
+  const encryptedKey = encryptKey(userId, "gemini", "personal-test");
+  assert.equal(decryptKey(other.id, "gemini", encryptedKey), null);
+  assert.equal(decryptKey(userId, "groq", encryptedKey), null);
+  await db.aiCredential.create({ data: { userId, provider: "gemini", encryptedKey, allowFallback: false } });
+  const calls = [];
+  let outage = false;
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    calls.push([new URL(url).hostname, options.headers.Authorization]);
+    if (outage && url.includes("googleapis")) return new Response(null, { status: 503 });
+    return Response.json({ choices: [{ message: { content: "ok" } }] });
+  });
+  const ask = (id, model = TEXT_MODEL) => completeForAccount(id, { model, temperature: 0, messages: [{ role: "user", content: "Test" }], maxTokens: 10 });
+  assert.equal(await ask(userId), "ok");
+  assert.deepEqual(calls[0], ["generativelanguage.googleapis.com", "Bearer personal-test"]);
+  outage = true;
+  await assert.rejects(ask(userId), /unavailable/);
+  assert.equal(calls.length, 2);
+  assert.equal((await getBillingSummary(userId)).aiRequestsUsed, 0);
+  await db.aiCredential.update({ where: { userId }, data: { allowFallback: true } });
+  assert.equal(await ask(userId), "ok");
+  assert.deepEqual(calls.at(-1), ["api.groq.com", "Bearer synthetic-shared"]);
+  assert.equal((await getBillingSummary(userId)).aiRequestsUsed, 1);
+  const attempts = await Promise.allSettled([ask(userId), ask(userId)]);
+  assert.equal(attempts.filter((r) => r.status === "fulfilled").length, 1);
+  assert.equal(attempts.find((r) => r.status === "rejected").reason.resource, "AI_REQUEST");
+  assert.equal(calls.filter(([host]) => host === "api.groq.com").length, 2);
+  assert.equal((await getBillingSummary(other.id)).aiRequestsUsed, 0);
+  assert.equal(await ask(other.id), "ok");
+  assert.deepEqual(calls.at(-1), ["api.groq.com", "Bearer synthetic-shared"]);
+  outage = false;
+  assert.equal(await ask(userId), "ok");
+  assert.equal((await getBillingSummary(userId)).aiRequestsUsed, 2);
+  await db.aiCredential.update({ where: { userId }, data: { provider: "cerebras", encryptedKey: encryptKey(userId, "cerebras", "text-only"), allowFallback: false } });
+  const count = calls.length;
+  await assert.rejects(ask(userId, VISION_MODEL), /unavailable/);
+  assert.equal(calls.length, count);
 });
