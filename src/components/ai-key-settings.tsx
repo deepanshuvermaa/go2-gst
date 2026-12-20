@@ -87,7 +87,7 @@ export function AiKeySettings({ onboarding = false }: { onboarding?: boolean }) 
         {settings && <>
           <div className="space-y-1 rounded-xl bg-[#fff6df] p-4">
             <p className="font-medium">Shared AI: {settings.used} of {settings.limit} requests used this month</p>
-            <p>Resets on the first of each month in India. A bill normally takes two requests. Each shared attempt counts, even if it fails. Personal requests don’t count here. Your plan’s scan limit still applies.</p>
+            <p>Resets on the first of each month in India. A clear bill can be saved with no AI request. Other bills usually take one request. Each shared attempt counts, even if it fails. Personal requests don’t count here. Your plan’s scan limit still applies.</p>
             <p>{!settings.enabled ? "AI processing is currently off." : shared ? `Shared providers: ${shared}.` : "Shared AI is not configured."}</p>
           </div>
           {!settings.storageReady && <p role="status">Personal key storage is not set up yet. Don’t send a key to support.</p>}

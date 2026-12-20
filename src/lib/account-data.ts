@@ -36,15 +36,16 @@ export function exportAccountData(userId: string) {
       tx.vendorFollowUp.findMany({ where: { userId } }),
       tx.returnReview.findMany({ where: { userId } }),
     ]);
-    const [correctionRules, groundTruth, evaluations] = await Promise.all([
+    const [correctionRules, groundTruth, evaluations, storedDocuments] = await Promise.all([
       org ? tx.correctionRule.findMany({ where: { orgId: org.id } }) : [],
       org ? tx.groundTruth.findMany({ where: { orgId: org.id } }) : [],
       org ? tx.evalRun.findMany({ where: { orgId: org.id } }) : [],
+      tx.storedDocument.findMany({ where: { userId }, select: { path: true, contentType: true, createdAt: true } }),
     ]);
     return {
       exportedAt: new Date(), version: 1, profile, organization: org, transactions, documents,
       vendors, bankStatements, salesInvoices, returns, billingInvoices, usage, subscription,
-      jobs, clientLinks, correctionRules, groundTruth, evaluations, gstr2bStatements, vendorFollowUps, returnReviews,
+      jobs, clientLinks, correctionRules, groundTruth, evaluations, gstr2bStatements, vendorFollowUps, returnReviews, storedDocuments,
     };
   }, { isolationLevel: "RepeatableRead", timeout: 15_000 });
 }
@@ -70,7 +71,9 @@ export async function requestAccountDeletion(userId: string) {
       throw new AccountDeletionBlocked("Legacy documents must be migrated before this account can be deleted");
     }
     if (files.length && !process.env.FIREBASE_STORAGE_BUCKET) {
-      throw new AccountDeletionBlocked("Document storage is unavailable for account deletion");
+      const paths = files.map((file) => file.imageUrl!);
+      const stored = await tx.storedDocument.count({ where: { userId, path: { in: paths } } });
+      if (stored !== paths.length) throw new AccountDeletionBlocked("Document storage is unavailable for account deletion");
     }
     const requestedAt = new Date();
     await tx.user.update({
@@ -107,6 +110,7 @@ async function removeAccount(userId: string, firebaseUid: string | null, phone: 
       await tx.organization.delete({ where: { id: org.id } });
     }
     await tx.cAClientLink.deleteMany({ where: { phone, clientId: null } });
+    await tx.storedDocument.deleteMany({ where: { userId } });
     await tx.transaction.deleteMany({ where: { userId } });
     await tx.vendor.deleteMany({ where: { userId } });
     await tx.bankStatement.deleteMany({ where: { userId } });

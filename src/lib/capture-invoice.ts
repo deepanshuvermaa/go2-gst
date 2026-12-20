@@ -2,16 +2,18 @@ import type { AuthUser } from "./auth";
 import type { DocType } from "@prisma/client";
 import { db } from "./db";
 import { deleteDocument, uploadDocument } from "./storage";
-import { decideITC, NotAnInvoiceError, runExtractionPipeline, validateExtraction } from "./extraction-pipeline";
+import { decideITC, finishInvoice, NotAnInvoiceError, runExtractionPipeline, validateExtraction } from "./extraction-pipeline";
 import { applyRules } from "./correction-rules";
 import { analyzeTransaction } from "./tax-intelligence";
-import { readInvoiceContent, UploadError } from "./uploads";
+import { readInvoiceContent } from "./uploads";
 import { validateGSTIN } from "./validate";
 import { AIUnavailableError, isAIProcessingEnabled } from "./ai-provider";
 import { reportOperationalError } from "./operational-errors";
 import { assertCanCapture, consumeUsage } from "./entitlements";
 import { BillError, findDuplicateBill } from "./bills";
 import { parseIndianDate } from "./indian-parse";
+import { cleanOCRText, extractText } from "./doc-ocr";
+import { readInvoiceText } from "./invoice-text";
 
 function storedDate(value: unknown) {
   const iso = parseIndianDate(value);
@@ -21,15 +23,9 @@ function storedDate(value: unknown) {
 export async function captureInvoice(user: Pick<AuthUser, "id" | "organizationId">, buffer: Buffer) {
   const { mimeType, content } = await readInvoiceContent(buffer);
   await assertCanCapture(user.id);
-  if (!isAIProcessingEnabled()) {
-    throw new AIUnavailableError("AI extraction is unavailable");
-  }
-  if (process.env.NODE_ENV === "production" && !process.env.FIREBASE_STORAGE_BUCKET) {
-    throw new UploadError("Document storage is unavailable", 503);
-  }
   let pendingObject: string | undefined;
   try {
-    const pipeline = await runExtractionPipeline(user.id, content);
+    const pipeline = await readBill(user.id, buffer, content);
     const { classification, extraction } = pipeline;
 
     const orgId = user.organizationId || "";
@@ -57,9 +53,7 @@ export async function captureInvoice(user: Pick<AuthUser, "id" | "organizationId
     });
     if (duplicate) throw new BillError("This bill is already in your books. Open Bills to edit or delete the earlier copy.", 409);
 
-    if (process.env.FIREBASE_STORAGE_BUCKET) {
-      pendingObject = await uploadDocument(buffer, mimeType, user.id, user.organizationId);
-    }
+    pendingObject = await uploadDocument(buffer, mimeType, user.id, user.organizationId);
     const tx = await db.$transaction(async (database) => {
       await consumeUsage(user.id, "CAPTURE", database);
       const transaction = await database.transaction.create({
@@ -225,6 +219,19 @@ export async function captureInvoice(user: Pick<AuthUser, "id" | "organizationId
     if (error instanceof NotAnInvoiceError) throw new BillError(error.message, 400);
     throw error;
   }
+}
+
+async function readBill(userId: string, buffer: Buffer, content: string | object[]) {
+  const text = typeof content === "string"
+    ? content
+    : await extractText(buffer, "image").then((result) => cleanOCRText(result.text)).catch(() => "");
+  const local = text.trim().length >= 40 ? readInvoiceText(text) : null;
+  if (local?.reject) {
+    throw new BillError("This looks like a bank statement or another non-bill. Use Bank statements for bank files.", 400);
+  }
+  if (local?.complete) return finishInvoice(local.classification, local.extraction);
+  if (!isAIProcessingEnabled()) throw new AIUnavailableError("AI extraction is unavailable");
+  return runExtractionPipeline(userId, typeof content === "string" ? content : content);
 }
 
 function mapDocType(dt: string): DocType {

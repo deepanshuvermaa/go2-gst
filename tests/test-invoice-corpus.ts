@@ -8,9 +8,8 @@ type Case = { name: string; document_type: string; extracted: unknown; expected:
 async function main() {
   const cases = JSON.parse(await readFile(new URL('./invoices.json', import.meta.url), 'utf8')) as Case[]
   for (const testCase of cases) {
-    const replies = [{ document_type: testCase.document_type, language: "en", confidence: 0.95 }, testCase.extracted]
-    const { decision: result, validation } = await extractInvoice("synthetic document", async () => JSON.stringify(replies.shift()))
-    assert.equal(replies.length, 0)
+    const reply = { ...(testCase.extracted as object), document_type: testCase.document_type, language: "en", confidence: 0.95 }
+    const { decision: result, validation } = await extractInvoice("synthetic document", async () => JSON.stringify(reply))
     if (testCase.expected.warning) assert.ok(validation.warnings.join(" ").includes(testCase.expected.warning), testCase.name)
     else assert.deepEqual(validation.warnings, [], testCase.name)
     assert.equal(result.itc_eligible, testCase.expected.itcEligible, testCase.name)
@@ -34,8 +33,7 @@ async function main() {
     '{"totals":{"grand_total":100},"line_items":[{"taxable_value":"invalid"}]}',
   ]
   for (const value of invalid) {
-    const replies = ['{"document_type":"tax_invoice","language":"en","confidence":1}', value]
-    await assert.rejects(extractInvoice("incomplete invoice", async () => replies.shift()!), AIUnavailableError)
+    await assert.rejects(extractInvoice("incomplete invoice", async () => value), AIUnavailableError)
   }
   console.log(`${cases.length} invoice fixtures, 5 non-invoices and ${invalid.length} malformed provider replies passed (simulated)`)
 }

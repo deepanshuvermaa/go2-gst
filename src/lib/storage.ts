@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { getStorage } from "firebase-admin/storage";
+import { db } from "./db";
 import { getAdminApp } from "./firebase-admin";
 
 export function documentPrefix(userId: string, organizationId: string | null) {
@@ -30,26 +31,42 @@ export function isDocumentPath(path: string, userId: string, organizationId: str
 
 export async function uploadDocument(buffer: Buffer, contentType: string, userId: string, organizationId: string | null) {
   const path = `${documentPrefix(userId, organizationId)}${randomUUID()}`;
-  const bucket = await privateDocumentBucket();
-  await bucket.file(path).save(buffer, {
-    resumable: false,
-    preconditionOpts: { ifGenerationMatch: 0 },
-    metadata: {
-      contentType,
-      cacheControl: "private, no-store",
-      contentDisposition: "attachment",
-    },
+  if (process.env.FIREBASE_STORAGE_BUCKET) {
+    const bucket = await privateDocumentBucket();
+    await bucket.file(path).save(buffer, {
+      resumable: false,
+      preconditionOpts: { ifGenerationMatch: 0 },
+      metadata: {
+        contentType,
+        cacheControl: "private, no-store",
+        contentDisposition: "attachment",
+      },
+    });
+    return path;
+  }
+  await db.storedDocument.create({
+    data: { path, userId, organizationId, contentType, bytes: Uint8Array.from(buffer) },
   });
   return path;
 }
 
 export async function deleteDocument(path: string) {
-  const bucket = await privateDocumentBucket();
-  await bucket.file(path).delete({ ignoreNotFound: true });
+  const removed = await db.storedDocument.deleteMany({ where: { path } });
+  if (process.env.FIREBASE_STORAGE_BUCKET) {
+    const bucket = await privateDocumentBucket();
+    await bucket.file(path).delete({ ignoreNotFound: true });
+    return;
+  }
+  if (!removed.count) throw new Error("Document storage is unavailable");
 }
 
-export async function signDocument(path: string, userId: string, organizationId: string | null) {
+export async function openDocument(path: string, userId: string, organizationId: string | null) {
   if (!isDocumentPath(path, userId, organizationId)) return null;
+  const stored = await db.storedDocument.findUnique({ where: { path } });
+  if (stored?.userId === userId) {
+    return { kind: "bytes" as const, bytes: Buffer.from(stored.bytes), contentType: stored.contentType };
+  }
+  if (!process.env.FIREBASE_STORAGE_BUCKET) return null;
   const bucket = await privateDocumentBucket();
   const [url] = await bucket.file(path).getSignedUrl({
     version: "v4",
@@ -57,5 +74,5 @@ export async function signDocument(path: string, userId: string, organizationId:
     expires: Date.now() + 60_000,
     responseDisposition: "attachment",
   });
-  return url;
+  return { kind: "url" as const, url };
 }

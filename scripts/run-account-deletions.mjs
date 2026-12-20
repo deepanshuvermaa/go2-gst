@@ -11,7 +11,7 @@ if (!enabled || enabled === "false") {
 function approvedTarget() {
   const required = [
     "RAILWAY_ENVIRONMENT_ID", "RAILWAY_SERVICE_ID", "DATABASE_URL",
-    "FIREBASE_PROJECT_ID", "FIREBASE_CLIENT_EMAIL", "FIREBASE_PRIVATE_KEY", "FIREBASE_STORAGE_BUCKET",
+    "FIREBASE_PROJECT_ID", "FIREBASE_CLIENT_EMAIL", "FIREBASE_PRIVATE_KEY",
   ];
   if (enabled !== "true" || required.some((key) => !env[key]?.trim())) return false;
   if (env.FIREBASE_AUTH_EMULATOR_HOST || env.FIREBASE_STORAGE_EMULATOR_HOST || env.STORAGE_EMULATOR_HOST) return false;
@@ -27,7 +27,7 @@ function approvedTarget() {
 
   const target = [
     env.RAILWAY_ENVIRONMENT_ID, env.RAILWAY_SERVICE_ID, db.host + db.pathname,
-    env.FIREBASE_PROJECT_ID, env.FIREBASE_STORAGE_BUCKET,
+    env.FIREBASE_PROJECT_ID, env.FIREBASE_STORAGE_BUCKET?.trim() || "postgres",
   ].join("|");
   return env.GO2GST_DELETION_TARGET === target;
 }

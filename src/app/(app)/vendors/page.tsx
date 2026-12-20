@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { PageIntro } from "@/components/page-intro";
+import { supplierRisk } from "@/lib/tax-rules";
 
 interface Product {
   description: string;
@@ -29,6 +30,7 @@ interface VendorWithImpact extends Vendor {
   itcEarned: number;
   itcLost: number;
   grade: "A" | "B" | "C" | "F";
+  risk: ReturnType<typeof supplierRisk>;
 }
 
 export default function VendorsPage() {
@@ -45,7 +47,7 @@ export default function VendorsPage() {
         // Calculate ITC impact per vendor
         const vendorMap = new Map<string, VendorWithImpact>();
         for (const v of vData.vendors) {
-          vendorMap.set(v.gstin, { ...v, itcEarned: 0, itcLost: 0, grade: "A" as const });
+          vendorMap.set(v.gstin, { ...v, itcEarned: 0, itcLost: 0, grade: "A" as const, risk: supplierRisk({ missingCredit: 0, mismatches: 0, blockedShare: 0 }) });
         }
 
         for (const tx of tData.transactions || []) {
@@ -75,6 +77,7 @@ export default function VendorsPage() {
           else if (v.itcLost / total < 0.3) v.grade = "B";
           else if (v.itcLost / total < 0.6) v.grade = "C";
           else v.grade = "F";
+          v.risk = supplierRisk({ missingCredit: 0, mismatches: 0, blockedShare: total ? v.itcLost / total : 0 });
         }
 
         const sorted = Array.from(vendorMap.values()).sort((a, b) => b.itcLost - a.itcLost);
@@ -93,6 +96,7 @@ export default function VendorsPage() {
             itcEarned: 0,
             itcLost: unregisteredTax,
             grade: "F",
+            risk: supplierRisk({ missingCredit: 2, mismatches: 0, blockedShare: 1 }),
           });
         }
 
@@ -120,7 +124,7 @@ export default function VendorsPage() {
         title="Your suppliers"
         summary="Every supplier gets a grade. A means you can claim back all the GST on their bills. F means you are losing money, usually because they have no GST number or their bills have mistakes. Tap a supplier to see what you bought."
         steps={[
-          "Look for suppliers graded D or F.",
+          "Look for suppliers graded C or F, or marked RED.",
           "Ask them for their GST number, or for a correct tax invoice.",
           "If they cannot give one, think about buying from someone who can.",
         ]}
@@ -141,7 +145,7 @@ export default function VendorsPage() {
         title="Your suppliers"
         summary="Every supplier gets a grade. A means you can claim back all the GST on their bills. F means you are losing money, usually because they have no GST number or their bills have mistakes. Tap a supplier to see what you bought."
         steps={[
-          "Look for suppliers graded D or F.",
+          "Look for suppliers graded C or F, or marked RED.",
           "Ask them for their GST number, or for a correct tax invoice.",
           "If they cannot give one, think about buying from someone who can.",
         ]}
@@ -167,6 +171,7 @@ export default function VendorsPage() {
                       <span className={`text-[11px] font-bold px-1.5 py-0.5 rounded ${gradeColor(v.grade)}`}>
                         {v.grade}
                       </span>
+                      <span className={`text-[10px] font-semibold px-1.5 py-0.5 rounded ${v.risk.grade === "GREEN" ? "bg-[#e6f3ec] text-[#1e7f4f]" : v.risk.grade === "YELLOW" ? "bg-[#fff7e6] text-[#b45309]" : "bg-[#fff1e8] text-[#c2410c]"}`}>{v.risk.grade}</span>
                       <p className="text-[13px] font-medium text-[#121212] truncate">{v.name}</p>
                       {v.products.length > 0 && (
                         <span className="text-[10px] text-[#7c817b]">{v.products.length} product{v.products.length !== 1 ? "s" : ""}</span>

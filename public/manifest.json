@@ -2,7 +2,7 @@
   "id": "/dashboard",
   "name": "Go2GST",
   "short_name": "Go2GST",
-  "description": "Scan bills, match GSTR-2B and prepare GST returns for Indian businesses.",
+  "description": "Scan bills, check tax before you buy, match GSTR-2B, and prepare GST and income-tax drafts.",
   "start_url": "/dashboard",
   "scope": "/",
   "display": "standalone",

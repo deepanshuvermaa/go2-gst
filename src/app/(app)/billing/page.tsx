@@ -148,7 +148,7 @@ export default function BillingPage() {
             <div><dt>Bill scans this month</dt><dd>{usage(billing.captureUsed, billing.captureLimit)}</dd></div>
             <div><dt>Shared AI requests</dt><dd>{usage(billing.aiRequestsUsed, billing.aiRequestLimit)}</dd></div>
           </dl>
-          <p className="text-sm text-slate-600">A scan normally uses two AI requests. Chat, failed attempts and backup calls count too. Personal AI requests don’t use this allowance. <a href="/settings#ai-key" className="underline">Manage your AI key</a></p>
+          <p className="text-sm text-slate-600">A clear bill can be saved with no AI request. Other scans usually use one request. Chat, failed attempts and backup calls count too. Personal AI requests don’t use this allowance. <a href="/settings#ai-key" className="underline">Manage your AI key</a></p>
           {billing.trial.available && (
             <div className="space-y-2">
               <p className="text-sm">Try higher limits for {billing.trial.days} days: {billing.trial.captures} captures and {billing.trial.requests} shared AI requests per month. Usage already counted this month carries over. No card or automatic payment.</p>

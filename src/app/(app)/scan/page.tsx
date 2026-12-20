@@ -23,6 +23,7 @@ export default function ScanPage() {
   const [batch, setBatch] = useState<{ saved: number; needsReview: number; failed: number } | null>(null);
   const [error, setError] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
+  const cameraRef = useRef<HTMLInputElement>(null);
 
   const handleFile = async (file: File) => {
     if (!file.type.startsWith("image/") && file.type !== "application/pdf") {
@@ -112,12 +113,20 @@ export default function ScanPage() {
             if (files.length === 1) handleFile(files[0]);
             else if (files.length > 1) handleMultiple(files);
           }} />
+          <input ref={cameraRef} type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => {
+            const file = e.target.files?.[0];
+            e.target.value = "";
+            if (file) void handleFile(file);
+          }} />
 
           {state === "idle" || state === "dragging" || state === "error" ? (
             <>
               <IconTile name="scan" size={56} className="mx-auto mb-3" />
               <p className="text-[16px] font-semibold text-[#121212]">Tap to take a photo or choose bills</p>
               <p className="text-[13px] text-[#7c817b] mt-1">Photos or PDFs. You can choose several at once.</p>
+              <button type="button" className="mt-4 rounded-[10px] bg-[#121212] px-4 py-2.5 text-[14px] font-medium text-white" onClick={(event) => { event.stopPropagation(); cameraRef.current?.click(); }}>
+                Take a photo
+              </button>
             </>
           ) : (
             <>

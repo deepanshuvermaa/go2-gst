@@ -1,12 +1,10 @@
 /**
- * Multi-stage extraction pipeline inspired by Google ADK invoice-processing agent.
- * Stage 1: Classify document type
- * Stage 2: Extract structured fields via LLM
- * Stage 3: Validate (GSTIN format, math checks, HSN lookup)
- * Stage 4: Decide (ITC eligibility, supply type, confidence)
+ * Invoice pipeline. One model call reads the document. Validation, GSTIN checks
+ * and ITC decisions stay in local code with the citations in tax-rules.ts.
  */
 
 import { AIUnavailableError, completeForAccount, TEXT_MODEL, VISION_MODEL, type aiProvider } from "./ai-provider";
+import { classifyBlockedCredit } from "./tax-rules";
 import { stateCodeFromGstin, validateGSTIN } from "./validate";
 
 type Complete = typeof aiProvider.complete;
@@ -31,27 +29,9 @@ async function callModel(complete: Complete, systemPrompt: string, content: stri
 
 // ─── Stage 1: Classify ──────────────────────────────────────────────────────
 
-const CLASSIFY_PROMPT = `You classify Indian business documents. Given the document text or image, output JSON:
-{"document_type": "tax_invoice"|"bill_of_supply"|"credit_note"|"debit_note"|"receipt"|"upi_screenshot"|"bank_statement"|"salary_slip"|"proforma"|"delivery_challan"|"unknown", "language": "en"|"hi"|"ta"|"te"|"mr"|"gu"|"kn"|"bn"|"other", "confidence": 0.0-1.0}
-Only output JSON.`;
+const INVOICE_TYPES = ["tax_invoice", "bill_of_supply", "credit_note", "debit_note"];
 
 export class NotAnInvoiceError extends Error {}
-
-async function classifyDocument(complete: Complete, content: string | object[]): Promise<{
-  document_type: string;
-  language: string;
-  confidence: number;
-}> {
-  const { document_type, language, confidence } = await callModel(complete, CLASSIFY_PROMPT, content);
-  if (typeof document_type !== "string" || typeof language !== "string" ||
-    typeof confidence !== "number" || confidence < 0 || confidence > 1) {
-    throw new AIUnavailableError("AI provider returned an invalid classification");
-  }
-  if (!["tax_invoice", "bill_of_supply", "credit_note", "debit_note"].includes(document_type)) {
-    throw new NotAnInvoiceError("No invoice or credit/debit note recognised. Use Bank statements for bank files and Find missing credit for GSTR-2B.");
-  }
-  return { document_type, language, confidence };
-}
 
 // ─── Stage 2: Extract ───────────────────────────────────────────────────────
 
@@ -79,11 +59,13 @@ OUTPUT JSON:
   "payment": {"mode":null,"bank_name":null,"ifsc":null,"upi_id":null},
   "tds": {"applicable":false,"section":null,"amount":null},
   "tcs": {"applicable":false,"section":null,"amount":null},
-  "suggested_category":null
+  "suggested_category":null,
+  "document_type": "tax_invoice"|"bill_of_supply"|"credit_note"|"debit_note"|"receipt"|"upi_screenshot"|"bank_statement"|"salary_slip"|"proforma"|"delivery_challan"|"unknown",
+  "language": "en"|"hi"|"ta"|"te"|"mr"|"gu"|"kn"|"bn"|"other",
+  "confidence": 0.0-1.0
 }`;
 
-async function extractFields(complete: Complete, content: string | object[]): Promise<any> {
-  const fields = await callModel(complete, EXTRACT_PROMPT, content);
+function normalizeInvoice(fields: Record<string, unknown>): any {
   const totals = fields.totals as Record<string, unknown> | null;
   if (!totals || !Number.isFinite(totals.grand_total) ||
       Object.values(totals).some((value) => value != null && !Number.isFinite(value)) ||
@@ -189,33 +171,21 @@ interface PipelineDecision {
   amounts_match: boolean;
 }
 
-const BLOCKED_ITC_CATEGORIES = ["food & beverage", "personal", "gifts", "club membership", "health & fitness"];
-
 export function decideITC(extracted: any, docType: string, warnings: string[]): PipelineDecision {
   let itcEligible = true;
   let itcType: string | null = "inputs";
   let blockedReason: string | null = null;
-
-  // No ITC on bill of supply (unregistered seller)
-  if (docType === "bill_of_supply" || docType === "receipt") {
+  const gstin = extracted.seller?.gstin;
+  const credit = classifyBlockedCredit({
+    category: extracted.suggested_category,
+    hsn: extracted.line_items?.[0]?.hsn_code || extracted.line_items?.[0]?.sac_code,
+    description: extracted.line_items?.map((item: { description?: string }) => item.description).join(" "),
+    documentType: docType,
+    sellerGstinValid: gstin ? validateGSTIN(gstin).valid : false,
+  });
+  if (!credit.itcEligible) {
     itcEligible = false;
-    blockedReason = "Bill of supply / receipt from unregistered dealer";
-  }
-
-  // No ITC without seller GSTIN
-  if (!extracted.seller?.gstin) {
-    itcEligible = false;
-    blockedReason = "Seller GSTIN missing - unregistered dealer";
-  } else if (!validateGSTIN(extracted.seller.gstin).valid) {
-    itcEligible = false;
-    blockedReason = "Check the seller GSTIN before claiming credit";
-  }
-
-  // Blocked categories under Section 17(5)
-  const category = (extracted.suggested_category || "").toLowerCase();
-  if (BLOCKED_ITC_CATEGORIES.some((c) => category.includes(c))) {
-    itcEligible = false;
-    blockedReason = `Blocked under Section 17(5): ${category}`;
+    blockedReason = `${credit.reason} (${credit.legalCitation})`;
   }
 
   // Determine ITC type
@@ -256,23 +226,24 @@ export async function runExtractionPipeline(userId: string, content: string | ob
   return extractInvoice(content, (request) => completeForAccount(userId, request));
 }
 
-export async function extractInvoice(content: string | object[], complete: Complete): Promise<PipelineResult> {
-  // Stage 1
-  const classification = await classifyDocument(complete, content);
-
-  // Stage 2
-  const extraction = await extractFields(complete, content);
-
-  // Stage 3
+export function finishInvoice(classification: PipelineResult["classification"], extraction: any): PipelineResult {
   const validation = validateExtraction(extraction);
+  if (validation.corrections.supply_type) extraction.supply_type = validation.corrections.supply_type;
+  return {
+    classification,
+    extraction,
+    validation,
+    decision: decideITC(extraction, classification.document_type, validation.warnings),
+  };
+}
 
-  // Apply corrections from validation
-  if (validation.corrections.supply_type) {
-    extraction.supply_type = validation.corrections.supply_type;
+export async function extractInvoice(content: string | object[], complete: Complete): Promise<PipelineResult> {
+  const fields = await callModel(complete, EXTRACT_PROMPT, content);
+  const document_type = typeof fields.document_type === "string" ? fields.document_type : "tax_invoice";
+  const language = typeof fields.language === "string" ? fields.language : "en";
+  const confidence = typeof fields.confidence === "number" ? fields.confidence : 0.8;
+  if (!INVOICE_TYPES.includes(document_type)) {
+    throw new NotAnInvoiceError("No invoice or credit/debit note recognised. Use Bank statements for bank files and Find missing credit for GSTR-2B.");
   }
-
-  // Stage 4
-  const decision = decideITC(extraction, classification.document_type, validation.warnings);
-
-  return { classification, extraction, validation, decision };
+  return finishInvoice({ document_type, language, confidence }, normalizeInvoice(fields));
 }

@@ -6,6 +6,7 @@ import { Badge, Button } from "@/components/ui";
 import type { reconcileStatement } from "@/lib/gstr2b";
 import { currentIndianMonth } from "@/lib/reporting-period";
 import { PageIntro } from "@/components/page-intro";
+import { imsWindow } from "@/lib/tax-rules";
 
 type Report = ReturnType<typeof reconcileStatement>;
 type Status = keyof Report["counts"];
@@ -98,6 +99,7 @@ export default function ReconciliationPage() {
 
   const rows = report?.rows.filter((row) => filter === "all" || row.status === filter) ?? [];
   const pageSize = 30;
+  const ims = imsWindow();
   return (
     <main className="space-y-5">
       <PageIntro
@@ -112,6 +114,9 @@ export default function ReconciliationPage() {
         ]}
         question="What should I do if my supplier has not reported my bill in GSTR-2B?"
       />
+      <p className={`rounded-[12px] px-4 py-3 text-sm ${ims.urgent ? "bg-[#fff1e8] text-[#9a3412]" : "bg-[#fff6df] text-[#5f635e]"}`}>
+        IMS window: {ims.daysLeft === 0 ? "closes today" : `${ims.daysLeft} days left`} to accept or reject supplier bills before GSTR-2B locks on the 14th.
+      </p>
       <div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 p-4">
         <label className="grid gap-1 text-sm font-medium">Which month?
           <input className="rounded-md border border-slate-300 px-3 py-2" type="month" value={period} onChange={(event) => setPeriod(event.target.value)} />
@@ -148,6 +153,7 @@ export default function ReconciliationPage() {
                 <Button variant="secondary" onClick={() => {
                   void navigator.clipboard.writeText(item.message).then(() => setNotice("Message copied.")).catch(() => setNotice("Select the message to copy it."));
                 }}>Copy message</Button>
+                <a className="rounded-md border border-slate-300 px-3 py-2 text-sm" href={`https://wa.me/?text=${encodeURIComponent(item.message)}`} target="_blank" rel="noopener noreferrer">Send on WhatsApp</a>
                 {item.status === "DRAFT" && <Button variant="secondary" disabled={followUpBusy} onClick={() => refreshFollowUps({ action: "markSent", id: item.id })}>Mark as sent</Button>}
               </div>
             </details>

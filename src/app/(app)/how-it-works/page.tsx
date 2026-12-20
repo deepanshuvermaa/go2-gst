@@ -5,6 +5,8 @@ import { PageIntro } from "@/components/page-intro";
 
 const STEPS = [
   { title: "Scan or type a purchase bill", body: "Photograph a bill, or add the figures yourself if reading is unavailable. Check the supplier, GST number, HSN and tax on Bills and sales. Delete a duplicate if the same bill was saved twice.", href: "/scan" },
+  { title: "Find money leaking", body: "See which bills can give GST back and which cannot, with the legal reason in plain words.", href: "/leak-finder" },
+  { title: "Check a purchase before you buy", body: "Scan a label, receipt, or bill, say how you will pay, and see if any GST or income-tax benefit is available.", href: "/before-you-buy" },
   { title: "Record sales", body: "Make a sales bill in Go2GST, or mark a scanned invoice as a sale you issued. GSTR-1 is built only from sales.", href: "/invoices/create" },
   { title: "Match GSTR-2B", body: "Download GSTR-2B from the GST portal and upload it on Find missing credit. Credit for GSTR-3B is counted only for bills that appear in that statement.", href: "/reconciliation" },
   { title: "Prepare the monthly return", body: "Download the GSTR-1 file after the checks pass, then copy the GSTR-3B figures into the GST portal. Go2GST does not file the return for you.", href: "/reports" },

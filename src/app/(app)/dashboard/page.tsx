@@ -6,7 +6,9 @@ import { useSearchParams } from "next/navigation";
 import { IconTile } from "@/components/ui/icon-tile";
 import type { IconName } from "@/components/ui/icon";
 import { askAssistant } from "@/components/tax-assistant";
-import { AiKeySettings } from "@/components/ai-key-settings";
+import { LanguageToggle, usePlainLang } from "@/components/plain-language";
+import { Why } from "@/components/why";
+import { imsWindow } from "@/lib/tax-rules";
 
 interface Transaction {
   id: string;
@@ -46,6 +48,8 @@ const QUICK: { href: string; title: string; body: string; icon: IconName; featur
   { href: "/reports", title: "Prepare returns", body: "GSTR-1 and 3B", icon: "reports", feature: "returns" },
   { href: "/reconciliation", title: "Match 2B", body: "Find missing credit", icon: "reconciliation", feature: "reconciliation" },
   { href: "/import", title: "Import data", body: "Tally XML or CSV", icon: "import", feature: "scan" },
+  { href: "/leak-finder", title: "Find leaks", body: "Blocked GST", icon: "savings", feature: "bills" },
+  { href: "/before-you-buy", title: "Before you buy", body: "Scan and check", icon: "calculator", feature: "itr" },
 ];
 
 function nextDue(day: number) {
@@ -65,6 +69,8 @@ export default function DashboardPage() {
 
 function DashboardScreen() {
   const unavailable = useSearchParams().get("unavailable");
+  const lang = usePlainLang();
+  const hi = lang === "hi";
   const [bills, setBills] = useState<Transaction[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [insights, setInsights] = useState<InsightsData | null>(null);
@@ -98,6 +104,7 @@ function DashboardScreen() {
   const firstName = onboarding?.name?.split(" ")[0];
   const gstr1 = nextDue(11);
   const gstr3b = nextDue(20);
+  const ims = imsWindow();
   const quick = QUICK.filter((q) => !onboarding?.disabledFeatures.includes(q.feature));
   const loading = !summary;
 
@@ -113,14 +120,17 @@ function DashboardScreen() {
         <div>
           <p className="text-[14px] text-[#5f635e]">{new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "long" })}</p>
           <h1 className="mt-1 text-[26px] font-semibold leading-tight tracking-[-0.02em] md:text-[30px]">
-            {firstName ? `Good to see you, ${firstName}` : "Welcome to Go2GST"}
+            {firstName ? (hi ? `Namaste, ${firstName}` : `Good to see you, ${firstName}`) : (hi ? "Go2GST mein aapka swagat hai" : "Welcome to Go2GST")}
           </h1>
         </div>
-        {!onboarding?.disabledFeatures.includes("scan") && (
-          <Link href="/scan" className="inline-flex items-center gap-2 rounded-[12px] bg-[#F6B02A] px-5 py-3 text-[14px] font-medium text-[#121212] shadow-[0_8px_20px_-8px_rgba(246,176,42,0.7)] hover:bg-[#e8a01c]">
-            Scan a bill
-          </Link>
-        )}
+        <div className="flex flex-wrap items-center gap-3">
+          <LanguageToggle />
+          {!onboarding?.disabledFeatures.includes("scan") && (
+            <Link href="/scan" className="inline-flex items-center gap-2 rounded-[12px] bg-[#F6B02A] px-5 py-3 text-[14px] font-medium text-[#121212] shadow-[0_8px_20px_-8px_rgba(246,176,42,0.7)] hover:bg-[#e8a01c]">
+              Scan a bill
+            </Link>
+          )}
+        </div>
       </header>
 
       {/* First-run guide: always shows the single next step, and the full path. */}
@@ -176,17 +186,14 @@ function DashboardScreen() {
         </section>
       )}
 
-      {onboarding && !hideGuide && done < steps.length && steps.some((step) => step.key === "firstBill" || step.key === "assistant") &&
-        <AiKeySettings onboarding />}
-
       {(loadFailed || insightsFailed) && <p role="alert" className="rounded-xl bg-[#fff6ee] p-4 text-sm text-[#9a3412]">
         {loadFailed ? "Purchase totals are unavailable." : "Credit reminders are unavailable."}{" "}
         <button className="underline" onClick={() => { setLoadFailed(false); setInsightsFailed(false); setAttempt((n) => n + 1); }}>Try again</button>
       </p>}
       {!loadFailed && (
       <section aria-label="All recorded purchases" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Stat icon="savings" label="Estimated credit in books" value={summary ? fmt(summary.itcClaimable) : null} note="Confirm against GSTR-2B before claiming" />
-        <Stat icon="coins" label="Credit at risk" value={insightsFailed ? "—" : insights ? fmt(insights.summary.totalAtRisk) : null} note="Needs action before it lapses" />
+        <Stat icon="savings" label={hi ? "Books mein credit" : "Money you can still claim"} value={summary ? fmt(summary.itcClaimable) : null} note="Confirm against GSTR-2B before claiming" why="GST on a business bill is yours only after the supplier reports it in GSTR-2B. CGST Act, Section 16(2)." />
+        <Stat icon="coins" label={hi ? "Credit at risk" : "Money at risk"} value={insightsFailed ? "—" : insights ? fmt(insights.summary.totalAtRisk) : null} note="Needs action before it lapses" why="Missing GSTIN, blocked bills, or unmatched credit can cost you this amount." />
         <Stat icon="rupee" label="GST paid on purchases" value={summary ? fmt(summary.totalGST) : null} note={summary ? `${fmt(summary.totalExpenses)} spent` : ""} />
         <Stat icon="bills" label="Bills recorded" value={summary ? String(summary.billCount) : null} note="All purchases so far" />
       </section>)}
@@ -247,7 +254,7 @@ function DashboardScreen() {
               <h2 id="due-title" className="text-[16px] font-medium">Coming up</h2>
             </div>
             <ul className="space-y-3">
-              {[{ name: "GSTR-1", what: "Sales return", ...gstr1 }, { name: "GSTR-3B", what: "Tax payment and summary", ...gstr3b }].map((d) => (
+              {[{ name: "IMS / GSTR-2B", what: "Accept or reject supplier bills", date: new Date(ims.deadline.year, ims.deadline.month - 1, ims.deadline.day), days: ims.daysLeft }, { name: "GSTR-1", what: "Sales return", ...gstr1 }, { name: "GSTR-3B", what: "Tax payment and summary", ...gstr3b }].map((d) => (
                 <li key={d.name} className="flex items-center justify-between gap-3 rounded-[12px] bg-[#f6f7f5] px-3 py-2.5">
                   <div>
                     <p className="text-[14px] font-medium">{d.name}</p>
@@ -290,11 +297,11 @@ function DashboardScreen() {
   );
 }
 
-function Stat({ icon, label, value, note }: { icon: IconName; label: string; value: string | null; note: string }) {
+function Stat({ icon, label, value, note, why }: { icon: IconName; label: string; value: string | null; note: string; why?: string }) {
   return (
     <div className="rounded-[18px] border border-[#e4e6e3] bg-white p-4">
       <IconTile name={icon} size={36} />
-      <p className="mt-3 text-[13px] text-[#5f635e]">{label}</p>
+      <p className="mt-3 text-[13px] text-[#5f635e]">{label}{why ? <Why>{why}</Why> : null}</p>
       {value === null ? <div className="mt-1 h-7 w-24 animate-pulse rounded bg-[#f4f5f3]" /> : <p className="mt-0.5 text-[24px] font-semibold tabular-nums tracking-tight">{value}</p>}
       <p className="text-[12px] text-[#7c817b]">{note}</p>
     </div>

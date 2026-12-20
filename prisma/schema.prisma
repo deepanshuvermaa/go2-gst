@@ -717,3 +717,15 @@ model ExperimentEvent {
 
   @@index([experiment, variant, event])
 }
+
+// Private invoice originals when a Cloud Storage bucket is not configured.
+model StoredDocument {
+  path           String   @id
+  userId         String
+  organizationId String?
+  contentType    String
+  bytes          Bytes
+  createdAt      DateTime @default(now())
+
+  @@index([userId])
+}

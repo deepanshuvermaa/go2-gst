@@ -35,6 +35,7 @@ test("synthetic scan → saved sale → GSTR-1; rejected and duplicate scans lea
   const user = await db.user.create({ data: { phone } });
   t.after(async () => {
     await db.transaction.deleteMany({ where: { userId: user.id } });
+    await db.storedDocument.deleteMany({ where: { userId: user.id } });
     await db.usageCounter.deleteMany({ where: { userId: user.id } });
     await db.organization.deleteMany({ where: { ownerId: user.id } });
     await db.user.delete({ where: { id: user.id } });
@@ -55,15 +56,16 @@ test("synthetic scan → saved sale → GSTR-1; rejected and duplicate scans lea
   replies.push({ ...classification, document_type: "bank_statement" });
   await assert.rejects(capture(), { status: 400 });
   assert.equal(requests.mock.callCount(), 2);
-  replies.push(classification, { ...invoice, invoice_date: "31/02/2026" });
+  replies.push({ ...classification, ...invoice, invoice_date: "31/02/2026" });
   await assert.rejects(capture(), { status: 422 });
   assert.equal((await getBillingSummary(user.id)).captureUsed, 0);
-  replies.push(classification, invoice);
+  replies.push({ ...classification, ...invoice });
   const saved = await capture();
   assert.equal(saved.transaction.transactionDirection, "INCOME");
   assert.equal(saved.transaction.itcEligible, false);
   assert.equal(saved.transaction.invoiceDate.toISOString(), "2026-11-18T00:00:00.000Z");
-  replies.push(classification, invoice);
+  assert.equal(await db.storedDocument.count({ where: { userId: user.id } }), 1);
+  replies.push({ ...classification, ...invoice });
   await assert.rejects(capture(), { status: 409 });
   assert.equal((await getBillingSummary(user.id)).captureUsed, 1);
   const month = { gte: new Date("2026-11-01"), lt: new Date("2026-12-01") };

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { extractStatement } from "@/lib/bank-extract";
+import { classifySpend } from "@/lib/tax-rules";
 import { reportOperationalError } from "@/lib/operational-errors";
 import { isPdf, readDocumentForm, UploadError, uploadErrorResponse } from "@/lib/uploads";
 
@@ -78,5 +79,9 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({ ...result, saved: !!statementId, statementId, saveWarning });
+  return NextResponse.json({
+    ...result,
+    transactions: result.transactions.map((txn) => ({ ...txn, spend: classifySpend(txn.description, txn.category) })),
+    saved: !!statementId, statementId, saveWarning,
+  });
 }

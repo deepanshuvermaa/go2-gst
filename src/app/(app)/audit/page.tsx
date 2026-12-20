@@ -44,6 +44,7 @@ interface AuditData {
   issues: AuditIssue[];
   monthly: MonthRow[];
   topVendors: VendorRow[];
+  shield?: { healthScore: number; unclaimedItc: number | null; lateFeePaid: number; noticeRisk: boolean };
 }
 
 type Tab = "overview" | "issues" | "monthly" | "vendors";
@@ -156,6 +157,23 @@ export default function AuditPage() {
         question="What does my books check mean and how do I fix the problems?"
       />
       <p className="-mt-4 text-[13px] text-[#7c817b]">Based on {summary.totalTransactions} bills.</p>
+
+      {data.shield && (
+        <div className="grid gap-3 sm:grid-cols-3">
+          <div className="rounded-[12px] border border-[#e4e6e3] bg-white p-4">
+            <p className="text-[12px] text-[#5f635e]">CA Audit Shield</p>
+            <p className="mt-1 text-[20px] font-semibold">{data.shield.noticeRisk ? "Needs a look" : "Looks steady"}</p>
+          </div>
+          <div className="rounded-[12px] border border-[#e4e6e3] bg-white p-4">
+            <p className="text-[12px] text-[#5f635e]">Credit in books</p>
+            <p className="mt-1 text-[20px] font-semibold">{fmt(summary.totalITCEligible)}</p>
+          </div>
+          <div className="rounded-[12px] border border-[#e4e6e3] bg-white p-4">
+            <p className="text-[12px] text-[#5f635e]">Share with your CA</p>
+            <p className="mt-1 text-[14px]">Use Monthly summary so your CA sees the same bills and checks.</p>
+          </div>
+        </div>
+      )}
 
       {/* Health score */}
       <div className="bg-[#ffffff] border border-[#e4e6e3] rounded-[12px] p-4 flex items-center gap-4">

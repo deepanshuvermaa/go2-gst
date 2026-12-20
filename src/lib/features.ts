@@ -2,7 +2,7 @@
 // blocks its API routes for that account.
 export const FEATURES = {
   scan: { label: "Scan and import bills", pages: ["/scan", "/import"], api: ["extract", "documents", "import"] },
-  bills: { label: "Bills and invoices", pages: ["/bills", "/invoices"], api: ["transactions", "export", "invoices"] },
+  bills: { label: "Bills and invoices", pages: ["/bills", "/invoices", "/leak-finder"], api: ["transactions", "export", "invoices", "leak-finder"] },
   vendors: { label: "Suppliers", pages: ["/vendors"], api: ["vendors"] },
   bank: { label: "Bank statements", pages: ["/bank-statements"], api: ["bank-statement"] },
   reconciliation: { label: "GSTR-2B matching", pages: ["/reconciliation"], api: ["reconciliation"] },

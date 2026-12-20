@@ -24,7 +24,7 @@ const checks = [
   ["Firebase sign-in", present("FIREBASE_PROJECT_ID", "FIREBASE_CLIENT_EMAIL", "FIREBASE_PRIVATE_KEY",
     "NEXT_PUBLIC_FIREBASE_API_KEY", "NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN", "NEXT_PUBLIC_FIREBASE_PROJECT_ID",
     "NEXT_PUBLIC_FIREBASE_APP_ID") && env.FIREBASE_PROJECT_ID === env.NEXT_PUBLIC_FIREBASE_PROJECT_ID],
-  ["Document bucket configured", present("FIREBASE_STORAGE_BUCKET")],
+  ["Document storage ready", present("DATABASE_URL")],
   ["Recognized AI provider names", (env.AI_PROVIDERS ?? "groq").split(",").every((p) => isProvider(p.trim().toLowerCase()))],
   ["Shared AI with image support", sharedProviders().some((p) => aiCatalog[p].vision)],
   ["AI processing enabled", isAIProcessingEnabled()],
@@ -47,13 +47,18 @@ if (flags.includes("--verify-services")) {
       row.captureLimit === plans[row.id].captures && row.aiRequestLimit === plans[row.id].requests &&
       row.monthlyPricePaise === (plans[row.id].monthlyPricePaise ?? 0))]);
     checks.push(["No legacy public document references", await db.transaction.count({ where: { imageUrl: { startsWith: "http" } } }) === 0]);
+    if (!env.FIREBASE_STORAGE_BUCKET?.trim()) {
+      checks.push(["Database document storage", await db.storedDocument.count().then(() => true, () => false)]);
+    }
   } catch {
     checks.push(["Database verification", false]);
   } finally {
     await db.$disconnect();
   }
-  const { privateDocumentBucket } = await import("../src/lib/storage.ts");
-  checks.push(["Bucket access and privacy controls", await privateDocumentBucket().then(() => true, () => false)]);
+  if (env.FIREBASE_STORAGE_BUCKET?.trim()) {
+    const { privateDocumentBucket } = await import("../src/lib/storage.ts");
+    checks.push(["Bucket access and privacy controls", await privateDocumentBucket().then(() => true, () => false)]);
+  }
   if (!pilot && checkout && !env.RAZORPAY_LOCAL_API_PORT) {
     checks.push(["Razorpay INR monthly amount", await verifyMonthlyPlan(checkout, plans.pro.monthlyPricePaise).then(() => true, () => false)]);
   }

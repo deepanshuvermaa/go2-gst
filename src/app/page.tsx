@@ -12,11 +12,34 @@ const figures = "font-[family-name:var(--font-geist-mono)] tabular-nums";
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#121212]";
 
 const NAV = [
+  ["What it does", "#what"],
   ["Features", "#features"],
-  ["Compare", "#compare"],
+  ["How it works", "#how"],
   ["Pricing", "#pricing"],
   ["Free tools", "/tools"],
   ["For CAs", "/login?flow=accountant"],
+] as const;
+
+const PRODUCT_FEATURES = [
+  ["Scan a bill", "Photograph a purchase bill or upload a PDF. Go2GST reads the supplier, GST number, items and tax, then saves the original."],
+  ["Before you buy", "On your phone, scan a product label, receipt or bill. Say how you will pay. We say if GST or income tax can come back, and the safer way to pay."],
+  ["Find money leaking", "See which bills can give GST back and which cannot, with the legal reason in plain words."],
+  ["Match GSTR-2B", "Upload the monthly statement from the GST portal. See matched, missing and mismatched credit in rupees, and draft a WhatsApp reminder for the supplier."],
+  ["Supplier grades", "Each supplier gets a grade from their bills, so you can see who is costing you credit."],
+  ["Bank statements", "Upload a statement. Lines are marked business, personal, or needs a check, so personal spends stay out of the books."],
+  ["Sales and GST returns", "Make a sales bill, then prepare a GSTR-1 file and GSTR-3B figures you copy into the GST portal."],
+  ["Income tax and profit", "Carry business income from your GST books into an ITR draft, and see a simple profit and loss."],
+  ["Work with your CA", "Invite your accountant. They review a frozen draft instead of a zip of photos on WhatsApp."],
+  ["Check my books", "Look for missing GST numbers, duplicate bills, blocked credit and figures that do not add up, then take that list to your CA."],
+  ["Read a tax notice", "Paste a GST notice. We say in plain words if it is a demand, an audit, a late fee, or a mismatch question."],
+  ["Free calculators", "GST, income tax and salary calculators stay free, with no account needed."],
+] as const;
+
+const HOW_STEPS = [
+  ["Scan or type the bill", "Start with a purchase bill. A clear digital bill can be saved with no AI. Other photos usually use one scan request."],
+  ["See what you can claim", "Open Find money leaking, or scan a product before you buy. Each answer cites the GST or income-tax rule."],
+  ["Match the portal", "Upload GSTR-2B. Credit is counted only after the supplier’s bill appears there."],
+  ["Prepare drafts", "Download GSTR-1, copy GSTR-3B, and share the same books with your CA. You still file on the portal."],
 ] as const;
 
 const READ_FIELDS = [
@@ -34,6 +57,8 @@ const COMPARISON = [
   ["Supplier hasn't filed", "You learn when the credit is already gone", "A reminder drafted for each supplier who is behind"],
   ["Sending to your CA", "A zip of photos on WhatsApp", "Your CA reviews and approves a frozen draft"],
   ["Income tax return", "Start again from bank statements", "Business income carried over from your GST books"],
+  ["Before you buy", "Guess from the MRP and hope GST comes back", "Scan the label, say how you will pay, see the tax benefit"],
+  ["A GST notice", "Paste it into a search and panic", "Plain-language reading you can take to your CA"],
 ] as const;
 
 export default async function Home() {
@@ -44,23 +69,94 @@ export default async function Home() {
   return (
     <div className={`min-h-screen bg-[#f4f5f3] font-[family-name:var(--font-geist)] text-[#121212]`}>
       <header className="sticky top-4 z-50 px-4">
-        <nav aria-label="Main" className="mx-auto flex h-14 max-w-[880px] items-center justify-between gap-4 rounded-[14px] bg-[#121212] pl-6 pr-2 text-white">
+        <nav aria-label="Main" className="mx-auto flex h-14 max-w-[1080px] items-center justify-between gap-3 rounded-[14px] bg-[#121212] pl-6 pr-2 text-white">
           <Link href="/" className={`${display} text-[26px] leading-none ${focus}`}>Go2GST</Link>
-          <ul className={`hidden items-center gap-6 font-[family-name:var(--font-geist-mono)] text-[13px] uppercase tracking-[0.04em] md:flex`}>
+          <ul className={`hidden items-center gap-4 whitespace-nowrap font-[family-name:var(--font-geist-mono)] text-[12px] uppercase tracking-[0.04em] xl:flex`}>
             {NAV.map(([label, href]) => (
               <li key={label}><Link href={href} className={`text-white/85 hover:text-white ${focus}`}>{label}</Link></li>
             ))}
           </ul>
           <div className="flex items-center gap-1">
-            <Link href="/login" className={`px-3 py-2 font-[family-name:var(--font-geist-mono)] text-[13px] uppercase tracking-[0.04em] text-white/85 hover:text-white ${focus}`}>Sign in</Link>
+            <Link href="/login" className={`whitespace-nowrap px-3 py-2 font-[family-name:var(--font-geist-mono)] text-[13px] uppercase tracking-[0.04em] text-white/85 hover:text-white ${focus}`}>Sign in</Link>
             <Link href="/login" className={`rounded-[9px] bg-white px-3.5 py-2 text-[13px] font-medium text-[#121212] hover:bg-[#e7e9e6] ${focus}`}>Start free</Link>
           </div>
+        </nav>
+        <nav aria-label="Page sections" className="mx-auto mt-2 flex max-w-[1080px] gap-2 overflow-x-auto px-1 xl:hidden">
+          {NAV.map(([label, href]) => (
+            <Link key={label} href={href} className={`whitespace-nowrap rounded-full border border-[#121212]/15 bg-[#fff6df]/95 px-3 py-1.5 font-[family-name:var(--font-geist-mono)] text-[11px] uppercase tracking-[0.04em] text-[#121212] ${focus}`}>{label}</Link>
+          ))}
         </nav>
       </header>
 
       <main>
         <TaiHero />
-        <section className="mx-auto max-w-[1180px] px-5 pb-20 pt-24 text-center md:pt-32">
+        <section id="what" className="mx-auto max-w-[1180px] scroll-mt-36 px-5 pb-8 pt-20 text-center md:pt-24">
+          <p className="font-[family-name:var(--font-geist-mono)] text-[12px] uppercase tracking-[0.12em] text-[#8a5a00]">What Go2GST does</p>
+          <h2 className={`${display} mx-auto mt-3 max-w-[820px] text-[clamp(36px,5.4vw,64px)] leading-[1.02]`}>A tax helper that scans what you buy and shows what you can claim.</h2>
+          <p className="mx-auto mt-5 max-w-[680px] text-[18px] leading-[1.55] text-[#5f635e]">
+            For Indian freelancers, creators and small businesses. Scan purchase bills, check a product before you pay,
+            find GST that can come back, match GSTR-2B, split bank spends, and prepare GST and income-tax drafts for your CA.
+            You file the return on the portal.
+          </p>
+          <div className="mt-8 flex flex-wrap justify-center gap-3">
+            <Link href="/login" className={`rounded-[10px] bg-[#F6B02A] px-6 py-3.5 text-[15px] font-medium text-[#121212] hover:bg-[#e8a01c] ${focus}`}>{scansAvailable ? "Scan my first bill free" : "Explore Go2GST free"}</Link>
+            <Link href="/tools" className={`rounded-[10px] border border-[#cfd2ce] bg-white px-6 py-3.5 text-[15px] font-medium hover:border-[#121212] ${focus}`}>Try the free GST tools</Link>
+          </div>
+          <ul className={`${figures} mt-6 flex flex-wrap justify-center gap-2 text-[12px] text-[#5f635e]`}>
+            <li className="rounded-full border border-[#d9dcd8] px-3 py-1">{scansAvailable ? `${plans.free.captures} captures a month free` : "Preview · AI scans not yet available"}</li>
+            <li className="rounded-full border border-[#d9dcd8] px-3 py-1">Pro {proPrice}/month{!checkout && " at launch"}</li>
+            <li className="rounded-full border border-[#d9dcd8] px-3 py-1">{plans.trial.days}-day trial</li>
+          </ul>
+        </section>
+
+        <section id="features" className="mx-auto max-w-[1180px] scroll-mt-36 px-5 py-12">
+          <p className="font-[family-name:var(--font-geist-mono)] text-[12px] uppercase tracking-[0.12em] text-[#8a5a00]">Features</p>
+          <h2 className={`${display} mt-3 max-w-[720px] text-[clamp(36px,4.6vw,56px)] leading-[1.02]`}>What you can do in Go2GST</h2>
+          <p className="mt-4 max-w-[680px] text-[17px] text-[#5f635e]">Scan bills and product labels, check tax before you pay, find leaking GST, match GSTR-2B, split bank spends, draft returns, read a notice, and share the books with your CA.</p>
+          <div className="mt-12 grid gap-5 md:grid-cols-3">
+            <FeatureCard title="Scan a bill" body="Photograph a purchase bill or upload a PDF. Go2GST reads the supplier, GSTIN, items and tax, then saves the original." href="/login">
+              <svg viewBox="0 0 240 150" className="h-full w-full" aria-hidden>
+                <rect x="78" y="14" width="84" height="122" rx="4" fill="#fff" stroke="#c9ccc8" />
+                {[34, 46, 58, 70, 82].map((y, i) => <line key={y} x1="90" x2={i % 2 ? 140 : 150} y1={y} y2={y} stroke="#dfe1de" strokeWidth="3" strokeLinecap="round" />)}
+                <line x1="110" x2="150" y1="112" y2="112" stroke="#121212" strokeWidth="3" strokeLinecap="round" />
+                <path d="M66 26V10h16M174 26V10h-16M66 124v16h16M174 124v16h-16" fill="none" stroke="#121212" strokeWidth="1.5" />
+                <line x1="62" x2="178" y1="92" y2="92" stroke="#121212" strokeWidth="1.5" strokeDasharray="3 3" />
+              </svg>
+            </FeatureCard>
+            <FeatureCard title="Before you buy" body="On your phone, scan a product label, receipt or bill. Say how you will pay. See if tax can come back, and the safer payment method." href="/login">
+              <svg viewBox="0 0 240 150" className="h-full w-full" aria-hidden>
+                <rect x="86" y="18" width="68" height="114" rx="10" fill="#fff" stroke="#c9ccc8" />
+                <rect x="96" y="30" width="48" height="62" rx="3" fill="#f4f5f3" stroke="#dfe1de" />
+                <circle cx="120" cy="108" r="6" fill="#121212" />
+                <path d="M108 48h24M108 58h18M108 68h22" stroke="#9a9e99" strokeWidth="2" strokeLinecap="round" />
+                <rect x="148" y="46" width="58" height="22" rx="6" fill="#121212" />
+                <text x="177" y="61" textAnchor="middle" fontSize="8" fill="#fff">UPI / card</text>
+              </svg>
+            </FeatureCard>
+            <FeatureCard title="Find money leaking" body="See which bills can give GST back and which cannot, with the legal reason in plain words." href="/login">
+              <svg viewBox="0 0 240 150" className="h-full w-full" aria-hidden>
+                {[24, 56, 88, 120].map((y) => <path key={y} d={`M44 ${y} C 90 ${y}, 90 75, 118 75`} fill="none" stroke="#c9ccc8" />)}
+                {[36, 75, 114].map((y) => <path key={y} d={`M122 75 C 150 75, 150 ${y}, 172 ${y}`} fill="none" stroke="#c9ccc8" />)}
+                {[24, 56, 88, 120].map((y) => <rect key={y} x="14" y={y - 7} width="30" height="14" rx="3" fill="#fff" stroke="#c9ccc8" />)}
+                <rect x="100" y="66" width="40" height="18" rx="4" fill="#121212" />
+                <text x="120" y="79" textAnchor="middle" fontSize="10" fill="#fff" fontFamily="monospace">2B</text>
+                {[["Claim", 36], ["Blocked", 75], ["Check", 114]].map(([label, y]) => (
+                  <g key={label}><rect x="172" y={Number(y) - 8} width="56" height="16" rx="3" fill="#fff" stroke="#c9ccc8" /><text x="200" y={Number(y) + 3} textAnchor="middle" fontSize="8" fill="#5f635e">{label}</text></g>
+                ))}
+              </svg>
+            </FeatureCard>
+          </div>
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {PRODUCT_FEATURES.slice(3).map(([title, body]) => (
+              <article key={title} className="rounded-[18px] border border-[#e4e6e3] bg-white p-5">
+                <h3 className="text-[17px] font-medium">{title}</h3>
+                <p className="mt-2 text-[14px] leading-relaxed text-[#5f635e]">{body}</p>
+              </article>
+            ))}
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-[1180px] px-5 pb-20 pt-8 text-center">
           <h2 className={`${display} text-[clamp(46px,8.4vw,116px)] leading-[0.98]`}>
             Snap the bill{" "}
             <span aria-hidden className="inline-block h-[0.82em] w-[0.62em] -rotate-6 rounded-[6px] border border-[#d9dcd8] bg-white p-[0.08em] align-[-0.06em] shadow-[0_8px_24px_rgba(18,18,18,0.08)]">
@@ -76,19 +172,6 @@ export default async function Home() {
             </span>
             , and hand it to your CA.
           </h2>
-          <p className="mx-auto mt-8 max-w-[600px] text-[18px] leading-[1.55] text-[#5f635e]">
-            Go2GST reads your purchase bills, checks them against GSTR-2B, and prepares a GSTR-1 file plus GSTR-3B figures
-            you copy into the GST portal. Income tax drafts stay in the app for you and your accountant to review.
-          </p>
-          <div className="mt-9 flex flex-wrap justify-center gap-3">
-            <Link href="/login" className={`rounded-[10px] bg-[#F6B02A] px-6 py-3.5 text-[15px] font-medium text-[#121212] hover:bg-[#e8a01c] ${focus}`}>{scansAvailable ? "Scan my first bill free" : "Explore Go2GST free"}</Link>
-            <Link href="/tools" className={`rounded-[10px] border border-[#cfd2ce] bg-white px-6 py-3.5 text-[15px] font-medium hover:border-[#121212] ${focus}`}>Try the free GST tools</Link>
-          </div>
-          <ul className={`${figures} mt-6 flex flex-wrap justify-center gap-2 text-[12px] text-[#5f635e]`}>
-            <li className="rounded-full border border-[#d9dcd8] px-3 py-1">{scansAvailable ? `${plans.free.captures} captures a month free` : "Preview · AI scans not yet available"}</li>
-            <li className="rounded-full border border-[#d9dcd8] px-3 py-1">Pro {proPrice}/month{!checkout && " at launch"}</li>
-            <li className="rounded-full border border-[#d9dcd8] px-3 py-1">{plans.trial.days}-day trial</li>
-          </ul>
 
           <div className="mx-auto mt-20 grid max-w-[920px] items-center gap-6 text-left md:grid-cols-[1fr_auto_1.15fr]">
             <figure className="rotate-[-2deg] rounded-[6px] border border-[#d9dcd8] bg-[#fbfbfa] p-6 shadow-[0_18px_40px_rgba(18,18,18,0.08)]">
@@ -125,49 +208,21 @@ export default async function Home() {
           </div>
         </section>
 
-        <section id="features" className="mx-auto max-w-[1180px] scroll-mt-24 px-5 py-20">
-          <h2 className={`${display} max-w-[560px] text-[clamp(36px,4.6vw,56px)] leading-[1.02]`}>Built for the purchase side of GST</h2>
-          <p className="mt-4 max-w-[520px] text-[17px] text-[#5f635e]">Billing apps track what you sell. Go2GST tracks what you buy, because that is where credit gets lost.</p>
-          <div className="mt-12 grid gap-5 md:grid-cols-3">
-            <FeatureCard title="Review purchase bills" body="With AI scanning enabled, upload a photo or digital PDF and check the extracted supplier, GSTIN, HSN and tax." href="/login">
-              <svg viewBox="0 0 240 150" className="h-full w-full" aria-hidden>
-                <rect x="78" y="14" width="84" height="122" rx="4" fill="#fff" stroke="#c9ccc8" />
-                {[34, 46, 58, 70, 82].map((y, i) => <line key={y} x1="90" x2={i % 2 ? 140 : 150} y1={y} y2={y} stroke="#dfe1de" strokeWidth="3" strokeLinecap="round" />)}
-                <line x1="110" x2="150" y1="112" y2="112" stroke="#121212" strokeWidth="3" strokeLinecap="round" />
-                <path d="M66 26V10h16M174 26V10h-16M66 124v16h16M174 124v16h-16" fill="none" stroke="#121212" strokeWidth="1.5" />
-                <line x1="62" x2="178" y1="92" y2="92" stroke="#121212" strokeWidth="1.5" strokeDasharray="3 3" />
-              </svg>
-            </FeatureCard>
-            <FeatureCard title="Match against GSTR-2B" body="Upload your 2B and see matched, missing and mismatched credit in rupees, supplier by supplier." href="/login">
-              <svg viewBox="0 0 240 150" className="h-full w-full" aria-hidden>
-                {[24, 56, 88, 120].map((y) => <path key={y} d={`M44 ${y} C 90 ${y}, 90 75, 118 75`} fill="none" stroke="#c9ccc8" />)}
-                {[36, 75, 114].map((y) => <path key={y} d={`M122 75 C 150 75, 150 ${y}, 172 ${y}`} fill="none" stroke="#c9ccc8" />)}
-                {[24, 56, 88, 120].map((y) => <rect key={y} x="14" y={y - 7} width="30" height="14" rx="3" fill="#fff" stroke="#c9ccc8" />)}
-                <rect x="100" y="66" width="40" height="18" rx="4" fill="#121212" />
-                <text x="120" y="79" textAnchor="middle" fontSize="10" fill="#fff" fontFamily="monospace">2B</text>
-                {[["Matched", 36], ["Missing", 75], ["Mismatch", 114]].map(([label, y]) => (
-                  <g key={label}><rect x="172" y={Number(y) - 8} width="56" height="16" rx="3" fill="#fff" stroke="#c9ccc8" /><text x="200" y={Number(y) + 3} textAnchor="middle" fontSize="8" fill="#5f635e">{label}</text></g>
-                ))}
-              </svg>
-            </FeatureCard>
-            <FeatureCard title="Hand it to your CA" body="Your accountant approves a frozen GSTR-1 and GSTR-3B draft. The same books carry into your ITR." href="/login">
-              <svg viewBox="0 0 240 150" className="h-full w-full" aria-hidden>
-                <rect x="58" y="10" width="124" height="34" rx="5" fill="#fff" stroke="#dfe1de" />
-                <rect x="52" y="26" width="136" height="34" rx="5" fill="#fff" stroke="#d3d6d2" />
-                <rect x="46" y="42" width="148" height="96" rx="6" fill="#fff" stroke="#c9ccc8" />
-                <text x="64" y="22" fontSize="7" fill="#9a9e99">ITR</text>
-                <text x="60" y="38" fontSize="7" fill="#9a9e99">GSTR-1</text>
-                <text x="56" y="56" fontSize="7" fill="#5f635e">GSTR-3B</text>
-                <path d="M70 110 C 100 70, 140 70, 160 100" fill="none" stroke="#9a9e99" />
-                <circle cx="70" cy="110" r="3" fill="#fff" stroke="#9a9e99" />
-                <rect x="140" y="98" width="46" height="16" rx="4" fill="#121212" />
-                <text x="163" y="109" textAnchor="middle" fontSize="8" fill="#fff">Approved</text>
-              </svg>
-            </FeatureCard>
-          </div>
+        <section id="how" className="mx-auto max-w-[1000px] scroll-mt-36 px-5 py-20">
+          <h2 className={`${display} text-[clamp(36px,4.6vw,56px)] leading-[1.02]`}>How it works</h2>
+          <p className="mt-4 max-w-[560px] text-[17px] text-[#5f635e]">Four steps from a bill in your hand to a draft you and your CA can check.</p>
+          <ol className="mt-10 grid gap-4 md:grid-cols-2">
+            {HOW_STEPS.map(([title, body], index) => (
+              <li key={title} className="rounded-[18px] bg-white p-5">
+                <p className="text-[12px] font-medium text-[#8a5a00]">Step {index + 1}</p>
+                <h3 className="mt-1 text-[18px] font-medium">{title}</h3>
+                <p className="mt-2 text-[14px] leading-relaxed text-[#5f635e]">{body}</p>
+              </li>
+            ))}
+          </ol>
         </section>
 
-        <section id="compare" className="mx-auto max-w-[1000px] scroll-mt-24 px-5 py-20">
+        <section id="compare" className="mx-auto max-w-[1000px] scroll-mt-36 px-5 py-20">
           <h2 className={`${display} text-center text-[clamp(36px,4.6vw,56px)] leading-[1.02]`}>Your month-end, before and after</h2>
           <p className="mt-4 text-center text-[17px] text-[#5f635e]">The same bills, the same returns. Far fewer evenings.</p>
           <table className="mt-12 w-full border-separate border-spacing-0 text-left text-[14px] md:text-[15px]">
@@ -197,16 +252,16 @@ export default async function Home() {
           </table>
         </section>
 
-        <section id="pricing" className="mx-auto max-w-[880px] scroll-mt-24 px-5 py-20">
+        <section id="pricing" className="mx-auto max-w-[880px] scroll-mt-36 px-5 py-20">
           <h2 className={`${display} text-center text-[clamp(36px,4.6vw,56px)] leading-[1.02]`}>Start free. Upgrade when the bills pile up.</h2>
           <div className="mt-12 grid gap-5 md:grid-cols-2">
-            <Plan name="Free" price="₹0" note="no card required" items={[`${plans.free.captures} bill captures a month`, `${includedRequests("free")} shared AI requests a month`, "GSTR-2B matching", "Share drafts with your CA"]} cta="Start free" />
+            <Plan name="Free" price="₹0" note="no card required" items={[`${plans.free.captures} bill captures a month`, `${includedRequests("free")} shared AI requests a month`, "Before you buy, leak finder and GSTR-2B matching", "Income-tax draft and CA sharing"]} cta="Start free" />
             <Plan name="Pro" price={proPrice} note={`a month, GST included${checkout ? "" : " · coming soon"}`} items={[`${plans.pro.captures} bill captures a month`, `${includedRequests("pro")} shared AI requests a month`, "Everything in Free", "GST invoice for every payment"]} cta={checkout ? "Explore Pro" : "Start with Free"} featured />
           </div>
           <div className="mx-auto mt-6 max-w-xl space-y-2 text-center text-sm leading-relaxed text-[#434841]">
             {!scansAvailable && <p className="font-semibold">Preview only: AI scanning is not yet available. These are the planned launch allowances.</p>}
             <p>The one-time {plans.trial.days}-day trial raises the monthly limits to {plans.trial.captures} captures and {includedRequests("trial")} shared AI requests. No automatic charge.</p>
-            <p>A scan usually uses two requests. Chat, failed attempts and backup calls share the same allowance. Your own AI key saves shared requests, not captures. Usage resets on the first of each month in India, not when you change plans.</p>
+            <p>A clear bill can be saved with no AI request. Other scans usually use one request. Chat, failed attempts and backup calls share the same allowance. Your own AI key saves shared requests, not captures. Usage resets on the first of each month in India, not when you change plans.</p>
           </div>
           <p className="mt-6 text-center text-[13px] text-[#5f635e]">Go2GST prepares drafts for your review. It does not file returns for you.</p>
         </section>

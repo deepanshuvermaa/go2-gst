@@ -380,9 +380,9 @@ test("admin routes refuse non-admin accounts", async () => {
 });
 
 test("landing experiment events accept only known headlines and events", async () => {
-  await expectStatus(await request("POST", "experiment", null, { json: { experiment: "hero-2026-12-launch", variant: "leaks", event: "view" } }), 204);
-  await expectStatus(await request("POST", "experiment", null, { json: { experiment: "hero-2026-12-launch", variant: "made-up", event: "view" } }), 400);
-  await expectStatus(await request("POST", "experiment", null, { json: { experiment: "hero-2026-12-launch", variant: "leaks", event: "signup" } }), 400);
+  await expectStatus(await request("POST", "experiment", null, { json: { experiment: "hero-2026-12-offer", variant: "leaks", event: "view" } }), 204);
+  await expectStatus(await request("POST", "experiment", null, { json: { experiment: "hero-2026-12-offer", variant: "made-up", event: "view" } }), 400);
+  await expectStatus(await request("POST", "experiment", null, { json: { experiment: "hero-2026-12-offer", variant: "leaks", event: "signup" } }), 400);
   assert.equal(await db.experimentEvent.count({ where: { variant: "leaks", event: "view" } }) >= 1, true);
 });
 

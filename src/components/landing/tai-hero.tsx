@@ -6,6 +6,15 @@ import { FACE_X, MUSTARD, TaiArt } from "./tai-art";
 import { useExperiment } from "./use-experiment";
 
 const focus = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#121212]";
+const HERO_JOBS = [
+  "Scan a bill",
+  "Check before you buy",
+  "Find leaking GST",
+  "Match GSTR-2B",
+  "Bank statements",
+  "GST and tax drafts",
+  "Share with your CA",
+] as const;
 
 // Scroll stages, as a share of the hero's scroll distance.
 const stage = (p: number, from: number, to: number) => Math.min(Math.max((p - from) / (to - from), 0), 1);
@@ -42,11 +51,12 @@ export function TaiHero() {
   const rain = stage(progress, 0.55, 0.7);
 
   return (
-    <section ref={section} aria-label="Go2GST" className="relative -mt-14 h-[230vh]" style={{ background: MUSTARD }}>
+    <section ref={section} aria-label="Go2GST" className="relative -mt-14 h-[168vh]" style={{ background: MUSTARD }}>
       <div className="sticky top-0 flex h-[100svh] flex-col overflow-hidden lg:block">
         {/* Headline column. On large screens it takes the left half; on phones it sits above the art. */}
         <div className="pointer-events-none relative z-20 mx-auto flex w-full max-w-[1180px] flex-col px-5 pt-[80px] lg:h-full lg:justify-center lg:pt-14">
           <div className="pointer-events-auto lg:w-1/2 lg:pr-8" aria-live="polite">
+            <p className="mb-3 font-[family-name:var(--font-geist-mono)] text-[12px] uppercase tracking-[0.08em] text-[#121212]/70">Tax helper for freelancers, creators and small businesses</p>
             <h1 className={`text-[#121212] transition-opacity duration-150 ${fading ? "opacity-0" : "opacity-100"}`}>
               <span className="block text-[clamp(27px,3.6vw,54px)] font-semibold leading-[1.04] tracking-[-0.03em]">{variant.lead}</span>
               <span className="mt-1 block font-[family-name:var(--font-serif-display)] text-[clamp(29px,3.9vw,58px)] italic leading-[1.04]">{variant.punch}</span>
@@ -55,14 +65,19 @@ export function TaiHero() {
             <div className="mt-5 flex flex-wrap items-center gap-2.5 lg:mt-7">
               <Link href="/login?from=hero" onClick={clicked}
                 className={`inline-flex items-center gap-2 rounded-[12px] border-2 border-[#121212] bg-[#121212] px-5 py-3 text-[15px] font-semibold text-white shadow-[3px_3px_0_#fff6df] active:translate-x-0.5 active:translate-y-0.5 lg:px-6 lg:py-3.5 ${focus}`}>
-                Protect my margins free
+                Start free
                 <svg viewBox="0 0 16 16" className="h-4 w-4" aria-hidden><path d="M3 8h9m-4-4 4 4-4 4" fill="none" stroke="currentColor" strokeWidth="1.8" /></svg>
               </Link>
-              <Link href="/tools" className={`rounded-[12px] border-2 border-[#121212] bg-[#fff6df] px-4 py-3 text-[14px] font-semibold text-[#121212] shadow-[3px_3px_0_#121212] lg:px-5 lg:py-3.5 ${focus}`}>
-                Free tax calculators
+              <Link href="#features" className={`rounded-[12px] border-2 border-[#121212] bg-[#fff6df] px-4 py-3 text-[14px] font-semibold text-[#121212] shadow-[3px_3px_0_#121212] lg:px-5 lg:py-3.5 ${focus}`}>
+                See every feature
               </Link>
             </div>
-            <p className={`mt-6 hidden text-[13px] text-[#121212]/70 transition-opacity lg:block ${progress > 0.05 ? "opacity-0" : "opacity-100"}`}>Scroll down. Tai has a look for the taxman.</p>
+            <ul className="mt-4 flex max-w-[460px] flex-wrap gap-1.5 lg:mt-5">
+              {HERO_JOBS.map((job) => (
+                <li key={job} className="rounded-full border border-[#121212]/20 bg-[#fff6df]/80 px-2.5 py-1 text-[12px] font-medium text-[#121212]">{job}</li>
+              ))}
+            </ul>
+            <p className={`mt-4 hidden text-[13px] text-[#121212]/70 transition-opacity lg:block ${progress > 0.05 ? "opacity-0" : "opacity-100"}`}>Scroll for what Go2GST does and every feature.</p>
           </div>
         </div>
 

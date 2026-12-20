@@ -54,7 +54,7 @@ const DOCS: Record<string, { title: string; sections: (op: LegalOperator) => Sec
       ["Plans and payment", [
         `Free includes ${plans.free.captures} document captures and up to ${plans.free.requests} shared AI requests a month. Eligible users can start one ${plans.trial.days}-day trial with monthly limits of ${plans.trial.captures} captures and up to ${plans.trial.requests} shared requests. It does not start a paid subscription.`,
         `New Pro subscriptions cost ${proPrice} per month including GST, billed through Razorpay for up to 12 monthly cycles unless cancelled earlier. Pro includes ${plans.pro.captures} captures and up to ${plans.pro.requests} shared AI requests per month.`,
-        "Usage resets on the first of each calendar month in India, not on plan changes. Each shared AI attempt counts, including failures and backup calls. A scan usually needs two requests. Calls made with your personal key do not count against shared AI requests. Document limits still apply.",
+        "Usage resets on the first of each calendar month in India, not on plan changes. Each shared AI attempt counts, including failures and backup calls. A clear bill can be saved with no AI request. Other scans usually need one request. Calls made with your personal key do not count against shared AI requests. Document limits still apply.",
         "We issue a GST invoice for each subscription payment. Price changes apply from your next billing period after we notify you.",
       ]],
       ["Liability", [

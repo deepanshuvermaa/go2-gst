@@ -9,6 +9,8 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
   { title: "Start", items: [
     { href: "/dashboard", label: "Home", icon: "dashboard" },
     { href: "/scan", label: "Scan a bill", icon: "scan", feature: "scan" },
+    { href: "/leak-finder", label: "Find money leaking", icon: "savings", feature: "bills" },
+    { href: "/before-you-buy", label: "Before you buy", icon: "calculator" },
     { href: "/import", label: "Bring in old records", icon: "import", feature: "scan" },
   ] },
   { title: "Your records", items: [
@@ -27,6 +29,7 @@ const NAV_GROUPS: { title: string; items: NavItem[] }[] = [
     { href: "/ca", label: "Work with an accountant", icon: "handshake", feature: "accountant" },
     { href: "/ca-report", label: "Monthly summary", icon: "ca-report", feature: "financials" },
     { href: "/audit", label: "Check my books", icon: "audit", feature: "audit" },
+    { href: "/notices", label: "Read a tax notice", icon: "guide" },
     { href: "/segregation", label: "Where you buy from", icon: "segregation", feature: "audit" },
   ] },
   { title: "Account", items: [

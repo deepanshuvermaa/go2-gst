@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Input, Button } from "@/components/ui";
 import { AiKeySettings } from "@/components/ai-key-settings";
+import { LanguageToggle } from "@/components/plain-language";
 import { STATE_CODES, validateGSTIN } from "@/lib/validate";
 
 export interface OrgProfile {
@@ -142,6 +143,12 @@ export function SettingsForm({ initial, telegramConfigured }: { initial: OrgProf
           <Button onClick={handleSave} disabled={saving}>{saving ? "Saving" : "Save changes"}</Button>
         </div>
       </div>
+
+      <section className="rounded-[16px] border border-[#e4e6e3] bg-white p-5 md:p-6">
+        <h2 className="text-[16px] font-semibold">Language</h2>
+        <p className="mt-0.5 text-[14px] text-[#5f635e]">Home can speak in English or simple Hinglish.</p>
+        <div className="mt-3"><LanguageToggle /></div>
+      </section>
 
       <AiKeySettings />
 

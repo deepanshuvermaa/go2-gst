@@ -11,6 +11,7 @@ const inr = (n: number) => `₹${Math.round(Number(n) || 0).toLocaleString('en-I
 interface Txn {
   date: string; description: string; debit: number | null; credit: number | null
   balance: number; category: string; categoryConfidence: number; balanceVerified: boolean
+  spend?: { kind: 'PERSONAL' | 'BUSINESS' | 'CHECK'; reason: string }
 }
 interface Result {
   ok?: boolean
@@ -173,7 +174,7 @@ export default function BankStatementsPage() {
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 13 }}>
               <thead>
                 <tr style={{ borderBottom: '1px solid #ddd', textAlign: 'left' }}>
-                  {['', 'Date', 'Details', 'Money out', 'Money in', 'Balance', 'Type'].map((h) => (
+                  {['', 'Date', 'Details', 'Money out', 'Money in', 'Balance', 'Type', 'Books'].map((h) => (
                     <th key={h} style={{ padding: 10 }}>{h}</th>
                   ))}
                 </tr>
@@ -190,6 +191,7 @@ export default function BankStatementsPage() {
                     <td style={{ padding: 10, color: t.credit ? '#2f9e44' : undefined }}>{t.credit ? inr(t.credit) : '—'}</td>
                     <td style={{ padding: 10 }}>{inr(t.balance)}</td>
                     <td style={{ padding: 10 }}><Badge style={{ background: '#fff6df', color: '#121212', borderRadius: 12 }}>{t.category}</Badge></td>
+                    <td style={{ padding: 10 }} title={t.spend?.reason}>{t.spend?.kind === 'BUSINESS' ? 'Business' : t.spend?.kind === 'PERSONAL' ? 'Personal' : 'Check'}</td>
                   </tr>
                 ))}
               </tbody>

@@ -27,8 +27,8 @@ const geist = Geist({ subsets: ["latin"], variable: "--font-geist", display: "sw
 const geistMono = Geist_Mono({ subsets: ["latin"], variable: "--font-geist-mono", display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Go2GST — AI-Powered GST Compliance",
-  description: "Snap a bill, get it filed. AI-powered GST extraction, validation, and GSTR export for Indian businesses.",
+  title: "Go2GST — Scan bills, check GST credit, prepare tax drafts",
+  description: "Go2GST helps Indian freelancers, creators and small businesses scan bills, check a product before you buy, find GST that can come back, match GSTR-2B, and prepare GST and income-tax drafts for a CA.",
   manifest: "/manifest.json",
   appleWebApp: { capable: true, statusBarStyle: "default", title: "Go2GST" },
   icons: { icon: "/favicon.ico", apple: "/icons/apple-touch-icon.png" },
@@ -46,7 +46,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" className={`${inter.variable} ${poppins.variable} ${ibmPlexMono.variable} ${serif.variable} ${geist.variable} ${geistMono.variable}`}>
       <body>
         {children}
-        <script dangerouslySetInnerHTML={{ __html: `if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js')})}` }} />
+        {process.env.NODE_ENV === "production" && <script dangerouslySetInnerHTML={{ __html: `if('serviceWorker' in navigator){window.addEventListener('load',()=>{navigator.serviceWorker.register('/sw.js')})}` }} />}
       </body>
     </html>
   );

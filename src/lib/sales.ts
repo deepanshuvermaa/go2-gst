@@ -6,7 +6,7 @@ import { plans, sharedCeiling } from "./pricing";
 import { getCheckoutConfig } from "./razorpay";
 
 export function sharedScansConfigured() {
-  return !!process.env.FIREBASE_STORAGE_BUCKET?.trim() && isAIProcessingEnabled()
+  return isAIProcessingEnabled()
     && sharedProviders().some(provider => aiCatalog[provider].vision) && sharedCeiling() > 0;
 }
 

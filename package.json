@@ -15,7 +15,7 @@
     "postinstall": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:push": "prisma db push",
-    "test": "tsx tests/test-invoice-corpus.ts && node --import tsx --test tests/test-ai-provider.mjs tests/test-benchmark.mjs tests/test-calculators.mjs tests/test-financial-calculations.mjs tests/test-gstr2b.mjs tests/test-operational-errors.mjs tests/test-tax-assistant.mjs tests/test-pricing.mjs",
+    "test": "tsx tests/test-invoice-corpus.ts && node --import tsx --test tests/test-ai-provider.mjs tests/test-benchmark.mjs tests/test-calculators.mjs tests/test-financial-calculations.mjs tests/test-gstr2b.mjs tests/test-operational-errors.mjs tests/test-tax-assistant.mjs tests/test-tax-rules.mjs tests/test-pricing.mjs",
     "test:db": "node tests/test-phase0-upgrade.mjs && node --import tsx --test tests/test-capture.mjs",
     "test:app": "node tests/test-firebase-auth.mjs",
     "test:vision": "node --import tsx scripts/check-vision.mjs",

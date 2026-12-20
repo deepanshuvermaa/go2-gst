@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
+import { booksShield } from "@/lib/tax-rules";
 
 interface AuditIssue {
   severity: "error" | "warning" | "info";
@@ -260,6 +261,7 @@ export async function GET() {
       healthScore,
       issueCount: { errors, warnings, info: issues.filter((i) => i.severity === "info").length },
     },
+    shield: booksShield({ eligibleItc: totalITCEligible, matchedItc: null, lateFeePaid: 0, healthScore }),
     issues,
     monthly,
     topVendors,

@@ -7,14 +7,14 @@ type Experiment = { id: string; name: string; cookie: string; variants: readonly
 
 export const EXPERIMENTS = {
   hero: {
-    id: "hero-2026-12-launch",
+    id: "hero-2026-12-offer",
     name: "Landing page headline",
     cookie: "go2gst_hv",
     variants: [
-      { id: "onions", lead: "Got a stack of bills?", punch: "See which ones need a second look.", sub: "Compare your purchases with GSTR-2B and review potential input tax credit with your accountant." },
-      { id: "leaks", lead: "A bill is missing from GSTR-2B.", punch: "Which supplier do you call?", sub: "Match the statement against your books, see the difference in rupees and draft a follow-up for the supplier." },
-      { id: "popcorn", lead: "CGST, SGST or IGST?", punch: "Check the split before you file.", sub: "Review invoice amounts and tax details together. Send your draft to your accountant when the numbers look right." },
-      { id: "sanity", lead: "Filing day is close.", punch: "Keep the last-minute questions in one place.", sub: "Compare purchases with GSTR-2B, follow up on differences and share return drafts with your accountant." },
+      { id: "plain", lead: "Scan bills. Check tax.", punch: "Keep what you can claim.", sub: "Go2GST scans purchase bills, checks a product before you pay, finds GST that can come back, matches GSTR-2B, and prepares drafts for your CA." },
+      { id: "scan", lead: "Scan the bill or the label.", punch: "See the tax benefit first.", sub: "Photograph a purchase bill, receipt or product label. Say how you will pay. Go2GST says if GST or income tax can come back, and the safer way to pay." },
+      { id: "leaks", lead: "Find the GST that leaks.", punch: "See which bills can pay back.", sub: "Go2GST flags blocked credit, missing GST numbers, and supplier bills missing from GSTR-2B, with the legal reason in plain words." },
+      { id: "ca", lead: "Scan, match, and draft.", punch: "Share one set of books.", sub: "From the same bills, prepare GSTR-1, GSTR-3B and income-tax drafts. Your CA reviews a frozen copy. You file on the GST and income-tax portals." },
     ],
   },
   login: {
