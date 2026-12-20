@@ -47,6 +47,21 @@ try {
   `);
 
   migrate("deploy");
+  const catalog = await client.query('SELECT id, "monthlyPricePaise", "captureLimit", "aiRequestLimit" FROM "Plan" ORDER BY id');
+  assert.deepEqual(catalog.rows, [
+    { id: "free", monthlyPricePaise: 0, captureLimit: 5, aiRequestLimit: 12 },
+    { id: "pro", monthlyPricePaise: 49900, captureLimit: 100, aiRequestLimit: 220 },
+  ]);
+  // Replay just the pricing transition against an existing mandate in this disposable schema.
+  await client.query(`
+    UPDATE "Plan" SET "monthlyPricePaise" = 29900, "captureLimit" = 250, "aiRequestLimit" = 500 WHERE id = 'pro';
+    INSERT INTO "Subscription" ("userId", "planId", status, "providerSubscriptionId", "updatedAt")
+      VALUES ('owner', 'pro', 'ACTIVE', 'sub_legacy', now());
+  `);
+  await client.query(await readFile("prisma/migrations/0017_launch_pricing/migration.sql", "utf8"));
+  const previous = await client.query(`SELECT p."monthlyPricePaise" FROM "Plan" p
+    JOIN "Subscription" s ON s."planId" = p.id WHERE s."userId" = 'owner'`);
+  assert.equal(previous.rows[0].monthlyPricePaise, 29900);
   const organizations = await client.query('SELECT id, "ownerId" FROM "Organization" ORDER BY id');
   assert.deepEqual(organizations.rows, [{ id: "shared", ownerId: null }, { id: "solo", ownerId: "owner" }]);
   assert.equal((await client.query('SELECT count(*)::int AS count FROM "CAClientLink"')).rows[0].count, 0);

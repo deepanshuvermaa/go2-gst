@@ -4,6 +4,8 @@
  * Review these when rates or notifications change; `asOf` shows when an entry was
  * last checked.
  */
+import { plans, proPrice } from "./pricing";
+
 export type KnowledgeEntry = {
   id: string;
   title: string;
@@ -184,7 +186,7 @@ export const KNOWLEDGE: KnowledgeEntry[] = [
   {
     id: "app-plans", kind: "app", asOf: "2026-12", title: "Plans and limits",
     keywords: "plan price free pro 299 limit quota usage trial upgrade",
-    body: "The Free plan includes 25 bill captures and 50 AI reads a month. Pro is ₹299 a month including GST, with up to 250 bill scans and 500 AI reads and chat answers, and new accounts can try Pro free for 14 days. Each scan uses two AI reads. See Your plan for what you have used this month.",
+    body: `Free includes ${plans.free.captures} captures and up to ${plans.free.requests} shared AI requests a month. Pro is ${proPrice} a month including GST for ${plans.pro.captures} captures and up to ${plans.pro.requests} shared requests. The one-time ${plans.trial.days}-day trial raises monthly limits to ${plans.trial.captures} captures and up to ${plans.trial.requests} shared requests. A scan usually needs two calls. Chat and failed or backup calls also count. Personal keys save shared requests but not captures. Check Your plan for your effective limits and usage.`,
     href: "/billing",
   },
 ];

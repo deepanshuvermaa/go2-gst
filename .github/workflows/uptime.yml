@@ -1,0 +1,56 @@
+name: Go2GST uptime
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: go2gst-uptime
+  cancel-in-progress: false
+
+jobs:
+  monitor:
+    if: ${{ !github.event.repository.fork && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/check-uptime.mjs
+          sparse-checkout-cone-mode: false
+      - name: Check liveness and database readiness
+        id: probe
+        env:
+          UPTIME_ORIGIN: ${{ vars.UPTIME_ORIGIN || 'https://go2-gst-production.up.railway.app' }}
+        run: node scripts/check-uptime.mjs
+
+      # A failed probe still fails the run, even if the issue was already open.
+      - name: Open one incident on failure or resolve it on recovery
+        if: ${{ !cancelled() }}
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROBE: ${{ steps.probe.outcome }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY/issues"
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/attempts/$GITHUB_RUN_ATTEMPT"
+          incidents=$(gh api --paginate "$api?state=open&creator=github-actions%5Bbot%5D&per_page=100" \
+            --jq '.[] | select(.pull_request == null and .user.login == "github-actions[bot]" and ((.body // "") | startswith("<!-- go2gst-uptime -->"))) | .number')
+          if [[ "$PROBE" != success ]]; then
+            if [[ -z "$incidents" ]]; then
+              gh api "$api" -f title="[Go2GST] Uptime check failed" \
+                -f body="<!-- go2gst-uptime --> [Check logs]($run). Inspect both endpoints and the monitor itself. Follow docs/operations.md. This issue closes on recovery." --silent
+            fi
+          else
+            for number in $incidents; do
+              gh api "$api/$number/comments" -f body="Both checks passed: [recovery run]($run)." --silent
+              gh api --method PATCH "$api/$number" -f state=closed --silent
+            done
+          fi

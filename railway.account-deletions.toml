@@ -1,0 +1,9 @@
+# Opt-in config for a separate cron service ONLY. See docs/operations.md.
+[build]
+builder = "railpack"
+buildCommand = "node_modules/.bin/prisma generate"
+
+[deploy]
+cronSchedule = "17 2 * * *"
+startCommand = "node scripts/run-account-deletions.mjs"
+restartPolicyType = "NEVER"

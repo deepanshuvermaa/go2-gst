@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import Image from "next/image";
 import { TaiHero } from "@/components/landing/tai-hero";
+import { includedRequests, plans, proPrice } from "@/lib/pricing";
+import { newCheckoutConfig, sharedScansConfigured } from "@/lib/sales";
 
 
 const display = "font-[family-name:var(--font-serif-display)] font-normal tracking-[-0.01em]";
@@ -18,7 +20,7 @@ const NAV = [
 ] as const;
 
 const READ_FIELDS = [
-  ["Supplier GSTIN", "29ABCDE1234F1Z5", "Valid"],
+  ["Supplier GSTIN", "29ABCDE1234F1ZW", "Checksum OK"],
   ["Invoice", "ST-2291 · 14 Nov 2026", null],
   ["Taxable value", "₹24,000.00", null],
   ["CGST 9%", "₹2,160.00", null],
@@ -37,6 +39,8 @@ const COMPARISON = [
 export default async function Home() {
   // Signed-in visitors get their workspace, not the sales page.
   if (await getCurrentUser()) redirect("/dashboard");
+  const scansAvailable = sharedScansConfigured();
+  const checkout = scansAvailable && !!newCheckoutConfig();
   return (
     <div className={`min-h-screen bg-[#f4f5f3] font-[family-name:var(--font-geist)] text-[#121212]`}>
       <header className="sticky top-4 z-50 px-4">
@@ -66,7 +70,7 @@ export default async function Home() {
               <span className="mt-[0.05em] block h-[0.03em] w-full rounded bg-[#d9dcd8]" />
               <span className="mt-[0.12em] ml-auto block h-[0.05em] w-1/2 rounded bg-[#F6B02A]" />
             </span>
-            , claim the credit{" "}
+            , review the credit{" "}
             <span className={`${figures} inline-block rounded-full bg-[#1e7f4f] px-[0.3em] py-[0.08em] align-[0.12em] text-[0.32em] tracking-normal text-white`}>
               +₹4,320
             </span>
@@ -77,20 +81,20 @@ export default async function Home() {
             you copy into the GST portal. Income tax drafts stay in the app for you and your accountant to review.
           </p>
           <div className="mt-9 flex flex-wrap justify-center gap-3">
-            <Link href="/login" className={`rounded-[10px] bg-[#F6B02A] px-6 py-3.5 text-[15px] font-medium text-[#121212] hover:bg-[#e8a01c] ${focus}`}>Scan my first bill free</Link>
+            <Link href="/login" className={`rounded-[10px] bg-[#F6B02A] px-6 py-3.5 text-[15px] font-medium text-[#121212] hover:bg-[#e8a01c] ${focus}`}>{scansAvailable ? "Scan my first bill free" : "Explore Go2GST free"}</Link>
             <Link href="/tools" className={`rounded-[10px] border border-[#cfd2ce] bg-white px-6 py-3.5 text-[15px] font-medium hover:border-[#121212] ${focus}`}>Try the free GST tools</Link>
           </div>
           <ul className={`${figures} mt-6 flex flex-wrap justify-center gap-2 text-[12px] text-[#5f635e]`}>
-            <li className="rounded-full border border-[#d9dcd8] px-3 py-1">25 bills a month free</li>
-            <li className="rounded-full border border-[#d9dcd8] px-3 py-1">Pro ₹299/month</li>
-            <li className="rounded-full border border-[#d9dcd8] px-3 py-1">14-day Pro trial</li>
+            <li className="rounded-full border border-[#d9dcd8] px-3 py-1">{scansAvailable ? `${plans.free.captures} captures a month free` : "Preview · AI scans not yet available"}</li>
+            <li className="rounded-full border border-[#d9dcd8] px-3 py-1">Pro {proPrice}/month{!checkout && " at launch"}</li>
+            <li className="rounded-full border border-[#d9dcd8] px-3 py-1">{plans.trial.days}-day trial</li>
           </ul>
 
           <div className="mx-auto mt-20 grid max-w-[920px] items-center gap-6 text-left md:grid-cols-[1fr_auto_1.15fr]">
             <figure className="rotate-[-2deg] rounded-[6px] border border-[#d9dcd8] bg-[#fbfbfa] p-6 shadow-[0_18px_40px_rgba(18,18,18,0.08)]">
               <figcaption className="sr-only">A purchase bill as photographed</figcaption>
               <p className={`${display} text-[26px]`}>Sharma Traders</p>
-              <p className="text-[12px] text-[#5f635e]">MG Road, Bengaluru · GSTIN 29ABCDE1234F1Z5</p>
+              <p className="text-[12px] text-[#5f635e]">MG Road, Bengaluru · GSTIN 29ABCDE1234F1ZW</p>
               <p className="mt-4 text-[12px] font-medium">TAX INVOICE ST-2291</p>
               <div className={`${figures} mt-3 space-y-1.5 border-t border-dashed border-[#cfd2ce] pt-3 text-[12px]`}>
                 <p className="flex justify-between"><span>Steel racks × 4</span><span>24,000.00</span></p>
@@ -114,7 +118,7 @@ export default async function Home() {
                 ))}
               </dl>
               <div className="mt-3 flex items-center justify-between rounded-[10px] bg-[#e6f3ec] px-4 py-3">
-                <span className="text-[14px] text-[#1e7f4f]">Input tax credit eligible</span>
+                <span className="text-[14px] text-[#1e7f4f]">Potential credit to review</span>
                 <span className={`${figures} text-[17px] font-semibold text-[#1e7f4f]`}>₹4,320</span>
               </div>
             </div>
@@ -125,7 +129,7 @@ export default async function Home() {
           <h2 className={`${display} max-w-[560px] text-[clamp(36px,4.6vw,56px)] leading-[1.02]`}>Built for the purchase side of GST</h2>
           <p className="mt-4 max-w-[520px] text-[17px] text-[#5f635e]">Billing apps track what you sell. Go2GST tracks what you buy, because that is where credit gets lost.</p>
           <div className="mt-12 grid gap-5 md:grid-cols-3">
-            <FeatureCard title="Scan any bill" body="Photos, PDFs or a Telegram forward. Supplier, GSTIN, HSN and tax are read and checked for you." href="/login">
+            <FeatureCard title="Review purchase bills" body="With AI scanning enabled, upload a photo or digital PDF and check the extracted supplier, GSTIN, HSN and tax." href="/login">
               <svg viewBox="0 0 240 150" className="h-full w-full" aria-hidden>
                 <rect x="78" y="14" width="84" height="122" rx="4" fill="#fff" stroke="#c9ccc8" />
                 {[34, 46, 58, 70, 82].map((y, i) => <line key={y} x1="90" x2={i % 2 ? 140 : 150} y1={y} y2={y} stroke="#dfe1de" strokeWidth="3" strokeLinecap="round" />)}
@@ -196,8 +200,13 @@ export default async function Home() {
         <section id="pricing" className="mx-auto max-w-[880px] scroll-mt-24 px-5 py-20">
           <h2 className={`${display} text-center text-[clamp(36px,4.6vw,56px)] leading-[1.02]`}>Start free. Upgrade when the bills pile up.</h2>
           <div className="mt-12 grid gap-5 md:grid-cols-2">
-            <Plan name="Free" price="₹0" note="forever" items={["25 bill captures a month", "50 AI reads and chat answers a month", "Every feature, including GSTR-2B matching", "Share drafts with your CA"]} cta="Start free" />
-            <Plan name="Pro" price="₹299" note="a month, GST included · 14-day trial" items={["Up to 250 bill scans a month", "500 AI reads and chat answers a month", "Everything in Free", "GST invoice for every payment"]} cta="Start the 14-day trial" featured />
+            <Plan name="Free" price="₹0" note="no card required" items={[`${plans.free.captures} bill captures a month`, `${includedRequests("free")} shared AI requests a month`, "GSTR-2B matching", "Share drafts with your CA"]} cta="Start free" />
+            <Plan name="Pro" price={proPrice} note={`a month, GST included${checkout ? "" : " · coming soon"}`} items={[`${plans.pro.captures} bill captures a month`, `${includedRequests("pro")} shared AI requests a month`, "Everything in Free", "GST invoice for every payment"]} cta={checkout ? "Explore Pro" : "Start with Free"} featured />
+          </div>
+          <div className="mx-auto mt-6 max-w-xl space-y-2 text-center text-sm leading-relaxed text-[#434841]">
+            {!scansAvailable && <p className="font-semibold">Preview only: AI scanning is not yet available. These are the planned launch allowances.</p>}
+            <p>The one-time {plans.trial.days}-day trial raises the monthly limits to {plans.trial.captures} captures and {includedRequests("trial")} shared AI requests. No automatic charge.</p>
+            <p>A scan usually uses two requests. Chat, failed attempts and backup calls share the same allowance. Your own AI key saves shared requests, not captures. Usage resets on the first of each month in India, not when you change plans.</p>
           </div>
           <p className="mt-6 text-center text-[13px] text-[#5f635e]">Go2GST prepares drafts for your review. It does not file returns for you.</p>
         </section>
@@ -207,7 +216,7 @@ export default async function Home() {
       <footer className="relative mt-10 overflow-hidden bg-[#0e0e0e] text-white">
         <div className="relative z-10 mx-auto flex max-w-[1180px] flex-col items-center px-5 pt-14 text-center">
           <p className={`${display} text-[clamp(34px,5vw,64px)] leading-none`}>Keep the credit you have earned.</p>
-          <Link href="/login" className={`mt-6 rounded-[10px] bg-white px-6 py-3.5 text-[15px] font-medium text-[#121212] hover:bg-[#e7e9e6] ${focus}`}>Scan my first bill free</Link>
+          <Link href="/login" className={`mt-6 rounded-[10px] bg-white px-6 py-3.5 text-[15px] font-medium text-[#121212] hover:bg-[#e7e9e6] ${focus}`}>Start free</Link>
         </div>
         {/* The artwork's top third is empty black, so it can slide up under the headline. */}
         <Image
@@ -261,7 +270,7 @@ function Plan({ name, price, note, items, cta, featured = false }: { name: strin
   return (
     <div className={`flex flex-col rounded-[22px] p-8 ${featured ? "bg-[#121212] text-white" : "bg-white"}`}>
       <h3 className={`text-[18px] font-medium ${featured ? "text-white" : "text-[#121212]"}`}>{name}</h3>
-      <p className="mt-4 flex items-baseline gap-2">
+      <p className="mt-4 flex flex-wrap items-baseline gap-2">
         <span className={`${display} text-[56px] leading-none`}>{price}</span>
         <span className={`text-[14px] ${featured ? "text-white/60" : "text-[#6b6f6a]"}`}>{note}</span>
       </p>

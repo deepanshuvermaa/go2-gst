@@ -1,14 +1,17 @@
 import { randomUUID } from "node:crypto";
 import { db } from "./db";
 import { getInvoiceContext, issueBillingInvoice } from "./billing-invoices";
-import { createHostedCheckout, getCheckoutConfig, verifyMonthlyPlan } from "./razorpay";
+import { cancelAtCycleEnd, createHostedCheckout, getCheckoutConfig, RazorpayRequestRejected, verifyMonthlyPlan } from "./razorpay";
+import { hashToken } from "./service-auth";
+import { newCheckoutConfig } from "./sales";
+import { plans } from "./pricing";
 
 export class CheckoutUnavailableError extends Error {}
 export class CheckoutConflictError extends Error {}
 export class BillingEventError extends Error {}
 
 export async function startCheckout(userId: string) {
-  const config = getCheckoutConfig();
+  const config = newCheckoutConfig();
   if (!config) throw new CheckoutUnavailableError("Checkout is unavailable");
   const now = new Date();
   const buyer = await db.organization.findUnique({ where: { ownerId: userId } });
@@ -20,13 +23,20 @@ export async function startCheckout(userId: string) {
       SELECT "deletionRequestedAt" FROM "User" WHERE id = ${userId} FOR UPDATE
     `;
     if (!account || account.deletionRequestedAt) throw new CheckoutConflictError("Checkout is unavailable for this account");
+    const plan = await tx.plan.findUnique({ where: { id: "pro" } });
+    if (!plan || plan.monthlyPricePaise !== plans.pro.monthlyPricePaise ||
+        plan.captureLimit !== plans.pro.captures || plan.aiRequestLimit !== plans.pro.requests) {
+      throw new CheckoutUnavailableError("Checkout is paused while plan details are updated.");
+    }
     await tx.subscription.createMany({ data: [{ userId, planId: "pro" }], skipDuplicates: true });
   });
   const existing = await db.subscription.findUniqueOrThrow({
     where: { userId },
-    include: { plan: true },
   });
   if (existing.status === "PENDING" && existing.checkoutUrl && existing.checkoutExpiresAt && existing.checkoutExpiresAt > now) {
+    if (existing.planId !== "pro" || existing.providerPlanId !== config.planId) {
+      throw new CheckoutConflictError("A previous checkout is pending. Contact support before paying.");
+    }
     return { checkoutUrl: existing.checkoutUrl };
   }
   if (existing.status !== "PENDING" && existing.status !== "ENDED") {
@@ -44,7 +54,7 @@ export async function startCheckout(userId: string) {
       ],
     },
     data: {
-      status: "PENDING", providerPlanId: config.planId, providerSubscriptionId: null,
+      status: "PENDING", planId: "pro", providerPlanId: config.planId, providerSubscriptionId: null,
       checkoutAttemptId: attemptId, checkoutExpiresAt: expiresAt, checkoutUrl: null,
       providerEventAt: null, paidThrough: null, invoiceContext,
     },
@@ -52,7 +62,7 @@ export async function startCheckout(userId: string) {
   if (!count) throw new CheckoutConflictError("A checkout is already in progress");
 
   try {
-    await verifyMonthlyPlan(config, existing.plan.monthlyPricePaise);
+    await verifyMonthlyPlan(config, plans.pro.monthlyPricePaise);
   } catch (error) {
     await db.subscription.updateMany({ where: { userId, checkoutAttemptId: attemptId }, data: { checkoutExpiresAt: now } });
     throw error;
@@ -64,6 +74,64 @@ export async function startCheckout(userId: string) {
     data: checkout,
   });
   return { checkoutUrl: checkout.checkoutUrl };
+}
+
+// Keep outgoing operation receipts separate from provider event IDs (which
+// cannot contain ':'). A new subscription gets a new key, even for the same
+// user. A stale Billing tab cannot cancel its replacement.
+function cancellationKey(userId: string, providerId: string) {
+  return hashToken(`cancel:${userId}:${providerId}`);
+}
+
+export async function getBillingSubscription(userId: string) {
+  const row = await db.subscription.findUnique({
+    where: { userId },
+    select: { status: true, paidThrough: true, providerSubscriptionId: true, providerPlanId: true },
+  });
+  if (!row) return null;
+  const { status, paidThrough, providerSubscriptionId, providerPlanId } = row;
+  const key = providerSubscriptionId && providerPlanId && status !== "ENDED" && status !== "PENDING"
+    ? cancellationKey(userId, providerSubscriptionId) : null;
+  const receipts = key ? await db.billingWebhookReceipt.findMany({
+    where: { id: { in: [`cancel:${key}`, `scheduled:${key}`] } }, select: { id: true },
+  }) : [];
+  const cancellation = receipts.some(({ id }) => id === `scheduled:${key}`) ? "scheduled"
+    : receipts.length ? "unconfirmed" : null;
+  return {
+    status, paidThrough, cancellation,
+    cancellationKey: status === "ACTIVE" && !cancellation && getCheckoutConfig() ? key : null,
+  };
+}
+
+export async function requestCancellation(userId: string, key: string) {
+  const config = getCheckoutConfig();
+  if (!config) throw new CheckoutUnavailableError("Online cancellation is unavailable. Contact support to stop renewal.");
+
+  // Commit the unique claim before calling Razorpay. Never hold a database
+  // lock across the network or resend after a timeout with an unknown outcome.
+  const claim = `cancel:${key}`;
+  const target = await db.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT "userId" FROM "Subscription" WHERE "userId" = ${userId} FOR UPDATE`;
+    const row = await tx.subscription.findUnique({ where: { userId } });
+    if (!row?.providerSubscriptionId || !row.providerPlanId || cancellationKey(userId, row.providerSubscriptionId) !== key) {
+      throw new CheckoutConflictError("Subscription changed. Refresh Billing before trying again.");
+    }
+    if (row.status === "ENDED") return null;
+    if (row.status !== "ACTIVE") throw new CheckoutConflictError("Only active subscriptions can be cancelled online.");
+    const receipt = await tx.billingWebhookReceipt.createMany({ data: [{ id: claim }], skipDuplicates: true });
+    return receipt.count ? { id: row.providerSubscriptionId, planId: row.providerPlanId } : null;
+  });
+  if (!target) return;
+  try {
+    await cancelAtCycleEnd(config, target.id, target.planId);
+  } catch (error) {
+    if (error instanceof RazorpayRequestRejected) {
+      await db.billingWebhookReceipt.delete({ where: { id: claim } });
+    }
+    throw error;
+  }
+  // Only signed provider events change status, invoices, or paidThrough.
+  await db.billingWebhookReceipt.create({ data: { id: `scheduled:${key}` } });
 }
 
 const subscriptionEvents = {

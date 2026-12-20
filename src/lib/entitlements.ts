@@ -1,8 +1,9 @@
 import { Prisma, type UsageResource } from "@prisma/client";
 import { db } from "./db";
+import { plans, sharedCeiling } from "./pricing";
 
 type Executor = Pick<Prisma.TransactionClient, "$queryRaw">;
-export const TRIAL_DAYS = 14;
+export const TRIAL_DAYS = plans.trial.days;
 
 export class QuotaExceededError extends Error {
   constructor(readonly resource: UsageResource) {
@@ -11,24 +12,22 @@ export class QuotaExceededError extends Error {
 }
 
 function entitlement(userId: string) {
-  const configured = process.env.AI_SHARED_MONTHLY_LIMIT?.trim() || "50";
-  const ceiling = /^\d{1,7}$/.test(configured) ? Number(configured) : 0;
   return Prisma.sql`
-    -- An admin override on the account replaces the plan's limit.
-    SELECT p.id, p.name, p."monthlyPricePaise",
-      COALESCE(o."captureLimitOverride", p."captureLimit") AS "captureLimit",
-      LEAST(COALESCE(o."aiRequestLimitOverride", p."aiRequestLimit"), ${ceiling}::int) AS "aiRequestLimit",
+    WITH account AS (
+      SELECT u."captureLimitOverride", u."aiRequestLimitOverride", s."planId",
+        s."planId" IS NULL AND u."deletionRequestedAt" IS NULL AND
+          u."trialStartedAt" + ${TRIAL_DAYS} * INTERVAL '1 day' > timezone('UTC', CURRENT_TIMESTAMP) AS trial
+      FROM "User" u LEFT JOIN "Subscription" s ON s."userId" = u.id
+        AND s.status IN ('ACTIVE', 'PAST_DUE', 'ENDED') AND s."paidThrough" > timezone('UTC', CURRENT_TIMESTAMP)
+      WHERE u.id = ${userId}
+    )
+    SELECT CASE WHEN p.id = 'pro_legacy' THEN 'pro' ELSE p.id END AS id,
+      CASE WHEN o.trial THEN 'Pro trial' ELSE p.name END AS name, p."monthlyPricePaise",
+      COALESCE(o."captureLimitOverride", CASE WHEN o.trial THEN ${plans.trial.captures}::int ELSE p."captureLimit" END) AS "captureLimit",
+      LEAST(COALESCE(o."aiRequestLimitOverride", CASE WHEN o.trial THEN ${plans.trial.requests}::int ELSE p."aiRequestLimit" END),
+        ${sharedCeiling()}::int) AS "aiRequestLimit",
       date_trunc('month', timezone('Asia/Kolkata', CURRENT_TIMESTAMP))::date AS "periodStart"
-    FROM "Plan" p
-    LEFT JOIN "User" o ON o.id = ${userId}
-    WHERE p.id = COALESCE((
-      SELECT s."planId" FROM "Subscription" s
-      WHERE s."userId" = ${userId} AND s.status IN ('ACTIVE', 'PAST_DUE', 'ENDED')
-        AND s."paidThrough" > timezone('UTC', CURRENT_TIMESTAMP)
-    ), (
-      SELECT 'pro' FROM "User" u WHERE u.id = ${userId} AND u."deletionRequestedAt" IS NULL
-        AND u."trialStartedAt" + ${TRIAL_DAYS} * INTERVAL '1 day' > timezone('UTC', CURRENT_TIMESTAMP)
-    ), 'free')
+    FROM account o JOIN "Plan" p ON p.id = COALESCE(o."planId", CASE WHEN o.trial THEN 'pro' ELSE 'free' END)
   `;
 }
 

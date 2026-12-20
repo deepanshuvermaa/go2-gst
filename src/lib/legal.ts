@@ -1,6 +1,6 @@
 // Bump when the terms or privacy notice change materially; users accept the
 // current version again at their next sign-in.
-export const LEGAL_VERSION = "2026-12-19";
+export const LEGAL_VERSION = "2026-12-20";
 
 export type LegalOperator = {
   entity: string;

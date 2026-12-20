@@ -33,6 +33,7 @@ let server;
 let paymentServer;
 let emulatorCredentials = {};
 let checkoutRequests = 0;
+const cancellationRequests = [];
 const paymentSecret = "synthetic-billing-secret";
 const razorpayPlan = "plan_LocalMonthly";
 let base;
@@ -81,17 +82,30 @@ before(async () => {
     }
     res.setHeader("Content-Type", "application/json");
     if (req.method === "GET" && req.url === `/v1/plans/${razorpayPlan}`) {
-      res.end(JSON.stringify({ id: razorpayPlan, period: "monthly", interval: 1, item: { amount: 29900, currency: "INR" } }));
+      res.end(JSON.stringify({ id: razorpayPlan, period: "monthly", interval: 1, item: { amount: 49900, currency: "INR" } }));
+    } else if (req.method === "GET" && req.url === `/v1/payments/pay_${prefix}/refunds`) {
+      res.end(JSON.stringify({ count: 1, items: [
+        { payment_id: `pay_${prefix}`, amount: 7000, currency: "INR", status: "processed", notes: { private: true } },
+      ] }));
     } else if (req.method === "POST" && req.url === "/v1/subscriptions") {
       const chunks = [];
       for await (const chunk of req) chunks.push(chunk);
       const input = JSON.parse(Buffer.concat(chunks));
-      if (input.plan_id !== razorpayPlan || input.total_count !== 12 || !input.notes?.go2gst_checkout || !input.expire_by) {
+      if (input.plan_id !== razorpayPlan || input.total_count !== 12 || input.customer_notify !== true || !input.notes?.go2gst_checkout || !input.expire_by) {
         res.writeHead(422).end();
         return;
       }
       const id = `sub_Local${prefix}${++checkoutRequests}`;
       res.end(JSON.stringify({ id, plan_id: razorpayPlan, short_url: `https://rzp.io/i/${id}` }));
+    } else if (req.method === "POST" && /^\/v1\/subscriptions\/sub_[a-zA-Z0-9]+\/cancel$/.test(req.url)) {
+      const id = req.url.split("/")[3];
+      const chunks = [];
+      for await (const chunk of req) chunks.push(chunk);
+      cancellationRequests.push({ id, body: JSON.parse(Buffer.concat(chunks)) });
+      if (id === `sub_Reject${prefix}`) return res.writeHead(400).end();
+      res.end(JSON.stringify({
+        id: id === `sub_Unknown${prefix}` ? "sub_Wrong" : id, plan_id: razorpayPlan, status: "active",
+      }));
     } else res.writeHead(404).end();
   });
   await new Promise((resolve, reject) => paymentServer.once("error", reject).listen(0, "127.0.0.1", resolve));
@@ -111,7 +125,7 @@ before(async () => {
     env: {
       ...process.env, ...emulatorCredentials, NODE_ENV: "production", PORT: String(port), HOSTNAME: "127.0.0.1",
       DISABLE_AUTH: "false", AI_PROCESSING_ENABLED: "false", CRON_SECRET: "", TELEGRAM_WEBHOOK_SECRET: "",
-      AI_KEY_ENCRYPTION_KEY: randomBytes(32).toString("base64"), AI_PROVIDERS: "groq,gemini", AI_SHARED_MONTHLY_LIMIT: "50",
+      AI_KEY_ENCRYPTION_KEY: randomBytes(32).toString("base64"), AI_PROVIDERS: "groq,gemini", AI_SHARED_MONTHLY_LIMIT: "220",
       RAZORPAY_ENABLE_CHECKOUT: "true", RAZORPAY_KEY_ID: "rzp_test_local", RAZORPAY_KEY_SECRET: "synthetic-key",
       RAZORPAY_PRO_MONTHLY_PLAN_ID: razorpayPlan, RAZORPAY_WEBHOOK_SECRET: paymentSecret,
       RAZORPAY_LOCAL_API_PORT: String(paymentServer.address().port),
@@ -175,7 +189,7 @@ const protectedRoutes = {
   "account/deletion": ["POST"], "account/export": ["GET"],
   "admin/users": ["GET", "POST", "PATCH"], "admin/activity": ["GET", "PATCH"], feedback: ["POST"], onboarding: ["GET"],
   audit: ["GET"], "auth/profile": ["GET", "PUT"], "bank-statement": ["POST"], billing: ["GET", "POST"],
-  "billing/invoices/[id]": ["GET"], "billing/trial": ["POST"],
+  "billing/cancel": ["POST"], "billing/invoices/[id]": ["GET"], "billing/trial": ["POST"],
   ca: ["GET", "POST"], "ca-report": ["GET"], chat: ["POST"],
   "documents/[id]/download": ["GET"], "documents/process": ["POST"], "documents/search": ["GET"],
   eval: ["GET", "POST"], export: ["GET"], extract: ["POST"], financials: ["GET"],
@@ -366,9 +380,9 @@ test("admin routes refuse non-admin accounts", async () => {
 });
 
 test("landing experiment events accept only known headlines and events", async () => {
-  await expectStatus(await request("POST", "experiment", null, { json: { experiment: "hero-2026-12", variant: "leaks", event: "view" } }), 204);
-  await expectStatus(await request("POST", "experiment", null, { json: { experiment: "hero-2026-12", variant: "made-up", event: "view" } }), 400);
-  await expectStatus(await request("POST", "experiment", null, { json: { experiment: "hero-2026-12", variant: "leaks", event: "signup" } }), 400);
+  await expectStatus(await request("POST", "experiment", null, { json: { experiment: "hero-2026-12-launch", variant: "leaks", event: "view" } }), 204);
+  await expectStatus(await request("POST", "experiment", null, { json: { experiment: "hero-2026-12-launch", variant: "made-up", event: "view" } }), 400);
+  await expectStatus(await request("POST", "experiment", null, { json: { experiment: "hero-2026-12-launch", variant: "leaks", event: "signup" } }), 400);
   assert.equal(await db.experimentEvent.count({ where: { variant: "leaks", event: "view" } }) >= 1, true);
 });
 
@@ -468,7 +482,7 @@ test("personal AI settings are account-bound, encrypted, replaceable and absent 
   const path = "settings/ai";
   const initial = await json("GET", path, owner);
   assert.equal(initial.provider, null);
-  assert.equal(initial.limit, 50);
+  assert.equal(initial.limit, 12);
   assert.equal(initial.storageReady, true);
   await json("PUT", path, owner, { ...set, provider: "openrouter" }, 400);
   await json("PUT", path, owner, { ...set, provider: "gemini" }, 400);
@@ -601,9 +615,10 @@ test("document quotas are atomic and isolated across accounts", async () => {
   const account = await actor({ label: `Quota-${prefix}` });
   const summary = await json("GET", "billing", account);
   assert.equal(summary.id, "free");
-  assert.equal(summary.captureLimit, 25);
+  assert.equal(summary.captureLimit, 5);
+  assert.equal(summary.aiRequestLimit, 12);
   const periodStart = new Date(summary.periodStart + "T00:00:00.000Z");
-  await db.usageCounter.create({ data: { userId: account.id, resource: "CAPTURE", periodStart, used: 24 } });
+  await db.usageCounter.create({ data: { userId: account.id, resource: "CAPTURE", periodStart, used: 4 } });
   const valid = (suffix) => upload(`quota-${suffix}.pdf`, "application/pdf", fixturePdf(`Tax invoice for synthetic quota account ${suffix}`));
   const first = await Promise.all([
     request("POST", "documents/process", account, valid("first")),
@@ -612,12 +627,12 @@ test("document quotas are atomic and isolated across accounts", async () => {
   assert.deepEqual(first.map((reply) => reply.status).sort(), [200, 429]);
   for (const reply of first) await reply.body?.cancel();
   const after = await json("GET", `billing?userId=${other.id}`, account);
-  assert.equal(after.captureUsed, 25);
+  assert.equal(after.captureUsed, 5);
   assert.equal(after.aiRequestsUsed, 0);
   assert.equal(await db.processedDocument.count({ where: { userId: account.id } }), 1);
   const unread = JSON.parse(await expectStatus(await request("POST", "extract", account, valid("third")), 429));
   assert.match(unread.error, /limit|allowance/i);
-  assert.notEqual((await json("GET", `billing?userId=${account.id}`, other)).captureUsed, 25);
+  assert.notEqual((await json("GET", `billing?userId=${account.id}`, other)).captureUsed, 5);
 });
 
 test("local checkout requires a signed paid event and handles retries and expiry", async () => {
@@ -654,7 +669,7 @@ test("local checkout requires a signed paid event and handles retries and expiry
   const now = Math.floor(Date.now() / 1000);
   const paidThrough = now + 86400;
   const subscription = { id: row.providerSubscriptionId, plan_id: razorpayPlan, current_end: paidThrough };
-  const payment = { id: `pay_${prefix}`, status: "captured", currency: "INR", amount: 29900 };
+  const payment = { id: `pay_${prefix}`, status: "captured", currency: "INR", amount: 49900 };
   function deliver(event, { id = randomUUID(), time = now, paymentBody = payment, signed = true } = {}) {
     const raw = JSON.stringify({
       event, created_at: time, payload: { subscription: { entity: subscription }, payment: { entity: paymentBody } },
@@ -681,26 +696,60 @@ test("local checkout requires a signed paid event and handles retries and expiry
   await expectStatus(await deliver("subscription.charged"), 200);
   const invoice = await db.billingInvoice.findUnique({ where: { paymentId: payment.id } });
   assert.equal(invoice.userId, account.id);
-  assert.equal(invoice.totalPaise, 29900);
-  assert.equal(invoice.snapshot.amounts.taxable + invoice.snapshot.amounts.igst, 29900);
+  assert.equal(invoice.totalPaise, 49900);
+  assert.equal(invoice.snapshot.amounts.taxable + invoice.snapshot.amounts.igst, 49900);
   assert.equal(await db.billingInvoice.count({ where: { userId: account.id } }), 1);
   const html = await expectStatus(await request("GET", `billing/invoices/${payment.id}`, account), 200);
   assert.match(html, /Mock recipient address/);
   assert.match(html, /IGST/);
   await json("GET", `billing/invoices/${payment.id}`, other, undefined, 404);
+  const refunds = `billing/invoices/${payment.id}?refunds=1`;
+  await json("GET", refunds, other, undefined, 404);
+  assert.deepEqual(await json("GET", refunds, account), { refunds: [{ amountPaise: 7000, status: "processed" }] });
   await db.organization.update({ where: { id: account.organization.id }, data: { address: "New address after invoice" } });
   assert.equal(await expectStatus(await request("GET", `billing/invoices/${payment.id}`, account), 200), html);
   assert.equal((await json("GET", "billing", account)).id, "pro");
-  assert.equal((await json("GET", "billing", account)).captureLimit, 250);
+  const paidPlan = await json("GET", "billing", account);
+  assert.equal(paidPlan.captureLimit, 100);
+  assert.equal(paidPlan.aiRequestLimit, 220);
+  assert.equal(paidPlan.monthlyPricePaise, 49900);
   await json("POST", "account/deletion", account, { confirmation: "DELETE" }, 409);
   assert.equal((await json("GET", "billing", other)).id, "free");
   await expectStatus(await deliver("subscription.pending", { time: now - 5 }), 200);
-  assert.equal((await json("GET", "billing", account)).subscription.status, "ACTIVE");
+  const active = (await json("GET", "billing", account)).subscription;
+  assert.equal(active.status, "ACTIVE");
+  assert.match(active.cancellationKey, /^[0-9a-f]{64}$/);
+  assert.ok(!JSON.stringify(active).includes(row.providerSubscriptionId));
+  const headers = { "X-Go2GST-Cancel-At-Cycle-End": active.cancellationKey };
+  await json("POST", "billing/cancel", account, undefined, 400);
+  await expectStatus(await request("POST", "billing/cancel", other, { headers, json: { userId: account.id } }), 409);
+  await expectStatus(await request("POST", "billing/cancel", account, { headers: { ...headers, "Sec-Fetch-Site": "cross-site" } }), 403);
+  assert.equal(cancellationRequests.length, 0);
+  const cancel = () => request("POST", "billing/cancel", account, { headers, json: { userId: other.id, cancel_at_cycle_end: false } });
+  for (const response of await Promise.all([cancel(), cancel()])) {
+    assert.ok([200, 202].includes(response.status));
+    const { subscription: result } = await response.json();
+    assert.equal(result.cancellation, response.status === 200 ? "scheduled" : "unconfirmed");
+  }
+  await expectStatus(await cancel(), 200);
+  assert.deepEqual(cancellationRequests, [{ id: row.providerSubscriptionId, body: { cancel_at_cycle_end: true } }]);
+  const scheduled = await json("GET", "billing", account);
+  assert.equal(scheduled.id, "pro");
+  assert.deepEqual(scheduled.subscription, { ...active, cancellation: "scheduled", cancellationKey: null });
+  assert.equal(scheduled.subscription.paidThrough, new Date(paidThrough * 1000).toISOString());
+  await json("POST", "billing", account, undefined, 409);
   await expectStatus(await deliver("subscription.halted", { time: now + 1 }), 200);
   assert.equal((await json("GET", "billing", account)).subscription.status, "PAST_DUE");
   assert.equal((await json("GET", "billing", account)).id, "pro");
   await expectStatus(await deliver("subscription.cancelled", { time: now + 2 }), 200);
-  assert.equal((await json("GET", "billing", account)).subscription.status, "ENDED");
+  await expectStatus(await cancel(), 200);
+  assert.equal(cancellationRequests.length, 1);
+  const ended = await json("GET", "billing", account);
+  assert.equal(ended.subscription.status, "ENDED");
+  assert.equal(ended.subscription.cancellation, null);
+  assert.equal(ended.subscription.paidThrough, scheduled.subscription.paidThrough);
+  assert.equal(ended.id, "pro");
+  await json("POST", "billing", account, undefined, 409);
   await db.subscription.update({ where: { userId: account.id }, data: { paidThrough: new Date(0) } });
   assert.equal((await json("GET", "billing", account)).id, "free");
 
@@ -711,6 +760,28 @@ test("local checkout requires a signed paid event and handles retries and expiry
   assert.equal(await db.user.findUnique({ where: { id: account.id } }), null);
 });
 
+test("cancellation distinguishes explicit rejection, stale confirmations and uncertain outcomes", async () => {
+  const account = await actor({ label: `Cancel-${prefix}` });
+  const where = { userId: account.id };
+  await db.subscription.create({ data: {
+    ...where, status: "ACTIVE", planId: "pro", providerPlanId: razorpayPlan,
+    providerSubscriptionId: `sub_Reject${prefix}`, paidThrough: new Date(Date.now() + 86400_000),
+  } });
+  const current = async () => (await json("GET", "billing", account)).subscription;
+  const cancel = (key) => request("POST", "billing/cancel", account, { headers: { "X-Go2GST-Cancel-At-Cycle-End": key } });
+  const original = await current();
+  await expectStatus(await cancel(original.cancellationKey), 502);
+  assert.deepEqual(await current(), original);
+  const id = `sub_Unknown${prefix}`;
+  await db.subscription.update({ where, data: { providerSubscriptionId: id } });
+  await expectStatus(await cancel(original.cancellationKey), 409);
+  const replacement = await current();
+  await expectStatus(await cancel(replacement.cancellationKey), 502);
+  await expectStatus(await cancel(replacement.cancellationKey), 202);
+  assert.equal(cancellationRequests.filter((entry) => entry.id === id).length, 1);
+  assert.deepEqual(await current(), { ...replacement, cancellation: "unconfirmed", cancellationKey: null });
+});
+
 test("the one-time trial grants Pro without a checkout and expires automatically", async () => {
   const account = await actor({ label: `Trial-${prefix}` });
   const attempts = await Promise.all([request("POST", "billing/trial", account), request("POST", "billing/trial", account)]);
@@ -718,6 +789,8 @@ test("the one-time trial grants Pro without a checkout and expires automatically
   for (const reply of attempts) await reply.body?.cancel();
   const billing = await json("GET", "billing", account);
   assert.equal(billing.id, "pro");
+  assert.equal(billing.captureLimit, 20);
+  assert.equal(billing.aiRequestLimit, 44);
   assert.equal(billing.trial.available, false);
   assert.ok(new Date(billing.trial.endsAt) > new Date());
   assert.equal(await db.subscription.findUnique({ where: { userId: account.id } }), null);

@@ -2,22 +2,20 @@ import { NextResponse } from "next/server";
 import { requireUser } from "@/lib/auth";
 import { getBillingSummary, TRIAL_DAYS } from "@/lib/entitlements";
 import { db } from "@/lib/db";
-import { getCheckoutConfig } from "@/lib/razorpay";
+import { newCheckoutConfig } from "@/lib/sales";
+import { includedRequests, plans } from "@/lib/pricing";
 import { getInvoiceContext } from "@/lib/billing-invoices";
-import { CheckoutConflictError, CheckoutUnavailableError, startCheckout } from "@/lib/subscriptions";
+import { CheckoutConflictError, CheckoutUnavailableError, getBillingSubscription, startCheckout } from "@/lib/subscriptions";
 import { reportOperationalError } from "@/lib/operational-errors";
 
 export async function GET() {
   const auth = await requireUser();
   if (auth.response) return auth.response;
 
-  const config = getCheckoutConfig();
+  const config = newCheckoutConfig();
   const [summary, subscription, offer] = await Promise.all([
     getBillingSummary(auth.user.id),
-    db.subscription.findUnique({
-      where: { userId: auth.user.id },
-      select: { status: true, paidThrough: true },
-    }),
+    getBillingSubscription(auth.user.id),
     config && getInvoiceContext(auth.user.organization) ? db.plan.findUnique({ where: { id: "pro" }, select: { monthlyPricePaise: true } }) : null,
   ]);
   const start = auth.user.trialStartedAt;
@@ -28,7 +26,8 @@ export async function GET() {
   });
   return NextResponse.json({
     ...summary, subscription, offer, checkoutEnabled: !!config, invoices,
-    trial: { available: !start && !subscription, days: TRIAL_DAYS, endsAt: trialEndsAt },
+    trial: { available: !start && !subscription, days: TRIAL_DAYS, endsAt: trialEndsAt,
+      captures: plans.trial.captures, requests: includedRequests("trial") },
   }, {
     headers: { "Cache-Control": "private, no-store" },
   });

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getLegalOperator, LEGAL_VERSION, type LegalOperator } from "@/lib/legal";
+import { plans, proPrice } from "@/lib/pricing";
 
 // Operator details come from the environment at request time.
 export const dynamic = "force-dynamic";
@@ -29,7 +30,7 @@ const DOCS: Record<string, { title: string; sections: (op: LegalOperator) => Sec
       ]],
       ["Your rights", [
         "You can download all your data from Account at any time.",
-        "You can delete your account from Account. Deletion runs 24 hours after the request, removes your records and stored documents, and cannot be undone. Accounts with an active paid period must let it end first.",
+        "You can request deletion from Account. Access ends immediately. Deletion is scheduled for the next daily run after a 24-hour waiting period and cannot be undone. Accounts with an active paid period must let it end first.",
         "You can withdraw consent by deleting your account. You can ask us to correct your data, or nominate someone to act for you, by writing to the grievance officer.",
       ]],
       ["Retention and security", [
@@ -51,7 +52,9 @@ const DOCS: Record<string, { title: string; sections: (op: LegalOperator) => Sec
         "Upload only documents you are entitled to share. Do not use the service to break the law, to probe or overload it, or to access another person's data.",
       ]],
       ["Plans and payment", [
-        "The Free plan includes a monthly allowance of document captures. Pro costs ₹299 per month, including GST, and is billed through Razorpay until you cancel. New accounts may start a 14-day trial of Pro.",
+        `Free includes ${plans.free.captures} document captures and up to ${plans.free.requests} shared AI requests a month. Eligible users can start one ${plans.trial.days}-day trial with monthly limits of ${plans.trial.captures} captures and up to ${plans.trial.requests} shared requests. It does not start a paid subscription.`,
+        `New Pro subscriptions cost ${proPrice} per month including GST, billed through Razorpay for up to 12 monthly cycles unless cancelled earlier. Pro includes ${plans.pro.captures} captures and up to ${plans.pro.requests} shared AI requests per month.`,
+        "Usage resets on the first of each calendar month in India, not on plan changes. Each shared AI attempt counts, including failures and backup calls. A scan usually needs two requests. Calls made with your personal key do not count against shared AI requests. Document limits still apply.",
         "We issue a GST invoice for each subscription payment. Price changes apply from your next billing period after we notify you.",
       ]],
       ["Liability", [

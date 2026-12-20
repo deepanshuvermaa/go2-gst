@@ -88,7 +88,7 @@ export default function AccountDataPage() {
           </section>
           <form className={`${card} border-[#f3c7b0]`} onSubmit={(event) => { event.preventDefault(); void remove(); }}>
             <h2 className="text-[16px] font-semibold">Close your account</h2>
-            <p className="text-[14px] text-[#5f635e]">You lose access straight away and your data is deleted after 24 hours. Tax invoices for your subscription are kept, because the law requires it.</p>
+            <p className="text-[14px] text-[#5f635e]">You lose access straight away. Deletion is scheduled for the next daily run after a 24-hour waiting period. We retain subscription invoices for accounting.</p>
             <Input label="Type DELETE to confirm" value={confirmation} autoComplete="off" onChange={(event) => setConfirmation(event.target.value)} />
             {error && <p role="alert" className="text-[14px] text-[#c2410c]">{error}</p>}
             <Button type="submit" disabled={confirmation !== "DELETE" || pending} loading={pending}>Close my account</Button>
