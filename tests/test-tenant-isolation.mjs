@@ -188,13 +188,13 @@ after(async () => {
 const protectedRoutes = {
   "account/deletion": ["POST"], "account/export": ["GET"],
   "admin/users": ["GET", "POST", "PATCH"], "admin/activity": ["GET", "PATCH"], feedback: ["POST"], onboarding: ["GET"],
-  audit: ["GET"], "auth/profile": ["GET", "PUT"], "bank-statement": ["POST"], billing: ["GET", "POST"],
+  audit: ["GET"], "auth/profile": ["GET", "PUT"], "bank-statement": ["POST"], "before-you-buy": ["POST"], billing: ["GET", "POST"],
   "billing/cancel": ["POST"], "billing/invoices/[id]": ["GET"], "billing/trial": ["POST"],
   ca: ["GET", "POST"], "ca-report": ["GET"], chat: ["POST"],
   "documents/[id]/download": ["GET"], "documents/process": ["POST"], "documents/search": ["GET"],
   eval: ["GET", "POST"], export: ["GET"], extract: ["POST"], financials: ["GET"],
   "gstin/[gstin]": ["GET"], gstr1: ["POST"], gstr3b: ["POST"], hsn: ["GET"], import: ["POST"],
-  insights: ["GET"], "invoices/generate": ["POST"], itr: ["GET", "POST"],
+  insights: ["GET"], "invoices/generate": ["POST"], itr: ["GET", "POST"], "leak-finder": ["GET"], notices: ["POST"],
   "itr/[ay]": ["GET", "PATCH", "DELETE"], "itr/deductions": ["GET", "POST"],
   "itr/export": ["GET"], "itr/reconcile": ["POST"], "reports/pl": ["GET"],
   rules: ["GET", "POST", "DELETE"], segregation: ["GET"], settings: ["GET", "POST", "PUT"],
@@ -263,7 +263,7 @@ test("expired sessions, digests presented as bearer cookies and cross-origin wri
 });
 
 test("own accounts stay isolated across transaction views, reports and exports", async () => {
-  for (const route of ["audit", "ca-report", "export", "export?format=json", "financials", "insights", "segregation", "transactions", "vendors"]) {
+  for (const route of ["audit", "ca-report", "export", "export?format=json", "financials", "insights", "leak-finder", "segregation", "transactions", "vendors"]) {
     const response = await expectStatus(await request("GET", route, primary), 200);
     assert.ok(!response.includes(privateMarker), route);
     assert.ok(!response.includes(transaction.id), route);
